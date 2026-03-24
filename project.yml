@@ -191,6 +191,9 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Library/QuickLook
+      - target: Standard Autopilot
+        copy:
+          destination: plugins
       - sdk: Carbon.framework
       - sdk: Cocoa.framework
       - sdk: Foundation.framework
