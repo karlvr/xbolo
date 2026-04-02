@@ -5544,13 +5544,21 @@ int shelllogic(int player) {
   struct Explosion *explosion = NULL;
 
 TRY
-  /* move shells */
+  /* move shells and test for collisions with pills, bases and terrain */
   if (client.players[player].connected) {
     node = nextlist(&client.players[player].shells);
 
     while (node != NULL) {
+      int col;
+      int old_tx, old_ty, new_tx, new_ty;
+
       shell = ptrlist(node);
 
+      /* record tile before movement */
+      old_tx = (int)shell->point.x;
+      old_ty = (int)shell->point.y;
+
+      /* move shell */
       if (shell->range < SHELLVEL/TICKSPERSEC) {
         shell->point = add2f(shell->point, mul2f(dir2vec(shell->dir), shell->range));
         shell->range = 0.0;
@@ -5560,18 +5568,32 @@ TRY
         shell->range -= SHELLVEL/TICKSPERSEC;
       }
 
-      node = nextlist(node);
-    }
-
-    /* test for collisions with pills, bases and terrain */
-    node = nextlist(&client.players[player].shells);
-
-    while (node != NULL) {
-      int col;
-
-      shell = ptrlist(node);
-
+      /* test collision at new position */
       if ((col = shellcollisiontest(shell, player)) == -1) LOGFAIL(errno)
+
+      /* if no collision and shell crossed tiles diagonally, check intermediate tiles */
+      if (!col) {
+        new_tx = (int)shell->point.x;
+        new_ty = (int)shell->point.y;
+
+        if (old_tx != new_tx && old_ty != new_ty) {
+          Vec2f saved = shell->point;
+
+          /* check tile crossed via x boundary first */
+          shell->point = make2f((float)new_tx + 0.5f, (float)old_ty + 0.5f);
+          if ((col = shellcollisiontest(shell, player)) == -1) LOGFAIL(errno)
+
+          if (!col) {
+            /* check tile crossed via y boundary first */
+            shell->point = make2f((float)old_tx + 0.5f, (float)new_ty + 0.5f);
+            if ((col = shellcollisiontest(shell, player)) == -1) LOGFAIL(errno)
+          }
+
+          if (!col) {
+            shell->point = saved;
+          }
+        }
+      }
 
       if (col) {
         node = removelist(node, free);
