@@ -46,61 +46,13 @@ struct KeyConfigPane: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            LazyVGrid(columns: [
-                GridItem(.fixed(110), alignment: .trailing),
-                GridItem(.fixed(100)),
-                GridItem(.fixed(110), alignment: .trailing),
-                GridItem(.fixed(100)),
-            ], spacing: 8) {
-                Text("Accelerate:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyAccelerate)
-                    .frame(height: 24)
-                Text("Brake:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyBrake)
-                    .frame(height: 24)
-
-                Text("Turn Left:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyTurnLeft)
-                    .frame(height: 24)
-                Text("Turn Right:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyTurnRight)
-                    .frame(height: 24)
-
-                Text("Lay Mine:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyLayMine)
-                    .frame(height: 24)
-                Text("Shoot:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyShoot)
-                    .frame(height: 24)
-
-                Text("Increase Aim:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyIncreaseAim)
-                    .frame(height: 24)
-                Text("Decrease Aim:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyDecreaseAim)
-                    .frame(height: 24)
-
-                Text("Scroll Up:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyUp)
-                    .frame(height: 24)
-                Text("Scroll Down:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyDown)
-                    .frame(height: 24)
-
-                Text("Scroll Left:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyLeft)
-                    .frame(height: 24)
-                Text("Scroll Right:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyRight)
-                    .frame(height: 24)
-
-                Text("Tank View:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyTankView)
-                    .frame(height: 24)
-                Text("Pill View:")
-                KeyCodeFieldRepresentable(keyCodeString: $model.keyPillView)
-                    .frame(height: 24)
-            }
+            keyRow("Accelerate:", $model.keyAccelerate, "Brake:", $model.keyBrake)
+            keyRow("Turn Left:", $model.keyTurnLeft, "Turn Right:", $model.keyTurnRight)
+            keyRow("Lay Mine:", $model.keyLayMine, "Shoot:", $model.keyShoot)
+            keyRow("Increase Aim:", $model.keyIncreaseAim, "Decrease Aim:", $model.keyDecreaseAim)
+            keyRow("Scroll Up:", $model.keyUp, "Scroll Down:", $model.keyDown)
+            keyRow("Scroll Left:", $model.keyLeft, "Scroll Right:", $model.keyRight)
+            keyRow("Tank View:", $model.keyTankView, "Pill View:", $model.keyPillView)
 
             Toggle("Auto Slowdown", isOn: $model.autoSlowdown)
                 .toggleStyle(.checkbox)
@@ -118,43 +70,129 @@ struct KeyConfigPane: View {
         }
         .padding(20)
     }
+
+    private func keyRow(_ label1: String, _ binding1: Binding<String>, _ label2: String, _ binding2: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Text(label1)
+                .frame(width: 100, alignment: .trailing)
+            KeyCodeFieldRepresentable(keyCodeString: binding1)
+            Text(label2)
+                .frame(width: 100, alignment: .trailing)
+            KeyCodeFieldRepresentable(keyCodeString: binding2)
+        }
+    }
 }
 
-// MARK: - GSKeyCodeField NSViewRepresentable wrapper
+// MARK: - Key Code Capture Field (pure SwiftUI)
 
-struct KeyCodeFieldRepresentable: NSViewRepresentable {
+/// A text-field-like control that captures a single key press and displays the key name.
+struct KeyCodeFieldRepresentable: View {
     @Binding var keyCodeString: String
+    @State private var isFocused = false
 
-    func makeNSView(context: Context) -> GSKeyCodeField {
-        let field = GSKeyCodeField(frame: NSRect(x: 0, y: 0, width: 80, height: 24))
-        field.stringValue = keyCodeString
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.keyCodeChanged(_:))
-        return field
+    private var displayName: String {
+        guard let code = UInt16(keyCodeString) else { return "" }
+        return keyCodeNames[code] ?? "\(code)"
     }
 
-    func updateNSView(_ nsView: GSKeyCodeField, context: Context) {
-        if nsView.stringValue != keyCodeString {
-            nsView.stringValue = keyCodeString
-        }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(binding: $keyCodeString)
-    }
-
-    class Coordinator: NSObject {
-        var binding: Binding<String>
-
-        init(binding: Binding<String>) {
-            self.binding = binding
-        }
-
-        @objc func keyCodeChanged(_ sender: GSKeyCodeField) {
-            binding.wrappedValue = sender.stringValue
-        }
+    var body: some View {
+        KeyCaptureView(keyCodeString: $keyCodeString, isFocused: $isFocused)
+            .frame(minWidth: 80)
+            .frame(height: 22)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(isFocused ? Color.accentColor.opacity(0.1) : Color(nsColor: .textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(isFocused ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: isFocused ? 2 : 0.5)
+            )
+            .overlay(
+                Text(displayName)
+                    .font(.system(size: 13))
+                    .foregroundColor(Color(nsColor: .controlTextColor))
+                    .padding(.horizontal, 6),
+                alignment: .leading
+            )
     }
 }
+
+/// NSView that accepts first responder and captures key events.
+private struct KeyCaptureView: NSViewRepresentable {
+    @Binding var keyCodeString: String
+    @Binding var isFocused: Bool
+
+    func makeNSView(context: Context) -> KeyCaptureNSView {
+        let view = KeyCaptureNSView()
+        view.onKeyCapture = { code in
+            keyCodeString = "\(code)"
+        }
+        view.onFocusChange = { focused in
+            isFocused = focused
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: KeyCaptureNSView, context: Context) {}
+}
+
+private class KeyCaptureNSView: NSView {
+    var onKeyCapture: ((UInt16) -> Void)?
+    var onFocusChange: ((Bool) -> Void)?
+
+    override var acceptsFirstResponder: Bool { true }
+    override var needsPanelToBecomeKey: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok { onFocusChange?(true) }
+        return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { onFocusChange?(false) }
+        return ok
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if !event.isARepeat {
+            onKeyCapture?(event.keyCode)
+            window?.selectNextKeyView(self)
+        }
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        // Capture modifier keys (shift, control, etc.) as key bindings too
+        onKeyCapture?(event.keyCode)
+        window?.selectNextKeyView(self)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+    }
+}
+
+/// Key code to display name mapping.
+private let keyCodeNames: [UInt16: String] = [
+    0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V",
+    11: "B", 12: "Q", 13: "W", 14: "E", 15: "R", 16: "Y", 17: "T",
+    18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "=", 25: "9", 26: "7",
+    27: "-", 28: "8", 29: "0", 30: "]", 31: "O", 32: "U", 33: "[", 34: "I", 35: "P",
+    36: "Return", 37: "L", 38: "J", 39: "'", 40: "K", 41: ";", 42: "\\", 43: ",",
+    44: "/", 45: "N", 46: "M", 47: ".", 48: "Tab", 49: "Space", 50: "`",
+    51: "Delete", 52: "Enter", 53: "Escape",
+    55: "Command", 56: "Shift", 57: "Caps Lock", 58: "Option", 59: "Control",
+    63: "Function", 65: "KP .", 67: "KP *", 69: "KP +", 71: "Clear",
+    75: "KP /", 76: "KP Enter", 78: "KP -",
+    81: "KP =", 82: "KP 0", 83: "KP 1", 84: "KP 2", 85: "KP 3",
+    86: "KP 4", 87: "KP 5", 88: "KP 6", 89: "KP 7", 91: "KP 8", 92: "KP 9",
+    96: "F5", 97: "F6", 98: "F7", 99: "F3", 100: "F8", 101: "F9", 103: "F11",
+    109: "F10", 111: "F12",
+    115: "Home", 116: "Page Up", 117: "Fn Delete", 118: "F4", 119: "End", 120: "F2",
+    121: "Page Down", 122: "F1", 123: "Left Arrow", 124: "Right Arrow",
+    125: "Down Arrow", 126: "Up Arrow",
+]
 
 // MARK: - PreferencesModel
 

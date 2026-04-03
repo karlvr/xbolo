@@ -102,8 +102,6 @@ private let nameDictionary: [UInt16: String] = [
     }
 
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
-        let insetRect = cellFrame.insetBy(dx: 5, dy: 3)
-
         let string: String
         if keyCode == UInt16.max {
             string = ""
@@ -111,38 +109,44 @@ private let nameDictionary: [UInt16: String] = [
             string = nameDictionary[keyCode] ?? "\(keyCode)"
         }
 
-        NSDrawWhiteBezel(cellFrame, cellFrame)
+        // Draw rounded background matching standard text field style
+        let bgRect = cellFrame.insetBy(dx: 0.5, dy: 0.5)
+        let bgPath = NSBezierPath(roundedRect: bgRect, xRadius: 4, yRadius: 4)
 
+        NSColor.textBackgroundColor.setFill()
+        bgPath.fill()
+        NSColor.separatorColor.setStroke()
+        bgPath.lineWidth = 0.5
+        bgPath.stroke()
+
+        // Draw text
+        let textInset = cellFrame.insetBy(dx: 6, dy: 0)
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: controlSize))
+        let textColor: NSColor = showsFirstResponder ? .selectedTextColor : .controlTextColor
+        let bgColor: NSColor = showsFirstResponder ? .selectedTextBackgroundColor : .textBackgroundColor
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: textColor,
+            .backgroundColor: bgColor,
+        ]
+
+        if showsFirstResponder && string.isEmpty {
+            NSColor.selectedTextBackgroundColor.setFill()
+            let highlightRect = cellFrame.insetBy(dx: 2, dy: 2)
+            NSBezierPath(roundedRect: highlightRect, xRadius: 3, yRadius: 3).fill()
+        } else {
+            let textSize = string.size(withAttributes: attributes)
+            let textY = cellFrame.midY - textSize.height / 2
+            let textRect = NSRect(x: textInset.minX, y: textY, width: textInset.width, height: textSize.height)
+            string.draw(in: textRect, withAttributes: attributes)
+        }
+
+        // Focus ring
         if showsFirstResponder {
-            if string.isEmpty {
-                NSColor.selectedTextBackgroundColor.set()
-                insetRect.fill()
-            } else {
-                let attributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: NSFont.systemFontSize(for: controlSize)),
-                    .backgroundColor: NSColor.selectedTextBackgroundColor,
-                    .foregroundColor: NSColor.selectedTextColor,
-                ]
-                let textSize = string.size(withAttributes: attributes)
-                let textRect = NSRect(x: insetRect.minX, y: insetRect.maxY - textSize.height + 5, width: textSize.width, height: textSize.height)
-                let drawRect = insetRect.union(textRect).intersection(insetRect)
-                string.draw(in: drawRect, withAttributes: attributes)
-            }
-
             NSGraphicsContext.saveGraphicsState()
             __NSSetFocusRingStyle(.only)
-            NSBezierPath(rect: cellFrame).fill()
+            bgPath.fill()
             NSGraphicsContext.restoreGraphicsState()
-        } else {
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: NSFont.systemFontSize(for: controlSize)),
-                .backgroundColor: NSColor.textBackgroundColor,
-                .foregroundColor: NSColor.selectedTextColor,
-            ]
-            let textSize = string.size(withAttributes: attributes)
-            let textRect = NSRect(x: insetRect.minX, y: insetRect.maxY - textSize.height + 5, width: textSize.width, height: textSize.height)
-            let drawRect = insetRect.union(textRect).intersection(insetRect)
-            string.draw(in: drawRect, withAttributes: attributes)
         }
     }
 
