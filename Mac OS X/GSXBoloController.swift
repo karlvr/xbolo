@@ -94,6 +94,34 @@ private let kZoomLevels: [CGFloat] = [0.5, 0.75, 1.0, 1.5, 2.0]
 private let kDefaultZoom = 2
 private let kMaxZoom = kZoomLevels.count - 1
 
+// MARK: - Fatal Error Helper
+
+/// Call when a C function returns an error that should be fatal.
+/// Shows an alert and exits, matching the original ObjC TRY/CLEANUP/exit(EXIT_FAILURE) pattern.
+private func boloFatalError(_ message: String, file: String = #file, line: Int = #line) -> Never {
+    let filename = (file as NSString).lastPathComponent
+    NSLog("FATAL ERROR at %@:%d: %@", filename, line, message)
+
+    if Thread.isMainThread {
+        let alert = NSAlert()
+        alert.messageText = "Fatal Error"
+        alert.informativeText = "\(message)\n\n\(filename):\(line)"
+        alert.alertStyle = .critical
+        alert.runModal()
+    }
+
+    exit(EXIT_FAILURE)
+}
+
+/// Guard wrapper for C functions that return -1 on error (lockclient, unlockclient, etc.)
+@discardableResult
+private func boloGuard(_ result: Int32, _ message: String = "C function failed", file: String = #file, line: Int = #line) -> Int32 {
+    if result != 0 {
+        boloFatalError("\(message): errno=\(errno)", file: file, line: line)
+    }
+    return result
+}
+
 // MARK: - AVAudioPlayer Extension
 
 private extension AVAudioPlayer {
@@ -1349,13 +1377,13 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     @IBAction func tankCenter(_ sender: Any?) {
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
         boloView.tankCenter()
         unlockclient()
     }
 
     @IBAction func pillCenter(_ sender: Any?) {
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
         boloView.nextPillCenter()
         unlockclient()
     }
@@ -1661,7 +1689,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             }
         }
 
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
         requestalliance(players)
         unlockclient()
     }
@@ -1676,7 +1704,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             }
         }
 
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
         leavealliance(players)
         unlockclient()
     }
@@ -1774,7 +1802,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         if robotActive { return }
 
         if GSPointInRect(GSMakeRect(0, 0, UInt32(WIDTH), UInt32(WIDTH)), point) {
-            guard lockclient() == 0 else { return }
+            boloGuard(lockclient(), "lockclient")
             buildercommand(builderToolInt, point)
             unlockclient()
         }
@@ -2063,7 +2091,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         let player = Int(aString) ?? 0
         guard player >= 0 && player < 16 else { return }
 
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
 
         let imageView = playerStatusImageViews[player]
         let indexString = String(player)
@@ -2144,7 +2172,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         let imageView = pillStatusImageViews[pill]
 
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
 
         let me = Int(client.player)
         let p = Int32(pill)
@@ -2191,7 +2219,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         let base = Int(aString) ?? 0
         guard base >= 0 && base < 16 else { return }
 
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
 
         let imageView = baseStatusImageViews[base]
         let me = Int(client.player)
@@ -2239,7 +2267,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         refreshCounter += 1
 
-        guard lockclient() == 0 else { return }
+        boloGuard(lockclient(), "lockclient")
         var gotlock = true
 
         if client.player != -1 {
