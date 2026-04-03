@@ -319,50 +319,53 @@ class BoloWindowManager {
     func createMainMenu(controller: GSXBoloController) {
         let mainMenu = NSMenu()
 
+        func item(_ title: String, action: Selector?, key: String = "", mods: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem {
+            let mi = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            mi.keyEquivalentModifierMask = mods
+            mi.target = target
+            return mi
+        }
+
         // Application menu
         let appMenu = NSMenu()
         let appMenuItem = NSMenuItem()
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
-        appMenu.addItem(withTitle: NSLocalizedString("About XBolo", comment: ""), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(item("About XBolo", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         appMenu.addItem(.separator())
-        let prefsItem = NSMenuItem(title: NSLocalizedString("Preferences...", comment: ""), action: #selector(GSXBoloController.showPrefs(_:)), keyEquivalent: ",")
-        prefsItem.target = controller
-        appMenu.addItem(prefsItem)
+        appMenu.addItem(item("Preferences\u{2026}", action: #selector(GSXBoloController.showPrefs(_:)), key: ",", target: controller))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: NSLocalizedString("Hide XBolo", comment: ""), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        let hideOthers = NSMenuItem(title: NSLocalizedString("Hide Others", comment: ""), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
-        hideOthers.keyEquivalentModifierMask = [.command, .option]
-        appMenu.addItem(hideOthers)
-        appMenu.addItem(withTitle: NSLocalizedString("Show All", comment: ""), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(item("Hide XBolo", action: #selector(NSApplication.hide(_:)), key: "h"))
+        appMenu.addItem(item("Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), key: "h", mods: [.command, .option]))
+        appMenu.addItem(item("Show All", action: #selector(NSApplication.unhideAllApplications(_:))))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: NSLocalizedString("Quit XBolo", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(item("Quit XBolo", action: #selector(NSApplication.terminate(_:)), key: "q"))
 
         // File menu
-        let fileMenu = NSMenu(title: NSLocalizedString("File", comment: ""))
+        let fileMenu = NSMenu(title: "File")
         let fileMenuItem = NSMenuItem()
         fileMenuItem.submenu = fileMenu
         mainMenu.addItem(fileMenuItem)
 
-        let newGameItem = NSMenuItem(title: NSLocalizedString("New Game", comment: ""), action: #selector(GSXBoloController.newGame(_:)), keyEquivalent: "n")
-        newGameItem.target = controller
-        fileMenu.addItem(newGameItem)
-
-        let closeGameItem = NSMenuItem(title: NSLocalizedString("Close Game", comment: ""), action: #selector(GSXBoloController.closeGame(_:)), keyEquivalent: "w")
-        closeGameItem.target = controller
-        fileMenu.addItem(closeGameItem)
+        fileMenu.addItem(item("New Game\u{2026}", action: #selector(GSXBoloController.newGame(_:)), key: "n", target: controller))
+        fileMenu.addItem(.separator())
+        fileMenu.addItem(item("Close Window", action: #selector(NSWindow.performClose(_:)), key: "w"))
+        fileMenu.addItem(item("Close Game", action: #selector(GSXBoloController.closeGame(_:)), key: "W", mods: [.command, .shift], target: controller))
 
         // Edit menu
-        let editMenu = NSMenu(title: NSLocalizedString("Edit", comment: ""))
+        let editMenu = NSMenu(title: "Edit")
         let editMenuItem = NSMenuItem()
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
-        editMenu.addItem(withTitle: NSLocalizedString("Cut", comment: ""), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: NSLocalizedString("Copy", comment: ""), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: NSLocalizedString("Paste", comment: ""), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: NSLocalizedString("Select All", comment: ""), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(item("Undo", action: Selector(("undo:")), key: "z"))
+        editMenu.addItem(item("Redo", action: Selector(("redo:")), key: "Z", mods: [.command, .shift]))
+        editMenu.addItem(.separator())
+        editMenu.addItem(item("Cut", action: #selector(NSText.cut(_:)), key: "x"))
+        editMenu.addItem(item("Copy", action: #selector(NSText.copy(_:)), key: "c"))
+        editMenu.addItem(item("Paste", action: #selector(NSText.paste(_:)), key: "v"))
+        editMenu.addItem(item("Select All", action: #selector(NSText.selectAll(_:)), key: "a"))
 
         // Bolo menu
         let boloMenu = NSMenu(title: "Bolo")
@@ -370,114 +373,84 @@ class BoloWindowManager {
         boloMenuItem.submenu = boloMenu
         mainMenu.addItem(boloMenuItem)
 
-        let boloWindowItem = NSMenuItem(title: NSLocalizedString("Game Window", comment: ""), action: #selector(GSXBoloController.boloWindow(_:)), keyEquivalent: "0")
-        boloWindowItem.target = controller
-        boloMenu.addItem(boloWindowItem)
-
-        let statusPanelItem = NSMenuItem(title: NSLocalizedString("Status Panel", comment: ""), action: #selector(GSXBoloController.statusPanel(_:)), keyEquivalent: "1")
-        statusPanelItem.target = controller
-        boloMenu.addItem(statusPanelItem)
-
-        let allegiancePanelItem = NSMenuItem(title: NSLocalizedString("Allegiance Panel", comment: ""), action: #selector(GSXBoloController.allegiancePanel(_:)), keyEquivalent: "2")
-        allegiancePanelItem.target = controller
-        boloMenu.addItem(allegiancePanelItem)
-
-        let messagesPanelItem = NSMenuItem(title: NSLocalizedString("Messages Panel", comment: ""), action: #selector(GSXBoloController.messagesPanel(_:)), keyEquivalent: "3")
-        messagesPanelItem.target = controller
-        boloMenu.addItem(messagesPanelItem)
-
+        boloMenu.addItem(item("Main Window", action: #selector(GSXBoloController.boloWindow(_:)), key: "0", target: controller))
+        boloMenu.addItem(item("Status", action: #selector(GSXBoloController.statusPanel(_:)), key: "s", target: controller))
+        boloMenu.addItem(item("Allegiance", action: #selector(GSXBoloController.allegiancePanel(_:)), key: "l", target: controller))
+        boloMenu.addItem(item("Messages", action: #selector(GSXBoloController.messagesPanel(_:)), key: "m", target: controller))
         boloMenu.addItem(.separator())
 
-        let muteItem = NSMenuItem(title: NSLocalizedString("Mute", comment: ""), action: #selector(GSXBoloController.toggleMute(_:)), keyEquivalent: "")
-        muteItem.target = controller
+        let muteItem = item("Mute", action: #selector(GSXBoloController.toggleMute(_:)), key: "M", mods: [.command, .shift], target: controller)
         boloMenu.addItem(muteItem)
-
         boloMenu.addItem(.separator())
 
-        // Builder tool submenu
-        let toolNames = [
-            NSLocalizedString("Trees", comment: ""),
-            NSLocalizedString("Roads", comment: ""),
-            NSLocalizedString("Buildings", comment: ""),
-            NSLocalizedString("Pillboxes", comment: ""),
-            NSLocalizedString("Mining", comment: ""),
-        ]
-        let toolKeys = ["1", "2", "3", "4", "5"]
+        // Builder tools (⌘1–5)
+        let toolNames = ["Tree", "Road", "Wall", "Pill", "Mine"]
         for i in 0..<toolNames.count {
-            let item = NSMenuItem(title: toolNames[i], action: #selector(GSXBoloController.builderToolMenu(_:)), keyEquivalent: toolKeys[i])
-            item.target = controller
-            item.tag = i
-            boloMenu.addItem(item)
+            let ti = item(toolNames[i], action: #selector(GSXBoloController.builderToolMenu(_:)), key: "\(i + 1)", target: controller)
+            ti.tag = i
+            boloMenu.addItem(ti)
         }
 
         // Players menu
-        let playersMenu = NSMenu(title: NSLocalizedString("Players", comment: ""))
+        let playersMenu = NSMenu(title: "Players")
         let playersMenuItem = NSMenuItem()
         playersMenuItem.submenu = playersMenu
         mainMenu.addItem(playersMenuItem)
 
-        // Kick submenu
-        let kickMenu = NSMenu(title: NSLocalizedString("Kick Player", comment: ""))
-        let kickMenuItem = NSMenuItem(title: NSLocalizedString("Kick Player", comment: ""), action: nil, keyEquivalent: "")
+        let kickMenu = NSMenu(title: "Kick Player")
+        let kickMenuItem = NSMenuItem(title: "Kick Player", action: nil, keyEquivalent: "")
         kickMenuItem.submenu = kickMenu
         playersMenu.addItem(kickMenuItem)
         for i in 0..<16 {
-            let item = NSMenuItem(title: "Player \(i)", action: #selector(GSXBoloController.kickPlayer(_:)), keyEquivalent: "")
-            item.target = controller
-            item.tag = i
-            item.isHidden = true
-            kickMenu.addItem(item)
+            let ki = item("Player \(i)", action: #selector(GSXBoloController.kickPlayer(_:)), target: controller)
+            ki.tag = i; ki.isHidden = true
+            kickMenu.addItem(ki)
         }
 
-        // Ban submenu
-        let banMenu = NSMenu(title: NSLocalizedString("Ban Player", comment: ""))
-        let banMenuItem = NSMenuItem(title: NSLocalizedString("Ban Player", comment: ""), action: nil, keyEquivalent: "")
+        let banMenu = NSMenu(title: "Ban Player")
+        let banMenuItem = NSMenuItem(title: "Ban Player", action: nil, keyEquivalent: "")
         banMenuItem.submenu = banMenu
         playersMenu.addItem(banMenuItem)
         for i in 0..<16 {
-            let item = NSMenuItem(title: "Player \(i)", action: #selector(GSXBoloController.banPlayer(_:)), keyEquivalent: "")
-            item.target = controller
-            item.tag = i
-            item.isHidden = true
-            banMenu.addItem(item)
+            let bi = item("Player \(i)", action: #selector(GSXBoloController.banPlayer(_:)), target: controller)
+            bi.tag = i; bi.isHidden = true
+            banMenu.addItem(bi)
         }
 
-        // Unban submenu
-        let unbanMenu = NSMenu(title: NSLocalizedString("Unban Player", comment: ""))
+        let unbanMenu = NSMenu(title: "Unban Player")
         unbanMenu.delegate = controller
-        let unbanMenuItem = NSMenuItem(title: NSLocalizedString("Unban Player", comment: ""), action: nil, keyEquivalent: "")
+        let unbanMenuItem = NSMenuItem(title: "Unban Player", action: nil, keyEquivalent: "")
         unbanMenuItem.submenu = unbanMenu
         playersMenu.addItem(unbanMenuItem)
 
         // Control menu
-        let controlMenu = NSMenu(title: NSLocalizedString("Control", comment: ""))
+        let controlMenu = NSMenu(title: "Control")
         let controlMenuItem = NSMenuItem()
         controlMenuItem.submenu = controlMenu
         mainMenu.addItem(controlMenuItem)
 
-        let pauseResumeItem = NSMenuItem(title: NSLocalizedString("Pause / Resume", comment: ""), action: #selector(GSXBoloController.gamePauseResumeMenu(_:)), keyEquivalent: "")
-        pauseResumeItem.target = controller
-        controlMenu.addItem(pauseResumeItem)
-
-        let toggleJoinItem = NSMenuItem(title: NSLocalizedString("Allow Joining", comment: ""), action: #selector(GSXBoloController.toggleJoin(_:)), keyEquivalent: "")
-        toggleJoinItem.target = controller
-        controlMenu.addItem(toggleJoinItem)
-
+        controlMenu.addItem(item("Pause / Resume", action: #selector(GSXBoloController.gamePauseResumeMenu(_:)), key: ".", target: controller))
+        controlMenu.addItem(item("Allow Joining", action: #selector(GSXBoloController.toggleJoin(_:)), key: "d", target: controller))
         controlMenu.addItem(.separator())
-
-        let bonjourBroadcastItem = NSMenuItem(title: NSLocalizedString("Bonjour Broadcast", comment: ""), action: #selector(GSXBoloController.hostToggleBonjourBroadcast(_:)), keyEquivalent: "")
-        bonjourBroadcastItem.target = controller
-        controlMenu.addItem(bonjourBroadcastItem)
+        controlMenu.addItem(item("Bonjour Broadcast", action: #selector(GSXBoloController.hostToggleBonjourBroadcast(_:)), target: controller))
 
         // Window menu
-        let windowMenu = NSMenu(title: NSLocalizedString("Window", comment: ""))
+        let windowMenu = NSMenu(title: "Window")
         let windowMenuItem = NSMenuItem()
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 
-        windowMenu.addItem(withTitle: NSLocalizedString("Minimize", comment: ""), action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
-        windowMenu.addItem(withTitle: NSLocalizedString("Zoom", comment: ""), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        windowMenu.addItem(item("Minimize", action: #selector(NSWindow.miniaturize(_:)), key: "m"))
+        windowMenu.addItem(item("Zoom", action: #selector(NSWindow.performZoom(_:))))
         NSApp.windowsMenu = windowMenu
+
+        // Help menu
+        let helpMenu = NSMenu(title: "Help")
+        let helpMenuItem = NSMenuItem()
+        helpMenuItem.submenu = helpMenu
+        mainMenu.addItem(helpMenuItem)
+
+        helpMenu.addItem(item("XBolo Help", action: #selector(NSApplication.showHelp(_:)), key: "?"))
 
         NSApp.mainMenu = mainMenu
     }
