@@ -112,6 +112,7 @@ struct KeyConfigPane: View {
                 Button("Revert") { model.revertAction?() }
                     .frame(minWidth: 80)
                 Button("Apply") { model.applyAction?() }
+                    .keyboardShortcut(.defaultAction)
                     .frame(minWidth: 80)
             }
         }

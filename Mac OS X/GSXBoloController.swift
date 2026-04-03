@@ -562,28 +562,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             defaults.register(defaults: defaultPrefs)
         }
 
-        // Init toolbar items
-        toolbarPlayerInfoItem = NSToolbarItem(itemIdentifier: GSToolbarPlayerInfoItemIdentifier)
-        toolbarPlayerInfoItem.label = NSLocalizedString("Player Info", comment: "")
-        toolbarPlayerInfoItem.image = NSImage(named: NSImage.userName)
-        toolbarPlayerInfoItem.target = self
-        toolbarPlayerInfoItem.action = #selector(prefPane(_:))
-
-        toolbarKeyConfigItem = NSToolbarItem(itemIdentifier: GSToolbarKeyConfigItemIdentifier)
-        toolbarKeyConfigItem.label = NSLocalizedString("Key Config", comment: "")
-        toolbarKeyConfigItem.image = NSImage(named: GSKeyConfigImage)
-        toolbarKeyConfigItem.target = self
-        toolbarKeyConfigItem.action = #selector(prefPane(_:))
-        toolbarKeyConfigItem.isEnabled = true
-
-        // Init preferences toolbar
-        prefToolbar = NSToolbar(identifier: GSPreferencesToolbar)
-        prefToolbar.delegate = self
-        prefToolbar.selectedItemIdentifier = GSToolbarPlayerInfoItemIdentifier
-        preferencesWindow.toolbar = prefToolbar
-        if #available(macOS 11.0, *) {
-            preferencesWindow.toolbarStyle = .preference
-        }
+        // Settings window now uses SwiftUI TabView (no toolbar)
 
         // Init bolo toolbar items
         builderToolItem = NSToolbarItem(itemIdentifier: GSBoloToolItemIdentifier)
