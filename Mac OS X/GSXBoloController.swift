@@ -198,155 +198,58 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
 // MARK: - GSXBoloController
 
-@objc class GSXBoloController: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate, NSMenuDelegate {
+@objc class GSXBoloController: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSWindowDelegate, NSMenuDelegate {
 
-    // MARK: - IBOutlets
+    // MARK: - Window Manager and Models
 
-    @IBOutlet weak var newGameWindow: NSWindow!
-    @IBOutlet weak var boloWindow: NSWindow!
-    @IBOutlet weak var joinProgressWindow: NSWindow!
-    @IBOutlet weak var preferencesWindow: NSWindow!
-    @IBOutlet weak var newGameTabView: NSTabView!
-    @IBOutlet weak var statusPanel: NSPanel!
-    @IBOutlet weak var allegiancePanel: NSPanel!
-    @IBOutlet weak var messagesPanel: NSPanel!
+    private var windowManager: BoloWindowManager!
+    private var newGameModel: NewGameModel { windowManager.newGameModel }
+    private var joinProgressModel: JoinProgressModel { windowManager.joinProgressModel }
+    private var preferencesModel: PreferencesModel { windowManager.preferencesModel }
+    private var allegianceModel: AllegianceModel { windowManager.allegianceModel }
 
-    @IBOutlet weak var gamePauseResumeMenuItem: NSMenuItem!
+    // MARK: - Window Properties (programmatic, formerly IBOutlets)
 
-    // Host game outlets
-    @IBOutlet weak var hostMapField: NSTextField!
-    @IBOutlet weak var hostMapResetButton: NSButton!
-    @IBOutlet weak var hostUPnPSwitch: NSButton!
-    @IBOutlet weak var hostPortField: NSTextField!
-    @IBOutlet weak var hostPasswordSwitch: NSButton!
-    @IBOutlet weak var hostPasswordField: NSSecureTextField!
-    @IBOutlet weak var hostTimeLimitSwitch: NSButton!
-    @IBOutlet weak var hostTimeLimitSlider: NSSlider!
-    @IBOutlet weak var hostHiddenMinesSwitch: NSButton!
-    @IBOutlet weak var hostHiddenMinesTextField: NSTextField!
-    @IBOutlet weak var hostTrackerSwitch: NSButton!
-    @IBOutlet weak var hostTrackerField: NSTextField!
-    @IBOutlet weak var hostTimeLimitField: NSTextField!
-    @IBOutlet weak var hostGameTypeMenu: NSPopUpButton!
-    @IBOutlet weak var hostGameTypeTab: NSTabView!
+    var newGameWindow: NSWindow!
+    var boloWindow: NSWindow!
+    var joinProgressWindow: NSWindow!
+    var preferencesWindow: NSWindow!
+    var statusPanel: NSPanel!
+    var allegiancePanel: NSPanel!
+    var messagesPanel: NSPanel!
 
-    // Host domination outlets
-    @IBOutlet weak var hostDominationTypeMatrix: NSMatrix!
-    @IBOutlet weak var hostDominationBaseControlSlider: NSSlider!
-    @IBOutlet weak var hostDominationBaseControlField: NSTextField!
+    // Main View
+    @objc var boloView: (NSView & GSBoloViewProtocol)!
+    var builderToolView: NSView!
 
-    // Join game outlets
-    @IBOutlet weak var joinAddressField: NSTextField!
-    @IBOutlet weak var joinPortField: NSTextField!
-    @IBOutlet weak var joinPasswordSwitch: NSButton!
-    @IBOutlet weak var joinPasswordField: NSSecureTextField!
-    @IBOutlet weak var joinTrackerField: NSTextField!
-    @IBOutlet weak var joinTrackerTableView: NSTableView!
+    // Status Window views (arrays instead of individual outlets)
+    private var statusPlayerImageViews: [NSImageView] = []
+    private var statusPillImageViews: [NSImageView] = []
+    private var statusBaseImageViews: [NSImageView] = []
 
-    // Join progress controls
-    @IBOutlet weak var joinProgressStatusTextField: NSTextField!
-    @IBOutlet weak var joinProgressIndicator: NSProgressIndicator!
+    var baseShellsStatusBar: GSStatusBar!
+    var baseMinesStatusBar: GSStatusBar!
+    var baseArmourStatusBar: GSStatusBar!
+    var builderStatusView: GSBuilderStatusView!
+    var playerKillsTextField: NSTextField!
+    var playerDeathsTextField: NSTextField!
+    var playerShellsStatusBar: GSStatusBar!
+    var playerMinesStatusBar: GSStatusBar!
+    var playerArmourStatusBar: GSStatusBar!
+    var playerTreesStatusBar: GSStatusBar!
 
-    // Preference outlets
-    @IBOutlet weak var prefTab: NSTabView!
-    @IBOutlet weak var prefPlayerNameField: NSTextField!
-    @IBOutlet weak var prefAccelerateField: GSKeyCodeField!
-    @IBOutlet weak var prefBrakeField: GSKeyCodeField!
-    @IBOutlet weak var prefTurnLeftField: GSKeyCodeField!
-    @IBOutlet weak var prefTurnRightField: GSKeyCodeField!
-    @IBOutlet weak var prefLayMineField: GSKeyCodeField!
-    @IBOutlet weak var prefShootField: GSKeyCodeField!
-    @IBOutlet weak var prefIncreaseAimField: GSKeyCodeField!
-    @IBOutlet weak var prefDecreaseAimField: GSKeyCodeField!
-    @IBOutlet weak var prefAutoSlowdownSwitch: NSButton!
-    @IBOutlet weak var prefUpField: GSKeyCodeField!
-    @IBOutlet weak var prefDownField: GSKeyCodeField!
-    @IBOutlet weak var prefLeftField: GSKeyCodeField!
-    @IBOutlet weak var prefRightField: GSKeyCodeField!
-    @IBOutlet weak var prefTankViewField: GSKeyCodeField!
-    @IBOutlet weak var prefPillViewField: GSKeyCodeField!
-
-    // Main View Outlets
-    @IBOutlet var boloView: (NSView & GSBoloViewProtocol)!
-    @IBOutlet weak var builderToolView: NSView!
-
-    // Status Window Outlets
-    @IBOutlet weak var player0StatusImageView: NSImageView!
-    @IBOutlet weak var player1StatusImageView: NSImageView!
-    @IBOutlet weak var player2StatusImageView: NSImageView!
-    @IBOutlet weak var player3StatusImageView: NSImageView!
-    @IBOutlet weak var player4StatusImageView: NSImageView!
-    @IBOutlet weak var player5StatusImageView: NSImageView!
-    @IBOutlet weak var player6StatusImageView: NSImageView!
-    @IBOutlet weak var player7StatusImageView: NSImageView!
-    @IBOutlet weak var player8StatusImageView: NSImageView!
-    @IBOutlet weak var player9StatusImageView: NSImageView!
-    @IBOutlet weak var playerAStatusImageView: NSImageView!
-    @IBOutlet weak var playerBStatusImageView: NSImageView!
-    @IBOutlet weak var playerCStatusImageView: NSImageView!
-    @IBOutlet weak var playerDStatusImageView: NSImageView!
-    @IBOutlet weak var playerEStatusImageView: NSImageView!
-    @IBOutlet weak var playerFStatusImageView: NSImageView!
-
-    @IBOutlet weak var pill0StatusImageView: NSImageView!
-    @IBOutlet weak var pill1StatusImageView: NSImageView!
-    @IBOutlet weak var pill2StatusImageView: NSImageView!
-    @IBOutlet weak var pill3StatusImageView: NSImageView!
-    @IBOutlet weak var pill4StatusImageView: NSImageView!
-    @IBOutlet weak var pill5StatusImageView: NSImageView!
-    @IBOutlet weak var pill6StatusImageView: NSImageView!
-    @IBOutlet weak var pill7StatusImageView: NSImageView!
-    @IBOutlet weak var pill8StatusImageView: NSImageView!
-    @IBOutlet weak var pill9StatusImageView: NSImageView!
-    @IBOutlet weak var pillAStatusImageView: NSImageView!
-    @IBOutlet weak var pillBStatusImageView: NSImageView!
-    @IBOutlet weak var pillCStatusImageView: NSImageView!
-    @IBOutlet weak var pillDStatusImageView: NSImageView!
-    @IBOutlet weak var pillEStatusImageView: NSImageView!
-    @IBOutlet weak var pillFStatusImageView: NSImageView!
-
-    @IBOutlet weak var base0StatusImageView: NSImageView!
-    @IBOutlet weak var base1StatusImageView: NSImageView!
-    @IBOutlet weak var base2StatusImageView: NSImageView!
-    @IBOutlet weak var base3StatusImageView: NSImageView!
-    @IBOutlet weak var base4StatusImageView: NSImageView!
-    @IBOutlet weak var base5StatusImageView: NSImageView!
-    @IBOutlet weak var base6StatusImageView: NSImageView!
-    @IBOutlet weak var base7StatusImageView: NSImageView!
-    @IBOutlet weak var base8StatusImageView: NSImageView!
-    @IBOutlet weak var base9StatusImageView: NSImageView!
-    @IBOutlet weak var baseAStatusImageView: NSImageView!
-    @IBOutlet weak var baseBStatusImageView: NSImageView!
-    @IBOutlet weak var baseCStatusImageView: NSImageView!
-    @IBOutlet weak var baseDStatusImageView: NSImageView!
-    @IBOutlet weak var baseEStatusImageView: NSImageView!
-    @IBOutlet weak var baseFStatusImageView: NSImageView!
-
-    @IBOutlet weak var baseShellsStatusBar: GSStatusBar!
-    @IBOutlet weak var baseMinesStatusBar: GSStatusBar!
-    @IBOutlet weak var baseArmourStatusBar: GSStatusBar!
-
-    @IBOutlet weak var builderStatusView: GSBuilderStatusView!
-
-    @IBOutlet weak var playerKillsTextField: NSTextField!
-    @IBOutlet weak var playerDeathsTextField: NSTextField!
-    @IBOutlet weak var playerShellsStatusBar: GSStatusBar!
-    @IBOutlet weak var playerMinesStatusBar: GSStatusBar!
-    @IBOutlet weak var playerArmourStatusBar: GSStatusBar!
-    @IBOutlet weak var playerTreesStatusBar: GSStatusBar!
-
-    // Allegiance panel outlets
-    @IBOutlet weak var playerInfoTableView: NSTableView!
-    @IBOutlet weak var requestAllianceButton: NSButton!
-    @IBOutlet weak var leaveAllianceButton: NSButton!
+    // Allegiance panel (lazily resolved from allegiance model)
+    var playerInfoTableView: NSTableView? {
+        return allegianceModel.playerInfoTableView
+    }
 
     // Builder tool matrix
-    @IBOutlet weak var builderToolMatrix: NSMatrix!
+    var builderToolMatrix: NSMatrix!
 
-    // Messages panel outlets
-    @IBOutlet var messagesTextView: NSTextView!
-    @IBOutlet weak var messageTextField: NSTextField!
-    @IBOutlet weak var messageTargetMatrix: NSMatrix!
+    // Messages panel
+    var messagesTextView: NSTextView!
+    var messageTextField: NSTextField!
+    var messageTargetMatrix: NSMatrix!
 
     // MARK: - Properties
 
@@ -421,24 +324,15 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - Player/Pill/Base image view arrays
 
     private var playerStatusImageViews: [NSImageView?] {
-        return [player0StatusImageView, player1StatusImageView, player2StatusImageView, player3StatusImageView,
-                player4StatusImageView, player5StatusImageView, player6StatusImageView, player7StatusImageView,
-                player8StatusImageView, player9StatusImageView, playerAStatusImageView, playerBStatusImageView,
-                playerCStatusImageView, playerDStatusImageView, playerEStatusImageView, playerFStatusImageView]
+        return statusPlayerImageViews
     }
 
     private var pillStatusImageViews: [NSImageView?] {
-        return [pill0StatusImageView, pill1StatusImageView, pill2StatusImageView, pill3StatusImageView,
-                pill4StatusImageView, pill5StatusImageView, pill6StatusImageView, pill7StatusImageView,
-                pill8StatusImageView, pill9StatusImageView, pillAStatusImageView, pillBStatusImageView,
-                pillCStatusImageView, pillDStatusImageView, pillEStatusImageView, pillFStatusImageView]
+        return statusPillImageViews
     }
 
     private var baseStatusImageViews: [NSImageView?] {
-        return [base0StatusImageView, base1StatusImageView, base2StatusImageView, base3StatusImageView,
-                base4StatusImageView, base5StatusImageView, base6StatusImageView, base7StatusImageView,
-                base8StatusImageView, base9StatusImageView, baseAStatusImageView, baseBStatusImageView,
-                baseCStatusImageView, baseDStatusImageView, baseEStatusImageView, baseFStatusImageView]
+        return statusBaseImageViews
     }
 
     // MARK: - Computed Properties (public interface)
@@ -608,12 +502,59 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         return active
     }
 
-    // MARK: - awakeFromNib
+    // MARK: - Setup (replaces awakeFromNib)
 
-    override func awakeFromNib() {
-        super.awakeFromNib()
-
+    @objc func setupWindows() {
         BoloGlobals.controller = self
+
+        // Create all windows programmatically
+        windowManager = BoloWindowManager()
+        windowManager.setupAllWindows(controller: self)
+
+        // Wire window references
+        newGameWindow = windowManager.newGameWindow
+        boloWindow = windowManager.boloWindow
+        joinProgressWindow = windowManager.joinProgressWindow
+        preferencesWindow = windowManager.preferencesWindow
+        statusPanel = windowManager.statusPanel
+        allegiancePanel = windowManager.allegiancePanel
+        messagesPanel = windowManager.messagesPanel
+
+        // Wire status panel controls
+        statusPlayerImageViews = windowManager.playerStatusImageViews
+        statusPillImageViews = windowManager.pillStatusImageViews
+        statusBaseImageViews = windowManager.baseStatusImageViews
+        baseShellsStatusBar = windowManager.baseShellsStatusBar
+        baseMinesStatusBar = windowManager.baseMinesStatusBar
+        baseArmourStatusBar = windowManager.baseArmourStatusBar
+        builderStatusView = windowManager.builderStatusView
+        playerKillsTextField = windowManager.playerKillsTextField
+        playerDeathsTextField = windowManager.playerDeathsTextField
+        playerShellsStatusBar = windowManager.playerShellsStatusBar
+        playerMinesStatusBar = windowManager.playerMinesStatusBar
+        playerArmourStatusBar = windowManager.playerArmourStatusBar
+        playerTreesStatusBar = windowManager.playerTreesStatusBar
+
+        // Wire builder tool matrix
+        builderToolMatrix = windowManager.builderToolMatrix
+        builderToolView = windowManager.builderToolView
+
+        // Wire messages panel controls
+        messagesTextView = windowManager.messagesTextView
+        messageTextField = windowManager.messageTextField
+        messageTargetMatrix = windowManager.messageTargetMatrix
+
+        // Wire SwiftUI model callbacks
+        wireNewGameModelCallbacks()
+        wireJoinProgressModelCallbacks()
+        wirePreferencesModelCallbacks()
+        wireAllegianceModelCallbacks()
+
+        // Set window delegates
+        boloWindow.delegate = self
+        statusPanel.delegate = self
+        allegiancePanel.delegate = self
+        messagesPanel.delegate = self
 
         let defaults = UserDefaults.standard
         if let path = Bundle.main.path(forResource: "DefaultPreferences", ofType: "plist"),
@@ -684,14 +625,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             boloWindow.toolbarStyle = .expanded
         }
 
-        // Init status bars
-        playerShellsStatusBar.type = .vertical
-        playerMinesStatusBar.type = .vertical
-        playerArmourStatusBar.type = .vertical
-        playerTreesStatusBar.type = .vertical
-        baseShellsStatusBar.type = .horizontal
-        baseMinesStatusBar.type = .horizontal
-        baseArmourStatusBar.type = .horizontal
+        // Status bars are already configured by BoloWindowManager
 
         // Exclude from windows menu
         newGameWindow.isExcludedFromWindowsMenu = true
@@ -705,11 +639,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         statusPanel.hidesOnDeactivate = false
         allegiancePanel.hidesOnDeactivate = false
         messagesPanel.hidesOnDeactivate = false
-
-        // Fix allegiancePanel column widths
-        let col0 = playerInfoTableView.tableColumns[0]
-        let col1 = playerInfoTableView.tableColumns[1]
-        col0.width = max(col0.minWidth, allegiancePanel.frame.size.width - col1.width)
 
         // Init host pane
         self.hostMap = defaults.url(forKey: GSHostMapKey)
@@ -731,9 +660,9 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         defaultHostMapURL = Bundle.main.url(forResource: "Everard Island", withExtension: "bmap")
         if hostMapURL == nil, let defaultURL = defaultHostMapURL {
             self.hostMap = defaultURL
-            hostMapResetButton.isEnabled = false
+            newGameModel.hostMapResetEnabled = false
         } else {
-            hostMapResetButton.isEnabled = true
+            newGameModel.hostMapResetEnabled = true
         }
 
         // Init host domination pane
@@ -786,20 +715,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         zoomLevel = kDefaultZoom
 
-        // Bug in interface builder prevents this outlet from working
-        joinProgressStatusTextField = NSTextField(frame: NSMakeRect(76, 60, 193, 17))
-        joinProgressStatusTextField.isBordered = false
-        joinProgressStatusTextField.isEditable = false
-        joinProgressStatusTextField.drawsBackground = false
-        joinProgressWindow.contentView?.addSubview(joinProgressStatusTextField)
-
-        joinProgressIndicator = NSProgressIndicator(frame: NSMakeRect(18, 18, 172, 20))
-        joinProgressWindow.contentView?.addSubview(joinProgressIndicator)
-
-        // Setup double clicking in tracker
-        joinTrackerTableView.target = self
-        joinTrackerTableView.doubleAction = #selector(joinOK(_:))
-
         // TCMPortMapper
         portMapper = TCMPortMapper.shared
         portMapper.userID = String(format: "%d", getpid())
@@ -848,6 +763,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         broadcastBonjour = !defaults.bool(forKey: GSDisableBonjourKey)
+        newGameModel.bonjourListen = broadcaster.isListening
 
         // Replace boloWindow content with unified SwiftUI layout
         boloWindow.contentView = BoloMainViewHost.createHostingView(controller: self)
@@ -893,6 +809,86 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         BoloGlobals.treesounds = loadSound("tree", count: 3)
     }
 
+    // MARK: - Model Callback Wiring
+
+    private func wireNewGameModelCallbacks() {
+        let model = newGameModel
+        model.hostChooseAction = { [weak self] in self?.hostChoose(nil) }
+        model.hostResetMapAction = { [weak self] in self?.hostResetMap(nil) }
+        model.hostUPnPChanged = { [weak self] in self?.hostUPnPSwitch(nil) }
+        model.hostPortAction = { [weak self] in self?.hostPort(nil) }
+        model.hostPasswordSwitchChanged = { [weak self] in self?.hostPasswordSwitch(nil) }
+        model.hostPasswordAction = { [weak self] in self?.hostPassword(nil) }
+        model.hostTimeLimitSwitchChanged = { [weak self] in self?.hostTimeLimitSwitch(nil) }
+        model.hostTimeLimitSliderChanged = { [weak self] in self?.hostTimeLimit(nil) }
+        model.hostTimeLimitFieldAction = { [weak self] in self?.hostTimeLimitField(nil) }
+        model.hostHiddenMinesChanged = { [weak self] in self?.hostHiddenMinesSwitch(nil) }
+        model.hostTrackerSwitchChanged = { [weak self] in self?.hostTrackerSwitch(nil) }
+        model.trackerAction = { [weak self] in self?.tracker(nil) }
+        model.hostGameTypeChanged = { [weak self] in self?.hostGameType(nil) }
+        model.hostDominationTypeChanged = { [weak self] in self?.hostDominationType(nil) }
+        model.hostDominationBaseControlSliderChanged = { [weak self] in self?.hostDominationBaseControl(nil) }
+        model.hostDominationBaseControlFieldAction = { [weak self] in self?.hostDominationBaseControlField(nil) }
+        model.hostToggleBonjourAction = { [weak self] in self?.hostToggleBonjourBroadcast(nil) }
+        model.hostOKAction = { [weak self] in self?.hostOK(nil) }
+        model.joinAddressAction = { [weak self] in self?.joinAddress(nil) }
+        model.joinPortAction = { [weak self] in self?.joinPort(nil) }
+        model.joinPasswordSwitchChanged = { [weak self] in self?.joinPasswordSwitch(nil) }
+        model.joinPasswordAction = { [weak self] in self?.joinPassword(nil) }
+        model.joinTrackerRefreshAction = { [weak self] in self?.joinTrackerRefresh(nil) }
+        model.joinToggleBonjourListenAction = { [weak self] in self?.joinToggleBonjourListen(nil) }
+        model.joinOKAction = { [weak self] in self?.joinOK(nil) }
+        model.cancelAction = { [weak self] in
+            self?.newGameWindow.orderOut(nil)
+        }
+        model.trackerSortDescriptorsChanged = { [weak self] tableView in
+            guard let self = self else { return }
+            let index = tableView.selectedRowIndexes.first
+            var selection: NSDictionary? = nil
+            if let index = index, index != NSNotFound {
+                selection = self.joinTrackerArray[index]
+            }
+            self.joinTrackerArray.sort { (a, b) -> Bool in
+                for descriptor in tableView.sortDescriptors {
+                    guard let key = descriptor.key else { continue }
+                    let val1 = a[key] as? String ?? ""
+                    let val2 = b[key] as? String ?? ""
+                    let cmp = val1.compare(val2)
+                    if cmp != .orderedSame {
+                        return descriptor.ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+                    }
+                }
+                return false
+            }
+            self.newGameModel.joinTrackerArray = self.joinTrackerArray
+            tableView.reloadData()
+            if let selection = selection, let newIndex = self.joinTrackerArray.firstIndex(where: { $0 === selection }) {
+                tableView.selectRowIndexes(IndexSet(integer: newIndex), byExtendingSelection: false)
+            }
+        }
+    }
+
+    private func wireJoinProgressModelCallbacks() {
+        joinProgressModel.cancelAction = { [weak self] in self?.joinCancel(nil) }
+    }
+
+    private func wirePreferencesModelCallbacks() {
+        let model = preferencesModel
+        model.playerNameAction = { [weak self] in self?.prefPlayerName(nil) }
+        model.revertAction = { [weak self] in self?.revertKeyConfig(nil) }
+        model.applyAction = { [weak self] in self?.applyKeyConfig(nil) }
+    }
+
+    private func wireAllegianceModelCallbacks() {
+        let model = allegianceModel
+        model.requestAllianceAction = { [weak self] in self?.requestAlliance(nil) }
+        model.leaveAllianceAction = { [weak self] in self?.leaveAlliance(nil) }
+        model.selectionChanged = { [weak self] in
+            guard let self = self, let tableView = self.playerInfoTableView else { return }
+            self.updateTableButtons(tableView)
+        }
+    }
+
     // MARK: - Accessor Internal Methods
 
     private func setHostMapInternal(_ url: URL?) {
@@ -901,158 +897,150 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             var hostMapName: AnyObject?
             if (try? (url as NSURL).getResourceValue(&hostMapName, forKey: .localizedNameKey)) != nil,
                let name = hostMapName as? String {
-                hostMapField.stringValue = (name as NSString).deletingPathExtension
+                newGameModel.hostMapName = (name as NSString).deletingPathExtension
             } else {
-                hostMapField.stringValue = (url.lastPathComponent as NSString).deletingPathExtension
+                newGameModel.hostMapName = (url.lastPathComponent as NSString).deletingPathExtension
             }
             UserDefaults.standard.set(url, forKey: GSHostMapKey)
         } else {
             hostMapURL = nil
-            hostMapField.stringValue = ""
+            newGameModel.hostMapName = ""
         }
-        hostMapResetButton.isEnabled = hostMapURL != defaultHostMapURL
+        newGameModel.hostMapResetEnabled = hostMapURL != defaultHostMapURL
     }
 
     private func setHostUPnPInternal(_ aBool: Bool) {
         hostUPnPBool = aBool
-        hostUPnPSwitch.state = aBool ? .on : .off
-        hostPortField.isEnabled = !aBool
+        newGameModel.hostUPnP = aBool
         UserDefaults.standard.set(aBool, forKey: GSHostUPnPKey)
     }
 
     private func setHostPortInternal(_ aNumber: UInt16) {
         hostPortNumber = aNumber
-        hostPortField.intValue = Int32(aNumber)
+        newGameModel.hostPortString = "\(aNumber)"
         UserDefaults.standard.set(Int(aNumber), forKey: GSHostPortKey)
     }
 
     private func setHasHostPasswordInternal(_ aBool: Bool) {
         hostPasswordBool = aBool
-        hostPasswordSwitch.state = aBool ? .on : .off
-        hostPasswordField.isEnabled = aBool
+        newGameModel.hostPasswordEnabled = aBool
         UserDefaults.standard.set(aBool, forKey: GSHostUsePasswordKey)
     }
 
     private func setHostPasswordInternal(_ aString: String) {
         hostPasswordString = aString
-        hostPasswordField.stringValue = aString
+        newGameModel.hostPassword = aString
         UserDefaults.standard.set(aString, forKey: GSHostPasswordKey)
     }
 
     private func setHasHostTimeLimitInternal(_ aBool: Bool) {
         hostTimeLimitBool = aBool
-        hostTimeLimitSwitch.state = aBool ? .on : .off
-        hostTimeLimitSlider.isEnabled = aBool
-        hostTimeLimitField.isEnabled = aBool
+        newGameModel.hostTimeLimitEnabled = aBool
         UserDefaults.standard.set(aBool, forKey: GSHostUseTimeLimitKey)
     }
 
     private func setHostTimeLimitInternal(_ aString: String) {
         let (hours, minutes, seconds) = parseTimeString(aString)
         hostTimeLimitString = aString
-        hostTimeLimitSlider.intValue = Int32(hours * 3600 + minutes * 60 + seconds)
-        hostTimeLimitField.stringValue = aString
+        newGameModel.hostTimeLimitSliderValue = Double(hours * 3600 + minutes * 60 + seconds)
+        newGameModel.hostTimeLimitString = aString
         UserDefaults.standard.set(aString, forKey: GSHostTimeLimitKey)
     }
 
     private func setHostHiddenMinesInternal(_ aBool: Bool) {
         hostHiddenMinesBool = aBool
-        hostHiddenMinesSwitch.state = aBool ? .on : .off
-        if aBool {
-            hostHiddenMinesTextField.stringValue = NSLocalizedString("Mines May Be Hidden", comment: "Mines May Be Hidden")
-        } else {
-            hostHiddenMinesTextField.stringValue = NSLocalizedString("Mines Will Always Be Visible", comment: "Mines Will Always Be Visible")
-        }
+        newGameModel.hostHiddenMines = aBool
         UserDefaults.standard.set(aBool, forKey: GSHostHiddenMinesKey)
     }
 
     private func setHostTrackerInternal(_ aBool: Bool) {
         hostTrackerBool = aBool
-        hostTrackerSwitch.state = aBool ? .on : .off
-        hostTrackerField.isEnabled = aBool
+        newGameModel.hostTrackerEnabled = aBool
         UserDefaults.standard.set(aBool, forKey: GSHostTrackerKey)
     }
 
     private func setHostGameTypeInternal(_ aNumber: Int32) {
         hostGameTypeNumber = aNumber
-        hostGameTypeMenu.selectItem(at: Int(aNumber))
-        hostGameTypeTab.selectTabViewItem(at: Int(aNumber))
+        newGameModel.hostGameType = aNumber
         UserDefaults.standard.set(Int(aNumber), forKey: GSHostGameTypeKey)
     }
 
     private func setHostDominationTypeInternal(_ aNumber: Int32) {
         hostDominationTypeNumber = aNumber
-        hostDominationTypeMatrix.selectCell(withTag: Int(aNumber))
+        newGameModel.hostDominationType = aNumber
         UserDefaults.standard.set(Int(aNumber), forKey: GSHostDominationTypeKey)
     }
 
     private func setHostDominationBaseControlInternal(_ aString: String) {
         let (hours, minutes, seconds) = parseTimeString(aString)
         hostDominationBaseControlString = aString
-        hostDominationBaseControlSlider.intValue = Int32(hours * 3600 + minutes * 60 + seconds)
-        hostDominationBaseControlField.stringValue = aString
+        newGameModel.hostDominationBaseControlSliderValue = Double(hours * 3600 + minutes * 60 + seconds)
+        newGameModel.hostDominationBaseControlString = aString
         UserDefaults.standard.set(aString, forKey: GSHostDominationBaseControlKey)
     }
 
     private func setJoinAddressInternal(_ aString: String) {
         joinAddressString = aString
-        joinAddressField.stringValue = aString
+        newGameModel.joinAddress = aString
         UserDefaults.standard.set(aString, forKey: GSJoinAddressKey)
     }
 
     private func setJoinPortInternal(_ aNumber: UInt16) {
         joinPortNumber = aNumber
-        joinPortField.intValue = Int32(aNumber)
+        newGameModel.joinPortString = "\(aNumber)"
         UserDefaults.standard.set(Int(aNumber), forKey: GSJoinPortKey)
     }
 
     private func setJoinPasswordEnabledInternal(_ aBool: Bool) {
         joinPasswordBool = aBool
-        joinPasswordSwitch.state = aBool ? .on : .off
-        joinPasswordField.isEnabled = aBool
+        newGameModel.joinPasswordEnabled = aBool
         UserDefaults.standard.set(aBool, forKey: GSJoinHasPasswordKey)
     }
 
     private func setJoinPasswordInternal(_ aString: String) {
         joinPasswordString = aString
-        joinPasswordField.stringValue = aString
+        newGameModel.joinPassword = aString
         UserDefaults.standard.set(aString, forKey: GSJoinPasswordKey)
     }
 
     @objc func setJoinTrackerArray(_ aArray: [NSDictionary]) {
         joinTrackerArray = aArray
-        joinTrackerArray.sort { (a, b) -> Bool in
-            // Sort using table view sort descriptors
-            for descriptor in joinTrackerTableView.sortDescriptors {
-                let key = descriptor.key!
-                let val1 = a[key] as? String ?? ""
-                let val2 = b[key] as? String ?? ""
-                let cmp = val1.compare(val2)
-                if cmp != .orderedSame {
-                    return descriptor.ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+        if let tableView = newGameModel.joinTrackerTableView {
+            joinTrackerArray.sort { (a, b) -> Bool in
+                for descriptor in tableView.sortDescriptors {
+                    let key = descriptor.key!
+                    let val1 = a[key] as? String ?? ""
+                    let val2 = b[key] as? String ?? ""
+                    let cmp = val1.compare(val2)
+                    if cmp != .orderedSame {
+                        return descriptor.ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+                    }
                 }
+                return false
             }
-            return false
         }
-        joinTrackerTableView.reloadData()
+        newGameModel.joinTrackerArray = joinTrackerArray
     }
 
     private func setTrackerInternal(_ aString: String) {
         trackerString = aString
-        hostTrackerField.stringValue = aString
-        joinTrackerField.stringValue = aString
+        newGameModel.trackerString = aString
         UserDefaults.standard.set(aString, forKey: GSTrackerKey)
     }
 
     private func setPrefPaneIdentifierInternal(_ identifier: NSToolbarItem.Identifier) {
         prefToolbar.selectedItemIdentifier = identifier
-        prefTab.selectTabViewItem(withIdentifier: identifier)
+        if identifier == GSToolbarKeyConfigItemIdentifier {
+            preferencesModel.selectedPane = .keyConfig
+        } else {
+            preferencesModel.selectedPane = .playerInfo
+        }
         UserDefaults.standard.set(identifier.rawValue, forKey: GSPrefPaneIdentifierKey)
     }
 
     private func setPlayerNameInternal(_ aString: String) {
         playerNameString = aString
-        prefPlayerNameField.stringValue = aString
+        preferencesModel.playerName = aString
         UserDefaults.standard.set(aString, forKey: GSPlayerNameStringKey)
     }
 
@@ -1064,6 +1052,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private func setAutoSlowdownInternal(_ aBool: Bool) {
         autoSlowdownBool = aBool
+        preferencesModel.autoSlowdown = aBool
         UserDefaults.standard.set(aBool, forKey: GSAutoSlowdownKey)
         if keyevent(BRAKEMASK, aBool ? 1 : 0) == -1 {
             // Error handling - in ObjC this used LOGFAIL/exit
@@ -1125,7 +1114,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private func showJoinError(title: String, message: String, stopClient: Bool = true, stopServerIfSetup: Bool = true) {
         joinProgressWindow.orderOut(self)
-        joinProgressIndicator.stopAnimation(self)
+
         newGameWindow.endSheet(joinProgressWindow)
         let alert = NSAlert()
         alert.messageText = title
@@ -1143,7 +1132,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private func showTrackerError(title: String, message: String) {
         boloGuard(stopserver(), "stopserver")
         joinProgressWindow.orderOut(self)
-        joinProgressIndicator.stopAnimation(self)
+
         newGameWindow.endSheet(joinProgressWindow)
         let alert = NSAlert()
         alert.messageText = title
@@ -1155,7 +1144,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private func showGetListTrackerError(title: String, message: String) {
         stoptracker()
         joinProgressWindow.orderOut(self)
-        joinProgressIndicator.stopAnimation(self)
+
         newGameWindow.endSheet(joinProgressWindow)
         let alert = NSAlert()
         alert.messageText = title
@@ -1163,122 +1152,87 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         alert.beginSheetModal(for: newGameWindow) { _ in }
     }
 
-    // MARK: - IBActions - Host Game
+    // MARK: - Actions - Host Game
 
-    @IBAction func hostUPnPSwitch(_ sender: Any?) {
-        guard let button = sender as? NSButton else { return }
-        let aBool = button.state == .on
-        self.hostUPnP = aBool
-        if !aBool {
-            hostPortField.selectText(self)
-        }
+    @objc func hostUPnPSwitch(_ sender: Any?) {
+        self.hostUPnP = newGameModel.hostUPnP
     }
 
-    @IBAction func hostPort(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.hostPort = UInt16(control.intValue)
+    @objc func hostPort(_ sender: Any?) {
+        self.hostPort = UInt16(Int(newGameModel.hostPortString) ?? 0)
     }
 
-    @IBAction func hostPasswordSwitch(_ sender: Any?) {
-        guard let button = sender as? NSButton else { return }
-        let aBool = button.state == .on
-        self.hasHostPassword = aBool
-        if aBool {
-            hostPasswordField.selectText(self)
-        }
+    @objc func hostPasswordSwitch(_ sender: Any?) {
+        self.hasHostPassword = newGameModel.hostPasswordEnabled
     }
 
-    @IBAction func hostPassword(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.hostPassword = control.stringValue
+    @objc func hostPassword(_ sender: Any?) {
+        self.hostPassword = newGameModel.hostPassword
     }
 
-    @IBAction func hostTimeLimitSwitch(_ sender: Any?) {
-        guard let button = sender as? NSButton else { return }
-        let aBool = button.state == .on
-        self.hasHostTimeLimit = aBool
-        if aBool {
-            hostTimeLimitField.selectText(self)
-        }
+    @objc func hostTimeLimitSwitch(_ sender: Any?) {
+        self.hasHostTimeLimit = newGameModel.hostTimeLimitEnabled
     }
 
-    @IBAction func hostTimeLimit(_ sender: Any?) {
-        let aString: String
-        if let textField = sender as? NSTextField {
-            aString = textField.stringValue
-        } else if let slider = sender as? NSControl {
-            let time = Int(slider.intValue)
-            aString = formatTimeString(time)
-        } else {
-            return
-        }
+    @objc func hostTimeLimit(_ sender: Any?) {
+        // Called from slider change
+        let time = Int(newGameModel.hostTimeLimitSliderValue)
+        let aString = formatTimeString(time)
         self.hostTimeLimit = aString
-        hostTimeLimitField.selectText(self)
     }
 
-    @IBAction func hostHiddenMinesSwitch(_ sender: Any?) {
-        guard let button = sender as? NSButton else { return }
-        self.hostHiddenMines = button.state == .on
+    @objc func hostTimeLimitField(_ sender: Any?) {
+        // Called from text field submit
+        self.hostTimeLimit = newGameModel.hostTimeLimitString
     }
 
-    @IBAction func hostTrackerSwitch(_ sender: Any?) {
-        guard let button = sender as? NSButton else { return }
-        let aBool = button.state == .on
-        self.hostTracker = aBool
-        if aBool {
-            hostTrackerField.selectText(self)
-        }
+    @objc func hostHiddenMinesSwitch(_ sender: Any?) {
+        self.hostHiddenMines = newGameModel.hostHiddenMines
     }
 
-    @IBAction func hostToggleBonjourBroadcast(_ sender: Any?) {
+    @objc func hostTrackerSwitch(_ sender: Any?) {
+        self.hostTracker = newGameModel.hostTrackerEnabled
+    }
+
+    @objc func hostToggleBonjourBroadcast(_ sender: Any?) {
         self.broadcastBonjour = !broadcastBonjour
     }
 
-    // MARK: - IBActions - Domination
+    // MARK: - Actions - Domination
 
-    @IBAction func hostDominationType(_ sender: Any?) {
-        guard let cell = hostDominationTypeMatrix.selectedCell() else { return }
-        self.hostDominationType = Int32(cell.tag)
+    @objc func hostDominationType(_ sender: Any?) {
+        self.hostDominationType = newGameModel.hostDominationType
     }
 
-    @IBAction func hostDominationBaseControl(_ sender: Any?) {
-        let aString: String
-        if let textField = sender as? NSTextField {
-            aString = textField.stringValue
-        } else if let slider = sender as? NSControl {
-            let time = Int(slider.intValue)
-            aString = formatTimeString(time)
-        } else {
-            return
-        }
+    @objc func hostDominationBaseControl(_ sender: Any?) {
+        // Called from slider change
+        let time = Int(newGameModel.hostDominationBaseControlSliderValue)
+        let aString = formatTimeString(time)
         self.hostDominationBaseControl = aString
-        hostDominationBaseControlField.selectText(self)
     }
 
-    // MARK: - IBActions - Join Game
-
-    @IBAction func joinPasswordSwitch(_ sender: Any?) {
-        guard let button = sender as? NSButton else { return }
-        let aBool = button.state == .on
-        self.joinPasswordEnabled = aBool
-        if aBool {
-            joinPasswordField.selectText(self)
-        }
+    @objc func hostDominationBaseControlField(_ sender: Any?) {
+        // Called from text field submit
+        self.hostDominationBaseControl = newGameModel.hostDominationBaseControlString
     }
 
-    @IBAction func joinPassword(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.joinPassword = control.stringValue
+    // MARK: - Actions - Join Game
+
+    @objc func joinPasswordSwitch(_ sender: Any?) {
+        self.joinPasswordEnabled = newGameModel.joinPasswordEnabled
     }
 
-    @IBAction func joinTrackerRefresh(_ sender: Any?) {
+    @objc func joinPassword(_ sender: Any?) {
+        self.joinPassword = newGameModel.joinPassword
+    }
+
+    @objc func joinTrackerRefresh(_ sender: Any?) {
         newGameWindow.makeFirstResponder(nil)
 
-        joinTrackerTableView.deselectAll(self)
-        joinProgressStatusTextField.stringValue = ""
-        joinProgressIndicator.isIndeterminate = true
-        joinProgressIndicator.doubleValue = 0.0
-        joinProgressIndicator.startAnimation(self)
+        newGameModel.joinTrackerTableView?.deselectAll(self)
+        joinProgressModel.statusText = ""
+        joinProgressModel.isIndeterminate = true
+        joinProgressModel.progress = 0.0
         newGameWindow.beginSheet(joinProgressWindow) { _ in }
 
         boloGuard(initlist(&trackerlist), "initlist")
@@ -1289,125 +1243,138 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    @IBAction func joinToggleBonjourListen(_ sender: NSButton?) {
-        guard let button = sender else { return }
+    @objc func joinToggleBonjourListen(_ sender: Any?) {
         if broadcaster.isListening {
             broadcaster.stopListening()
-            button.state = .off
+            newGameModel.bonjourListen = false
         } else {
             broadcaster.startListening()
-            button.state = .on
+            newGameModel.bonjourListen = true
         }
     }
 
-    // MARK: - IBActions - Shared
+    // MARK: - Actions - Shared
 
-    @IBAction func tracker(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.tracker = control.stringValue
+    @objc func tracker(_ sender: Any?) {
+        self.tracker = newGameModel.trackerString
     }
 
-    // MARK: - IBActions - Preferences
+    // MARK: - Actions - Preferences
 
-    @IBAction func showPrefs(_ sender: Any?) {
+    @objc func showPrefs(_ sender: Any?) {
         preferencesWindow.makeKeyAndOrderFront(self)
     }
 
-    @IBAction func prefPane(_ sender: Any?) {
+    @objc func prefPane(_ sender: Any?) {
         guard let item = sender as? NSToolbarItem else { return }
         self.prefPaneIdentifier = item.itemIdentifier
     }
 
-    @IBAction func prefPlayerName(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.playerName = control.stringValue
+    @objc func prefPlayerName(_ sender: Any?) {
+        self.playerName = preferencesModel.playerName
     }
 
-    @IBAction func revertKeyConfig(_ sender: Any?) {
+    @objc func revertKeyConfig(_ sender: Any?) {
         guard let dict = UserDefaults.standard.dictionary(forKey: GSKeyConfigDictKey) as NSDictionary? else { return }
-        prefAccelerateField.stringValue = (dict.allKeys(for: GSAccelerate) as? [String])?.first ?? ""
-        prefBrakeField.stringValue = (dict.allKeys(for: GSBrake) as? [String])?.first ?? ""
-        prefTurnLeftField.stringValue = (dict.allKeys(for: GSTurnLeft) as? [String])?.first ?? ""
-        prefTurnRightField.stringValue = (dict.allKeys(for: GSTurnRight) as? [String])?.first ?? ""
-        prefLayMineField.stringValue = (dict.allKeys(for: GSLayMine) as? [String])?.first ?? ""
-        prefShootField.stringValue = (dict.allKeys(for: GSShoot) as? [String])?.first ?? ""
-        prefIncreaseAimField.stringValue = (dict.allKeys(for: GSIncreaseAim) as? [String])?.first ?? ""
-        prefDecreaseAimField.stringValue = (dict.allKeys(for: GSDecreaseAim) as? [String])?.first ?? ""
-        prefUpField.stringValue = (dict.allKeys(for: GSUp) as? [String])?.first ?? ""
-        prefDownField.stringValue = (dict.allKeys(for: GSDown) as? [String])?.first ?? ""
-        prefLeftField.stringValue = (dict.allKeys(for: GSLeft) as? [String])?.first ?? ""
-        prefRightField.stringValue = (dict.allKeys(for: GSRight) as? [String])?.first ?? ""
-        prefTankViewField.stringValue = (dict.allKeys(for: GSTankView) as? [String])?.first ?? ""
-        prefPillViewField.stringValue = (dict.allKeys(for: GSPillView) as? [String])?.first ?? ""
-        prefAutoSlowdownSwitch.state = UserDefaults.standard.bool(forKey: GSAutoSlowdownKey) ? .on : .off
+        preferencesModel.keyAccelerate = (dict.allKeys(for: GSAccelerate) as? [String])?.first ?? ""
+        preferencesModel.keyBrake = (dict.allKeys(for: GSBrake) as? [String])?.first ?? ""
+        preferencesModel.keyTurnLeft = (dict.allKeys(for: GSTurnLeft) as? [String])?.first ?? ""
+        preferencesModel.keyTurnRight = (dict.allKeys(for: GSTurnRight) as? [String])?.first ?? ""
+        preferencesModel.keyLayMine = (dict.allKeys(for: GSLayMine) as? [String])?.first ?? ""
+        preferencesModel.keyShoot = (dict.allKeys(for: GSShoot) as? [String])?.first ?? ""
+        preferencesModel.keyIncreaseAim = (dict.allKeys(for: GSIncreaseAim) as? [String])?.first ?? ""
+        preferencesModel.keyDecreaseAim = (dict.allKeys(for: GSDecreaseAim) as? [String])?.first ?? ""
+        preferencesModel.keyUp = (dict.allKeys(for: GSUp) as? [String])?.first ?? ""
+        preferencesModel.keyDown = (dict.allKeys(for: GSDown) as? [String])?.first ?? ""
+        preferencesModel.keyLeft = (dict.allKeys(for: GSLeft) as? [String])?.first ?? ""
+        preferencesModel.keyRight = (dict.allKeys(for: GSRight) as? [String])?.first ?? ""
+        preferencesModel.keyTankView = (dict.allKeys(for: GSTankView) as? [String])?.first ?? ""
+        preferencesModel.keyPillView = (dict.allKeys(for: GSPillView) as? [String])?.first ?? ""
+        preferencesModel.autoSlowdown = UserDefaults.standard.bool(forKey: GSAutoSlowdownKey)
     }
 
-    @IBAction func applyKeyConfig(_ sender: Any?) {
+    @objc func applyKeyConfig(_ sender: Any?) {
         let dict = NSMutableDictionary()
+        let pm = preferencesModel
         let conflict =
-            setKey(dict, preferencesWindow, prefAccelerateField, GSAccelerate) ||
-            setKey(dict, preferencesWindow, prefBrakeField, GSBrake) ||
-            setKey(dict, preferencesWindow, prefTurnLeftField, GSTurnLeft) ||
-            setKey(dict, preferencesWindow, prefTurnRightField, GSTurnRight) ||
-            setKey(dict, preferencesWindow, prefLayMineField, GSLayMine) ||
-            setKey(dict, preferencesWindow, prefShootField, GSShoot) ||
-            setKey(dict, preferencesWindow, prefIncreaseAimField, GSIncreaseAim) ||
-            setKey(dict, preferencesWindow, prefDecreaseAimField, GSDecreaseAim) ||
-            setKey(dict, preferencesWindow, prefUpField, GSUp) ||
-            setKey(dict, preferencesWindow, prefDownField, GSDown) ||
-            setKey(dict, preferencesWindow, prefLeftField, GSLeft) ||
-            setKey(dict, preferencesWindow, prefRightField, GSRight) ||
-            setKey(dict, preferencesWindow, prefTankViewField, GSTankView) ||
-            setKey(dict, preferencesWindow, prefPillViewField, GSPillView)
+            setKeyFromModel(dict, pm.keyAccelerate, GSAccelerate) ||
+            setKeyFromModel(dict, pm.keyBrake, GSBrake) ||
+            setKeyFromModel(dict, pm.keyTurnLeft, GSTurnLeft) ||
+            setKeyFromModel(dict, pm.keyTurnRight, GSTurnRight) ||
+            setKeyFromModel(dict, pm.keyLayMine, GSLayMine) ||
+            setKeyFromModel(dict, pm.keyShoot, GSShoot) ||
+            setKeyFromModel(dict, pm.keyIncreaseAim, GSIncreaseAim) ||
+            setKeyFromModel(dict, pm.keyDecreaseAim, GSDecreaseAim) ||
+            setKeyFromModel(dict, pm.keyUp, GSUp) ||
+            setKeyFromModel(dict, pm.keyDown, GSDown) ||
+            setKeyFromModel(dict, pm.keyLeft, GSLeft) ||
+            setKeyFromModel(dict, pm.keyRight, GSRight) ||
+            setKeyFromModel(dict, pm.keyTankView, GSTankView) ||
+            setKeyFromModel(dict, pm.keyPillView, GSPillView)
 
         if !conflict {
             setKeyConfigDict(dict)
-            self.autoSlowdown = prefAutoSlowdownSwitch.state == .on
+            self.autoSlowdown = pm.autoSlowdown
         }
     }
 
-    // MARK: - IBActions - Toolbar
+    /// Check for key conflicts using model string values instead of GSKeyCodeField
+    private func setKeyFromModel(_ dict: NSMutableDictionary, _ keyString: String, _ newObject: String) -> Bool {
+        let key = keyString
+        if let existing = dict[key] {
+            let alert = NSAlert()
+            alert.messageText = NSLocalizedString("There is a key conflict.", comment: "There is a key conflict")
+            alert.informativeText = String(format: NSLocalizedString("There is a conflict with %@ and %@.  Change one of them.", comment: "There is a conflict with %@ and %@.  Change one of them."), existing as! CVarArg, newObject)
+            alert.beginSheetModal(for: preferencesWindow) { _ in }
+            return true
+        } else {
+            dict[key] = newObject
+            return false
+        }
+    }
 
-    @IBAction func builderTool(_ sender: Any?) {
+    // MARK: - Actions - Toolbar
+
+    @objc func builderTool(_ sender: Any?) {
         if let matrix = sender as? NSMatrix, let cell = matrix.selectedCell() {
             self.builderTool = Int32(cell.tag)
         }
     }
 
-    @IBAction func builderToolMenu(_ sender: Any?) {
+    @objc func builderToolMenu(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
         self.builderTool = Int32(item.tag)
     }
 
-    @IBAction func tankCenter(_ sender: Any?) {
+    @objc func tankCenter(_ sender: Any?) {
         boloGuard(lockclient(), "lockclient")
         boloView.tankCenter()
         boloGuard(unlockclient(), "unlockclient")
     }
 
-    @IBAction func pillCenter(_ sender: Any?) {
+    @objc func pillCenter(_ sender: Any?) {
         boloGuard(lockclient(), "lockclient")
         boloView.nextPillCenter()
         boloGuard(unlockclient(), "unlockclient")
     }
 
-    @IBAction func zoomIn(_ sender: Any?) {
+    @objc func zoomIn(_ sender: Any?) {
         if zoomLevel < kMaxZoom {
             zoomLevel += 1
             boloView.zoom(to: kZoomLevels[zoomLevel])
         }
     }
 
-    @IBAction func zoomOut(_ sender: Any?) {
+    @objc func zoomOut(_ sender: Any?) {
         if zoomLevel > 0 {
             zoomLevel -= 1
             boloView.zoom(to: kZoomLevels[zoomLevel])
         }
     }
 
-    // MARK: - IBActions - Menu
+    // MARK: - Actions - Menu
 
-    @IBAction func closeGame(_ sender: Any?) {
+    @objc func closeGame(_ sender: Any?) {
         boloWindow.orderOut(self)
         statusPanel.orderOut(self)
         allegiancePanel.orderOut(self)
@@ -1434,45 +1401,45 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         newGame(self)
     }
 
-    @IBAction func newGame(_ sender: Any?) {
+    @objc func newGame(_ sender: Any?) {
         newGameWindow.makeKeyAndOrderFront(self)
     }
 
-    @IBAction func toggleJoin(_ sender: Any?) {
+    @objc func toggleJoin(_ sender: Any?) {
         togglejoingame()
         broadcaster.updatePublishedInfo()
     }
 
-    @IBAction func toggleMute(_ sender: Any?) {
+    @objc func toggleMute(_ sender: Any?) {
         self.mute = !muteBool
     }
 
-    @IBAction func gamePauseResumeMenu(_ sender: Any?) {
+    @objc func gamePauseResumeMenu(_ sender: Any?) {
         pauseresumegame()
         broadcaster.updatePublishedInfo()
     }
 
-    @IBAction func kickPlayer(_ sender: Any?) {
+    @objc func kickPlayer(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
         boloGuard(kickplayer(Int32(item.tag)), "kickplayer")
         broadcaster.updatePublishedInfo()
     }
 
-    @IBAction func banPlayer(_ sender: Any?) {
+    @objc func banPlayer(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
         boloGuard(banplayer(Int32(item.tag)), "banplayer")
         broadcaster.updatePublishedInfo()
     }
 
-    @IBAction func unbanPlayer(_ sender: Any?) {
+    @objc func unbanPlayer(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
         boloGuard(unbanplayer(Int32(item.tag)), "unbanplayer")
         broadcaster.updatePublishedInfo()
     }
 
-    // MARK: - IBActions - Host
+    // MARK: - Actions - Host
 
-    @IBAction func hostChoose(_ sender: Any?) {
+    @objc func hostChoose(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowedFileTypes = [String(NSFileTypeForHFSTypeCode(OSType(0x424D4150))), "map", "com.gengasw.xbolo.map"]
         if let url = hostMapURL {
@@ -1485,11 +1452,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    @IBAction func hostResetMap(_ sender: Any?) {
+    @objc func hostResetMap(_ sender: Any?) {
         self.hostMap = defaultHostMapURL
     }
 
-    @IBAction func hostOK(_ sender: Any?) {
+    @objc func hostOK(_ sender: Any?) {
         // Always stop listening for Bonjour methods
         broadcaster.stopListening()
 
@@ -1524,10 +1491,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         let paused: Int32 = UserDefaults.standard.bool(forKey: "GSStartGameImmediately") ? 0 : 1
 
-        joinProgressStatusTextField.stringValue = NSLocalizedString("Starting...", comment: "Starting...")
-        joinProgressIndicator.isIndeterminate = true
-        joinProgressIndicator.doubleValue = 0.0
-        joinProgressIndicator.startAnimation(self)
+        joinProgressModel.statusText = NSLocalizedString("Starting...", comment: "Starting...")
+        joinProgressModel.isIndeterminate = true
+        joinProgressModel.progress = 0.0
+
         newGameWindow.beginSheet(joinProgressWindow) { _ in }
 
         let result = withUnsafeMutablePointer(to: &domination) { domPtr -> Int32 in
@@ -1539,7 +1506,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         if result != 0 {
             let err = errno
             joinProgressWindow.orderOut(self)
-            joinProgressIndicator.stopAnimation(self)
+    
             newGameWindow.endSheet(joinProgressWindow)
 
             let alert = NSAlert()
@@ -1568,7 +1535,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             let mapping = TCMPortMapping(localPort: tcpPort, desiredExternalPort: tcpPort, transportProtocol: .both, userInfo: nil)
             portMapper.addPortMapping(mapping)
             portMapper.start()
-            joinProgressStatusTextField.stringValue = "UPnP Mapping Port..."
+            joinProgressModel.statusText = "UPnP Mapping Port..."
         } else if hostTrackerBool {
             boloGuard(startserverthreadwithtracker(trackerHostName, trackerPort, UInt16(getservertcpport()), playerNameString, hostMapURL!.lastPathComponent, registercallback_callback), "startserverthreadwithtracker")
         } else {
@@ -1586,25 +1553,23 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    // MARK: - IBActions - Join
+    // MARK: - Actions - Join
 
-    @IBAction func joinAddress(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.joinAddress = control.stringValue
+    @objc func joinAddress(_ sender: Any?) {
+        self.joinAddress = newGameModel.joinAddress
     }
 
-    @IBAction func joinPort(_ sender: Any?) {
-        guard let control = sender as? NSControl else { return }
-        self.joinPort = UInt16(control.intValue)
+    @objc func joinPort(_ sender: Any?) {
+        self.joinPort = UInt16(Int(newGameModel.joinPortString) ?? 0)
     }
 
-    @IBAction func joinOK(_ sender: Any?) {
+    @objc func joinOK(_ sender: Any?) {
         newGameWindow.makeFirstResponder(nil)
 
-        joinProgressStatusTextField.stringValue = ""
-        joinProgressIndicator.isIndeterminate = true
-        joinProgressIndicator.doubleValue = 0.0
-        joinProgressIndicator.startAnimation(self)
+        joinProgressModel.statusText = ""
+        joinProgressModel.isIndeterminate = true
+        joinProgressModel.progress = 0.0
+
         newGameWindow.beginSheet(joinProgressWindow) { _ in }
         boloGuard(startclient(joinAddressString, joinPortNumber, playerNameString, joinPasswordBool ? joinPasswordString : nil), "startclient")
         boloView.reset()
@@ -1613,7 +1578,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         broadcaster.stopListening()
     }
 
-    @IBAction func joinCancel(_ sender: Any?) {
+    @objc func joinCancel(_ sender: Any?) {
         // Remove notifications from portmapper
         NotificationCenter.default.removeObserver(self, name: .TCMPortMapperDidFinishWork, object: portMapper)
 
@@ -1632,13 +1597,13 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         joinProgressWindow.orderOut(self)
-        joinProgressIndicator.stopAnimation(self)
+
         newGameWindow.endSheet(joinProgressWindow)
     }
 
-    // MARK: - IBActions - Panels
+    // MARK: - Actions - Panels
 
-    @IBAction func statusPanel(_ sender: Any?) {
+    @objc func statusPanel(_ sender: Any?) {
         if statusPanel.isKeyWindow {
             boloWindow.makeKeyAndOrderFront(self)
         } else {
@@ -1646,7 +1611,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    @IBAction func allegiancePanel(_ sender: Any?) {
+    @objc func allegiancePanel(_ sender: Any?) {
         if allegiancePanel.isKeyWindow {
             boloWindow.makeKeyAndOrderFront(self)
         } else {
@@ -1654,7 +1619,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    @IBAction func messagesPanel(_ sender: Any?) {
+    @objc func messagesPanel(_ sender: Any?) {
         if messagesPanel.isKeyWindow {
             boloWindow.makeKeyAndOrderFront(self)
         } else {
@@ -1662,29 +1627,30 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    // MARK: - IBActions - Scroll
+    // MARK: - Actions - Scroll
 
-    @IBAction func scrollUp(_ sender: Any?) {
+    @objc func scrollUp(_ sender: Any?) {
         boloView.scroll(by: CGPoint(x: 0, y: 16))
     }
 
-    @IBAction func scrollDown(_ sender: Any?) {
+    @objc func scrollDown(_ sender: Any?) {
         boloView.scroll(by: CGPoint(x: 0, y: -16))
     }
 
-    @IBAction func scrollLeft(_ sender: Any?) {
+    @objc func scrollLeft(_ sender: Any?) {
         boloView.scroll(by: CGPoint(x: -16, y: 0))
     }
 
-    @IBAction func scrollRight(_ sender: Any?) {
+    @objc func scrollRight(_ sender: Any?) {
         boloView.scroll(by: CGPoint(x: 16, y: 0))
     }
 
-    // MARK: - IBActions - Alliance
+    // MARK: - Actions - Alliance
 
-    @IBAction func requestAlliance(_ sender: Any?) {
+    @objc func requestAlliance(_ sender: Any?) {
         var players: UInt16 = 0
-        let set = playerInfoTableView.selectedRowIndexes
+        guard let tableView = playerInfoTableView else { return }
+        let set = tableView.selectedRowIndexes
 
         for i in set {
             if let indexStr = playerInfoArray[i]["Index"] as? String, let idx = Int(indexStr) {
@@ -1697,9 +1663,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         boloGuard(unlockclient(), "unlockclient")
     }
 
-    @IBAction func leaveAlliance(_ sender: Any?) {
+    @objc func leaveAlliance(_ sender: Any?) {
         var players: UInt16 = 0
-        let set = playerInfoTableView.selectedRowIndexes
+        guard let tableView = playerInfoTableView else { return }
+        let set = tableView.selectedRowIndexes
 
         for i in set {
             if let indexStr = playerInfoArray[i]["Index"] as? String, let idx = Int(indexStr) {
@@ -1712,14 +1679,14 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         boloGuard(unlockclient(), "unlockclient")
     }
 
-    // MARK: - IBActions - Messages
+    // MARK: - Actions - Messages
 
-    @IBAction func sendMessage(_ sender: Any?) {
+    @objc func sendMessage(_ sender: Any?) {
         sendmessage(messageTextField.stringValue, messageTargetInt)
         messageTextField.selectText(self)
     }
 
-    @IBAction func messageTarget(_ sender: Any?) {
+    @objc func messageTarget(_ sender: Any?) {
         guard let matrix = sender as? NSMatrix, let cell = matrix.selectedCell() else { return }
         self.messageTarget = Int32(cell.tag)
     }
@@ -1925,14 +1892,19 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
-    // MARK: - IBAction for boloWindow menu item
-    @IBAction func boloWindow(_ sender: Any?) {
+    // MARK: - Action for boloWindow menu item
+    @objc func boloWindow(_ sender: Any?) {
         boloWindow.makeKeyAndOrderFront(self)
     }
 
-    @IBAction func hostGameType(_ sender: Any?) {
-        guard let popup = sender as? NSPopUpButton else { return }
-        self.hostGameType = Int32(popup.indexOfSelectedItem)
+    @objc func hostGameType(_ sender: Any?) {
+        if let popup = sender as? NSPopUpButton {
+            self.hostGameType = Int32(popup.indexOfSelectedItem)
+        } else if let menuItem = sender as? NSMenuItem {
+            self.hostGameType = Int32(menuItem.tag)
+        } else {
+            self.hostGameType = newGameModel.hostGameType
+        }
     }
 
     // MARK: - NSApplication Delegate
@@ -1974,7 +1946,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     func application(_ theApplication: NSApplication, openFile filename: String) -> Bool {
         if client_running == 0 {
             self.hostMap = URL(fileURLWithPath: filename)
-            newGameTabView.selectFirstTabViewItem(self)
+            newGameModel.selectedTab = 0
             newGameWindow.makeKeyAndOrderFront(self)
             return true
         }
@@ -2118,7 +2090,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             let name: NSAttributedString
             if me == player {
                 let boldFont: NSFont
-                if let tableFont = playerInfoTableView.font {
+                if let tableFont = playerInfoTableView?.font {
                     boldFont = NSFontManager.shared.convert(tableFont, toHaveTrait: .boldFontMask)
                 } else {
                     boldFont = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
@@ -2167,8 +2139,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             BoloGameState.shared.playerIcons[player] = nil
         }
 
-        playerInfoTableView.reloadData()
-        updateTableButtons(playerInfoTableView)
+        allegianceModel.playerInfoArray = playerInfoArray
+        if let tableView = playerInfoTableView {
+            updateTableButtons(tableView)
+        }
 
         boloGuard(unlockclient(), "unlockclient")
     }
@@ -2400,14 +2374,14 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private func updateTableButtons(_ table: NSTableView) {
         if table === playerInfoTableView {
             if table.numberOfSelectedRows == 0 {
-                requestAllianceButton.isEnabled = false
-                leaveAllianceButton.isEnabled = false
+                allegianceModel.requestAllianceEnabled = false
+                allegianceModel.leaveAllianceEnabled = false
             } else {
                 var enemySelected = false
                 var allySelected = false
                 var allyRequestedSelected = false
 
-                let set = playerInfoTableView.selectedRowIndexes
+                let set = table.selectedRowIndexes
                 for i in set {
                     let player = Int(playerInfoArray[i]["Index"] as? String ?? "0") ?? 0
                     if player == Int(client.player) {
@@ -2421,128 +2395,30 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     }
                 }
 
-                requestAllianceButton.isEnabled = enemySelected
-                leaveAllianceButton.isEnabled = allySelected || allyRequestedSelected
-            }
-        } else if table === joinTrackerTableView {
-            let i = table.selectedRowIndexes.first
-            if let i = i, i != NSNotFound {
-                let row = joinTrackerArray[i]
-                if let hostname = row[GSHostnameColumn.rawValue] as? String {
-                    self.joinAddress = hostname
-                }
-                if let port = row[GSPortColumn.rawValue] {
-                    self.joinPort = UInt16((port as! NSNumber).intValue)
-                }
+                allegianceModel.requestAllianceEnabled = enemySelected
+                allegianceModel.leaveAllianceEnabled = allySelected || allyRequestedSelected
             }
         }
     }
 
-    // MARK: - NSTableView Delegate
-
-    func tableViewSelectionDidChange(_ aNotification: Notification) {
-        guard let table = aNotification.object as? NSTableView else { return }
-        updateTableButtons(table)
-    }
-
-    func tableView(_ aTableView: NSTableView, willDisplayCell cell: Any, for tableColumn: NSTableColumn?, row rowIndex: Int) {
-        if aTableView === playerInfoTableView {
-            guard rowIndex >= 0 && rowIndex < playerInfoArray.count else { return }
-            if tableColumn?.identifier.rawValue == "Player" {
-                let textCell = cell as? NSTextFieldCell
-                if let bgColor = playerInfoArray[rowIndex]["BackgroundColor"] as? NSColor {
-                    textCell?.backgroundColor = bgColor
-                    textCell?.drawsBackground = true
-                } else {
-                    textCell?.drawsBackground = false
-                }
-            }
-        }
-    }
-
-    // MARK: - NSTableView DataSource
-
-    func numberOfRows(in aTableView: NSTableView) -> Int {
-        if aTableView === playerInfoTableView {
-            return playerInfoArray.count
-        } else if aTableView === joinTrackerTableView {
-            return joinTrackerArray.count
-        }
-        return 0
-    }
-
-    func tableView(_ aTableView: NSTableView, objectValueFor aTableColumn: NSTableColumn?, row rowIndex: Int) -> Any? {
-        guard let columnId = aTableColumn?.identifier else { return nil }
-
-        if aTableView === playerInfoTableView {
-            guard rowIndex >= 0 && rowIndex < playerInfoArray.count else { return nil }
-            return playerInfoArray[rowIndex][columnId.rawValue]
-        } else if aTableView === joinTrackerTableView {
-            guard rowIndex >= 0 && rowIndex < joinTrackerArray.count else { return nil }
-            if columnId == GSSourceColumn {
-                if let servSource = joinTrackerArray[rowIndex][GSSourceColumn.rawValue] as? NSNumber,
-                   servSource.intValue == GSServerSource.tracker.rawValue {
-                    return NSImage(named: "XBolo")
-                } else {
-                    return NSImage(named: NSImage.bonjourName)
-                }
-            }
-            return joinTrackerArray[rowIndex][columnId.rawValue]
-        }
-        return nil
-    }
-
-    func tableView(_ aTableView: NSTableView, setObjectValue anObject: Any?, for aTableColumn: NSTableColumn?, row rowIndex: Int) {
-        if aTableView === playerInfoTableView {
-            guard rowIndex >= 0 && rowIndex < playerInfoArray.count, let columnId = aTableColumn?.identifier else { return }
-            playerInfoArray[rowIndex][columnId.rawValue] = anObject
-        }
-    }
-
-    func tableView(_ aTableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
-        if aTableView === joinTrackerTableView {
-            let index = aTableView.selectedRowIndexes.first
-            var selection: NSDictionary? = nil
-
-            if let index = index, index != NSNotFound {
-                selection = joinTrackerArray[index]
-            }
-
-            joinTrackerArray.sort { (a, b) -> Bool in
-                for descriptor in aTableView.sortDescriptors {
-                    guard let key = descriptor.key else { continue }
-                    let val1 = a[key] as? String ?? ""
-                    let val2 = b[key] as? String ?? ""
-                    let cmp = val1.compare(val2)
-                    if cmp != .orderedSame {
-                        return descriptor.ascending ? cmp == .orderedAscending : cmp == .orderedDescending
-                    }
-                }
-                return false
-            }
-            aTableView.reloadData()
-
-            if let selection = selection, let newIndex = joinTrackerArray.firstIndex(where: { $0 === selection }) {
-                aTableView.selectRowIndexes(IndexSet(integer: newIndex), byExtendingSelection: false)
-            }
-        }
-    }
+    // Table view delegate/datasource methods are now handled by SwiftUI view coordinators.
+    // The controller no longer directly manages table views.
 
     // MARK: - Join Progress Updates (called from callbacks)
 
     @objc func updateJoinProgressStatus(_ aString: String) {
-        joinProgressStatusTextField.stringValue = aString
+        joinProgressModel.statusText = aString
     }
 
     @objc func updateJoinProgressIndicator(_ aNumber: NSNumber) {
-        joinProgressIndicator.isIndeterminate = false
-        joinProgressIndicator.doubleValue = aNumber.doubleValue
+        joinProgressModel.isIndeterminate = false
+        joinProgressModel.progress = aNumber.doubleValue
     }
 
     @objc func joinSuccess() {
         boloView.setNeedsDisplay(boloView.bounds)
         joinProgressWindow.orderOut(self)
-        joinProgressIndicator.stopAnimation(self)
+
         newGameWindow.endSheet(joinProgressWindow)
         newGameWindow.orderOut(self)
         boloWindow.makeKeyAndOrderFront(self)
@@ -2710,7 +2586,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         stoptracker()
 
         joinProgressWindow.orderOut(self)
-        joinProgressIndicator.stopAnimation(self)
+
         newGameWindow.endSheet(joinProgressWindow)
 
         // Convert list to array for displaying
@@ -2770,7 +2646,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     }
                 } else {
                     joinProgressWindow.orderOut(self)
-                    joinProgressIndicator.stopAnimation(self)
+            
                     newGameWindow.endSheet(joinProgressWindow)
 
                     NotificationCenter.default.removeObserver(self, name: .TCMPortMapperDidFinishWork, object: portMapper)

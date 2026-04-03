@@ -1,7 +1,7 @@
 import Cocoa
 
 @objc class GSBoloWrapperView: NSView, GSBoloViewProtocol {
-    @IBOutlet @objc var boloController: GSXBoloController!
+    @objc var boloController: GSXBoloController!
     private var wrapped: (NSView & GSBoloViewProtocol)?
     private var scrollView: NSScrollView?
     private var boundsChangeObserver: NSObjectProtocol?
