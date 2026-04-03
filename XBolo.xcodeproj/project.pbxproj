@@ -65,6 +65,7 @@
 		40ED84371114B0BB00B7AF32 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 40ED84361114B0BB00B7AF32 /* Cocoa.framework */; };
 		40ED89F61114B4AA00B7AF32 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 40ED89F51114B4AA00B7AF32 /* Carbon.framework */; };
 		440FC4412778C1C4C815665E /* GSBoloMTKView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1C596154E3BE6D32A4CF82 /* GSBoloMTKView.swift */; };
+		4616A452D78644D4EF3014D2 /* MessageTickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5999287483601F6C470ED6CC /* MessageTickerView.swift */; };
 		5512E8B528EECAA200366E1F /* Quartz.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5512E8B428EECAA200366E1F /* Quartz.framework */; platformFilters = (macos, ); };
 		5512E8BC28EECAA200366E1F /* PreviewProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = 5512E8BB28EECAA200366E1F /* PreviewProvider.m */; };
 		5512E8C428EECAA200366E1F /* newQLGenerator.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5512E8B328EECAA200366E1F /* newQLGenerator.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -143,6 +144,8 @@
 		55D1E2111CFB7BE1003C0B00 /* XStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D1E2101CFB7BE1003C0B00 /* XStatusBar.swift */; };
 		55D1E2131CFB7E96003C0B00 /* XBuilderStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D1E2121CFB7E96003C0B00 /* XBuilderStatusView.swift */; };
 		55F4E51A1D28781E00CC90E0 /* StandardAutopilot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F4E5191D28781E00CC90E0 /* StandardAutopilot.swift */; };
+		698D3210A75B99565AEACB35 /* BoloMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32984F311F64C8F57615459 /* BoloMainView.swift */; };
+		785513B698D2E5066B4E380E /* StatusPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CC2BF1E428AA5E2F647BDE /* StatusPanelView.swift */; };
 		7888C4BE8D23E18D718562DD /* GSKeyCodeField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE2C028FA55A35D18AD632D /* GSKeyCodeField.swift */; };
 		7983B745CF85D67E63383B81 /* BoloCallbacks.m in Sources */ = {isa = PBXBuildFile; fileRef = F3761DE7FCEFFCD05C4BCA1D /* BoloCallbacks.m */; };
 		7F9C11E5CA755E4661B139CB /* GSBoloWrapperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0F5AB842B0219ADA5645203 /* GSBoloWrapperView.swift */; };
@@ -165,8 +168,10 @@
 		B8DA24EE244A876900BDF694 /* XBoloShootGestureRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8DA24ED244A876900BDF694 /* XBoloShootGestureRecognizer.swift */; };
 		C2765E8C105602D70007E05A /* GSRobot.m in Sources */ = {isa = PBXBuildFile; fileRef = C2765E8A105602D70007E05A /* GSRobot.m */; };
 		C2BFADE31055937F009A1EE7 /* timing.c in Sources */ = {isa = PBXBuildFile; fileRef = C2BFADE11055937F009A1EE7 /* timing.c */; };
+		CB6C3E0DED7FCA1E43909EE4 /* BoloMapViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CAD3C6F17E343A535CE2871 /* BoloMapViewRepresentable.swift */; };
 		D9A5B034046689DAF457642A /* GSStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18643E571FD0F06D53E830C8 /* GSStatusView.swift */; };
 		F4C03EDF7957A89D8A1DA85D /* GSXBoloController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2935E6427A1A9F5819E36C /* GSXBoloController.swift */; };
+		F5C96BABDB5A2647961D72EA /* BoloGameState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4860F21BBA52CEEAE12AD19 /* BoloGameState.swift */; };
 		FD0CFD37F6715A612B2F7EA4 /* GSBuilderStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7ED2FA69495F4BEABE1BF6C /* GSBuilderStatusView.swift */; };
 /* End PBXBuildFile section */
 
@@ -336,6 +341,7 @@
 		0D66973798D48ED6EAEEBAE6 /* GSBoloSKView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloSKView.swift; sourceTree = "<group>"; };
 		0DE2C028FA55A35D18AD632D /* GSKeyCodeField.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSKeyCodeField.swift; sourceTree = "<group>"; };
 		18643E571FD0F06D53E830C8 /* GSStatusView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSStatusView.swift; sourceTree = "<group>"; };
+		23CC2BF1E428AA5E2F647BDE /* StatusPanelView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StatusPanelView.swift; sourceTree = "<group>"; };
 		3455F75B6781BCBDDBE923D2 /* GSBoloMetalRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloMetalRenderer.swift; sourceTree = "<group>"; };
 		400A40CC0FDAD9AD00D38BF9 /* tracker.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = tracker.h; sourceTree = "<group>"; };
 		4014422410ACA4F6008487C8 /* resolver.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = resolver.h; sourceTree = "<group>"; };
@@ -455,8 +461,12 @@
 		55F4E5131D2877BC00CC90E0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		55F4E5181D28781D00CC90E0 /* Standard Autopilot-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Standard Autopilot-Bridging-Header.h"; sourceTree = "<group>"; };
 		55F4E5191D28781E00CC90E0 /* StandardAutopilot.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StandardAutopilot.swift; sourceTree = "<group>"; };
+		5999287483601F6C470ED6CC /* MessageTickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageTickerView.swift; sourceTree = "<group>"; };
 		5C1C596154E3BE6D32A4CF82 /* GSBoloMTKView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloMTKView.swift; sourceTree = "<group>"; };
 		72C6D21BDC7BA5C1E10ABCE5 /* BoloAccessors.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = BoloAccessors.h; sourceTree = "<group>"; };
+		7CAD3C6F17E343A535CE2871 /* BoloMapViewRepresentable.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloMapViewRepresentable.swift; sourceTree = "<group>"; };
+		A32984F311F64C8F57615459 /* BoloMainView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloMainView.swift; sourceTree = "<group>"; };
+		A4860F21BBA52CEEAE12AD19 /* BoloGameState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloGameState.swift; sourceTree = "<group>"; };
 		A7ED2FA69495F4BEABE1BF6C /* GSBuilderStatusView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBuilderStatusView.swift; sourceTree = "<group>"; };
 		B0F5AB842B0219ADA5645203 /* GSBoloWrapperView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloWrapperView.swift; sourceTree = "<group>"; };
 		B804BAE222A1D07000741E7A /* GSBoloViews.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloViews.h; sourceTree = "<group>"; };
@@ -723,6 +733,11 @@
 				FB2935E6427A1A9F5819E36C /* GSXBoloController.swift */,
 				F3761DE7FCEFFCD05C4BCA1D /* BoloCallbacks.m */,
 				72C6D21BDC7BA5C1E10ABCE5 /* BoloAccessors.h */,
+				A4860F21BBA52CEEAE12AD19 /* BoloGameState.swift */,
+				A32984F311F64C8F57615459 /* BoloMainView.swift */,
+				7CAD3C6F17E343A535CE2871 /* BoloMapViewRepresentable.swift */,
+				23CC2BF1E428AA5E2F647BDE /* StatusPanelView.swift */,
+				5999287483601F6C470ED6CC /* MessageTickerView.swift */,
 			);
 			path = "Mac OS X";
 			sourceTree = "<group>";
@@ -1532,6 +1547,11 @@
 				7F9C11E5CA755E4661B139CB /* GSBoloWrapperView.swift in Sources */,
 				F4C03EDF7957A89D8A1DA85D /* GSXBoloController.swift in Sources */,
 				7983B745CF85D67E63383B81 /* BoloCallbacks.m in Sources */,
+				F5C96BABDB5A2647961D72EA /* BoloGameState.swift in Sources */,
+				698D3210A75B99565AEACB35 /* BoloMainView.swift in Sources */,
+				CB6C3E0DED7FCA1E43909EE4 /* BoloMapViewRepresentable.swift in Sources */,
+				785513B698D2E5066B4E380E /* StatusPanelView.swift in Sources */,
+				4616A452D78644D4EF3014D2 /* MessageTickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2036,7 +2056,7 @@
 					"@executable_path/../Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "";
-				MACOSX_DEPLOYMENT_TARGET = 10.12;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.gengasw.xbolo;
@@ -2074,7 +2094,7 @@
 					"@executable_path/../Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "";
-				MACOSX_DEPLOYMENT_TARGET = 10.12;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.gengasw.xbolo;
 				PRODUCT_NAME = XBolo;

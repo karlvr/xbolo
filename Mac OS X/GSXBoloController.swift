@@ -848,6 +848,9 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         broadcastBonjour = !defaults.bool(forKey: GSDisableBonjourKey)
+
+        // Replace boloWindow content with unified SwiftUI layout
+        boloWindow.contentView = BoloMainViewHost.createHostingView(controller: self)
     }
 
     // MARK: - Sound Loading
@@ -2145,19 +2148,23 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             playerRecord!["BackgroundColor"] = backgroundColor
             playerRecord!["Alliance"] = alliance
 
+            let imageName: String
             if me == player {
-                imageView?.image = NSImage(named: "PlayerStatFriendly")
+                imageName = "PlayerStatFriendly"
             } else if (client_player_alliance(Int32(me)) & (1 << player)) != 0 &&
                       (client_player_alliance(Int32(player)) & (1 << me)) != 0 {
-                imageView?.image = NSImage(named: "PlayerStatAlliedFriendly")
+                imageName = "PlayerStatAlliedFriendly"
             } else {
-                imageView?.image = NSImage(named: "PlayerStatHostile")
+                imageName = "PlayerStatHostile"
             }
+            imageView?.image = NSImage(named: imageName)
+            BoloGameState.shared.playerIcons[player] = imageName
         } else {
             if let idx = playerInfoArray.firstIndex(where: { ($0["Index"] as? String) == indexString }) {
                 playerInfoArray.remove(at: idx)
             }
             imageView?.image = nil
+            BoloGameState.shared.playerIcons[player] = nil
         }
 
         playerInfoTableView.reloadData()
@@ -2181,35 +2188,39 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             let armour = client_pill_armour(p)
             let owner = Int(client_pill_owner(p))
 
+            let imageName: String
             switch armour {
             case 0:
-                imageView?.image = NSImage(named: "PillStatDead")
+                imageName = "PillStatDead"
 
             case Int32(ONBOARD):
                 if owner == me {
-                    imageView?.image = NSImage(named: "PillStatIntFriendly")
+                    imageName = "PillStatIntFriendly"
                 } else if owner != Int(NEUTRAL) &&
                           (client_player_alliance(Int32(owner)) & (1 << me)) != 0 &&
                           (client_player_alliance(Int32(me)) & (1 << owner)) != 0 {
-                    imageView?.image = NSImage(named: "PillStatIntAllied")
+                    imageName = "PillStatIntAllied"
                 } else {
-                    imageView?.image = NSImage(named: "PillStatIntHostile")
+                    imageName = "PillStatIntHostile"
                 }
 
             default:
                 if owner == me {
-                    imageView?.image = NSImage(named: "PillStatFriendly")
+                    imageName = "PillStatFriendly"
                 } else if owner == Int(NEUTRAL) {
-                    imageView?.image = NSImage(named: "PillStatNeutral")
+                    imageName = "PillStatNeutral"
                 } else if (client_player_alliance(Int32(owner)) & (1 << me)) != 0 &&
                           (client_player_alliance(Int32(me)) & (1 << owner)) != 0 {
-                    imageView?.image = NSImage(named: "PillStatFriendly")
+                    imageName = "PillStatFriendly"
                 } else {
-                    imageView?.image = NSImage(named: "PillStatHostile")
+                    imageName = "PillStatHostile"
                 }
             }
+            imageView?.image = NSImage(named: imageName)
+            BoloGameState.shared.pillIcons[pill] = imageName
         } else {
             imageView?.image = nil
+            BoloGameState.shared.pillIcons[pill] = nil
         }
 
         boloGuard(unlockclient(), "unlockclient")
@@ -2229,21 +2240,25 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             let owner = Int(client_base_owner(b))
             let armour = client_base_armour(b)
 
+            let imageName: String
             if owner == Int(NEUTRAL) {
-                imageView?.image = NSImage(named: "BaseStatNeutral")
+                imageName = "BaseStatNeutral"
             } else if armour < MINBASEARMOUR {
-                imageView?.image = NSImage(named: "BaseStatDead")
+                imageName = "BaseStatDead"
             } else if owner == me {
-                imageView?.image = NSImage(named: "BaseStatFriendly")
+                imageName = "BaseStatFriendly"
             } else if owner != Int(NEUTRAL) &&
                       (client_player_alliance(Int32(owner)) & (1 << me)) != 0 &&
                       (client_player_alliance(Int32(me)) & (1 << owner)) != 0 {
-                imageView?.image = NSImage(named: "BaseStatFriendly")
+                imageName = "BaseStatFriendly"
             } else {
-                imageView?.image = NSImage(named: "BaseStatHostile")
+                imageName = "BaseStatHostile"
             }
+            imageView?.image = NSImage(named: imageName)
+            BoloGameState.shared.baseIcons[base] = imageName
         } else {
             imageView?.image = nil
+            BoloGameState.shared.baseIcons[base] = nil
         }
 
         boloGuard(unlockclient(), "unlockclient")
@@ -2252,10 +2267,22 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     @objc func setTankStatusBars() {
         playerKillsTextField.stringValue = String(format: "%d", client.kills)
         playerDeathsTextField.stringValue = String(format: "%d", client.deaths)
-        playerShellsStatusBar.value = CGFloat(client.shells) / CGFloat(MAXSHELLS)
-        playerMinesStatusBar.value = CGFloat(client.mines) / CGFloat(MAXMINES)
-        playerArmourStatusBar.value = CGFloat(client.armour) / CGFloat(MAXARMOUR)
-        playerTreesStatusBar.value = CGFloat(client.trees) / CGFloat(MAXTREES)
+        let shells = CGFloat(client.shells) / CGFloat(MAXSHELLS)
+        let mines = CGFloat(client.mines) / CGFloat(MAXMINES)
+        let armour = CGFloat(client.armour) / CGFloat(MAXARMOUR)
+        let trees = CGFloat(client.trees) / CGFloat(MAXTREES)
+        playerShellsStatusBar.value = shells
+        playerMinesStatusBar.value = mines
+        playerArmourStatusBar.value = armour
+        playerTreesStatusBar.value = trees
+
+        let gs = BoloGameState.shared
+        gs.tankShells = shells
+        gs.tankMines = mines
+        gs.tankArmour = armour
+        gs.tankTrees = trees
+        gs.tankKills = Int(client.kills)
+        gs.tankDeaths = Int(client.deaths)
     }
 
     // MARK: - Refresh Timer
@@ -2293,18 +2320,23 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             GSBoloViews.refresh()
 
             if refreshCounter % 2 != 0 {
+                let gs = BoloGameState.shared
                 switch Int(client_player_builderstatus(me)) {
                 case Int(kBuilderGoto), Int(kBuilderWork), Int(kBuilderWait), Int(kBuilderReturn):
                     let diff = swift_sub2f(client_player_builder(me), client_player_tank(me))
                     let newdir = vec2dir(diff)
                     builderStatusView.state = .direction
                     builderStatusView.direction = CGFloat(newdir)
+                    gs.builderState = .direction
+                    gs.builderDirection = CGFloat(newdir)
 
                 case Int(kBuilderParachute):
                     builderStatusView.state = .dead
+                    gs.builderState = .dead
 
                 case Int(kBuilderReady):
                     builderStatusView.state = .ready
+                    gs.builderState = .ready
 
                 default:
                     break
@@ -2328,13 +2360,22 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                 }
 
                 if nearestBase != -1 {
-                    baseArmourStatusBar.value = CGFloat(client_base_armour(nearestBase)) / CGFloat(MAX_BASE_ARMOUR)
-                    baseShellsStatusBar.value = CGFloat(client_base_shells(nearestBase)) / CGFloat(MAX_BASE_SHELLS)
-                    baseMinesStatusBar.value = CGFloat(client_base_mines(nearestBase)) / CGFloat(MAX_BASE_MINES)
+                    let bShells = CGFloat(client_base_shells(nearestBase)) / CGFloat(MAX_BASE_SHELLS)
+                    let bMines = CGFloat(client_base_mines(nearestBase)) / CGFloat(MAX_BASE_MINES)
+                    let bArmour = CGFloat(client_base_armour(nearestBase)) / CGFloat(MAX_BASE_ARMOUR)
+                    baseArmourStatusBar.value = bArmour
+                    baseShellsStatusBar.value = bShells
+                    baseMinesStatusBar.value = bMines
+                    gs.baseShells = bShells
+                    gs.baseMines = bMines
+                    gs.baseArmour = bArmour
                 } else {
                     baseShellsStatusBar.value = 0.0
                     baseMinesStatusBar.value = 0.0
                     baseArmourStatusBar.value = 0.0
+                    gs.baseShells = 0
+                    gs.baseMines = 0
+                    gs.baseArmour = 0
                 }
             }
         }

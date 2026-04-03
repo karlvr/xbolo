@@ -174,8 +174,10 @@ void printmessage(int type, const char *text) {
         NSString *string = @(text);
         NSAttributedString *attrstring = [[NSAttributedString alloc] initWithString:string attributes:attr];
         GSXBoloController *controller = BoloGlobals.controller;
+        int msgType = type;
         dispatch_async(dispatch_get_main_queue(), ^{
             [controller printMessage:attrstring];
+            [[BoloGameState shared] appendMessageWithType:msgType text:string];
         });
 
         if (type == MSGEVERYONE || type == MSGALLIES || type == MSGNEARBY) {
