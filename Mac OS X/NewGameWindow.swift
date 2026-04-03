@@ -151,8 +151,10 @@ struct HostGameTab: View {
                 Spacer()
                 Button("Cancel") { model.cancelAction?() }
                     .keyboardShortcut(.cancelAction)
+                    .frame(minWidth: 80)
                 Button("OK") { model.hostOKAction?() }
                     .keyboardShortcut(.defaultAction)
+                    .frame(minWidth: 80)
             }
         }
         .padding(.top, 8)
@@ -267,8 +269,10 @@ struct JoinGameTab: View {
                 Spacer()
                 Button("Cancel") { model.cancelAction?() }
                     .keyboardShortcut(.cancelAction)
+                    .frame(minWidth: 80)
                 Button("OK") { model.joinOKAction?() }
                     .keyboardShortcut(.defaultAction)
+                    .frame(minWidth: 80)
             }
         }
         .padding(.top, 8)
