@@ -1002,7 +1002,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     private func setPrefPaneIdentifierInternal(_ identifier: NSToolbarItem.Identifier) {
-        prefToolbar.selectedItemIdentifier = identifier
         if identifier == GSToolbarKeyConfigItemIdentifier {
             preferencesModel.selectedPane = .keyConfig
         } else {
