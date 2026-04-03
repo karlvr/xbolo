@@ -164,10 +164,40 @@ private class KeyCaptureNSView: NSView {
         return ok
     }
 
+    private func captureAndAdvance(_ keyCode: UInt16) {
+        onKeyCapture?(keyCode)
+        // Briefly resign focus before advancing, so that any pending
+        // key-up / flagsChanged on the modifier doesn't hit the next field
+        activated = false
+        window?.makeFirstResponder(nil)
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            // Re-enable the next field and advance to it
+            if let next = self.nextKeyCaptureView() {
+                next.activated = true
+                self.window?.makeFirstResponder(next)
+            }
+        }
+    }
+
+    private func nextKeyCaptureView() -> KeyCaptureNSView? {
+        // Walk the window's view tree to find the next KeyCaptureNSView after self
+        guard let root = window?.contentView else { return nil }
+        var allCaptures: [KeyCaptureNSView] = []
+        collectKeyCaptureViews(in: root, into: &allCaptures)
+        guard let myIndex = allCaptures.firstIndex(where: { $0 === self }) else { return nil }
+        let nextIndex = myIndex + 1
+        return nextIndex < allCaptures.count ? allCaptures[nextIndex] : nil
+    }
+
+    private func collectKeyCaptureViews(in view: NSView, into result: inout [KeyCaptureNSView]) {
+        if let kc = view as? KeyCaptureNSView { result.append(kc) }
+        for sub in view.subviews { collectKeyCaptureViews(in: sub, into: &result) }
+    }
+
     override func keyDown(with event: NSEvent) {
         if !event.isARepeat {
-            onKeyCapture?(event.keyCode)
-            window?.makeFirstResponder(nil)
+            captureAndAdvance(event.keyCode)
         }
     }
 
@@ -181,8 +211,7 @@ private class KeyCaptureNSView: NSView {
         let pressed = newModifiers.subtracting(modifiers)
         modifiers = newModifiers
         if !pressed.isEmpty {
-            onKeyCapture?(event.keyCode)
-            window?.makeFirstResponder(nil)
+            captureAndAdvance(event.keyCode)
         }
     }
 
