@@ -1,142 +1,134 @@
 import SwiftUI
 
 /// Right-side status panel reproducing the exact original Bolo layout.
-/// Original panel: 198x274 points.
-/// Icons are 12x12 in a 6-4-6 grid pattern (6 columns, with middle rows
-/// having only 4 icons — skipping columns 2 and 3).
-/// Column x-positions: 24, 38, 52, 66, 80, 94 (14px spacing, 12px icons).
+/// Uses the StatusBackground image as the panel chrome (with decorative icons
+/// for tank/pillbox/base baked in), then overlays dynamic status icons and
+/// bars at their exact XIB pixel positions.
+///
+/// Original panel: 198x274 points (NSView coords, origin bottom-left).
+/// SwiftUI uses top-left origin, so Y is flipped: swiftY = 274 - nsY - height.
 struct StatusPanelView: View {
     @ObservedObject var gameState: BoloGameState
 
+    private let panelWidth: CGFloat = 198
+    private let panelHeight: CGFloat = 274
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Player icons (y=242,219,196 in original — top of panel)
-            IconGrid646(icons: gameState.playerIcons)
-                .padding(.top, 20)
+        ZStack(alignment: .topLeading) {
+            // Background image (contains the gray chrome, section dividers,
+            // and decorative tank/pillbox/base icons)
+            Image("StatusBackground")
+                .resizable()
+                .interpolation(.none)
+                .frame(width: panelWidth, height: panelHeight)
 
-            Spacer().frame(height: 2)
+            // Dynamic status icons overlaid at exact positions
 
-            // Pill icons (y=172,149,126)
-            IconGrid646(icons: gameState.pillIcons)
+            // Player icons (6-4-6 grid)
+            iconGrid646(icons: gameState.playerIcons, nsBaseY: 242)
 
-            Spacer().frame(height: 2)
+            // Pill icons (6-4-6 grid)
+            iconGrid646(icons: gameState.pillIcons, nsBaseY: 172)
 
-            // Base icons (y=102,79,56)
-            IconGrid646(icons: gameState.baseIcons)
+            // Base icons (6-4-6 grid)
+            iconGrid646(icons: gameState.baseIcons, nsBaseY: 102)
 
-            Spacer()
+            // Kills/Deaths text
+            Text("\(gameState.tankKills)")
+                .font(.system(size: 11))
+                .foregroundColor(.white)
+                .position(x: 144 + 16, y: flipY(176, h: 14) + 7)
+            Text("\(gameState.tankDeaths)")
+                .font(.system(size: 11))
+                .foregroundColor(.white)
+                .position(x: 144 + 16, y: flipY(161, h: 14) + 7)
 
-            // Bottom section: builder + kills/deaths on right, base bars on left, tank bars on far right
-            HStack(alignment: .top, spacing: 0) {
-                // Left: base inventory bars (horizontal)
-                VStack(alignment: .leading, spacing: 7) {
-                    PixelBar(value: gameState.baseShells, orientation: .horizontal)
-                        .frame(width: 70, height: 3)
-                    PixelBar(value: gameState.baseMines, orientation: .horizontal)
-                        .frame(width: 70, height: 3)
-                    PixelBar(value: gameState.baseArmour, orientation: .horizontal)
-                        .frame(width: 70, height: 3)
-                }
-                .padding(.leading, 36)
-                .padding(.top, 38)
+            // Builder status
+            BuilderStatusSwiftUIView(
+                state: gameState.builderState,
+                direction: gameState.builderDirection
+            )
+            .frame(width: 33, height: 33)
+            .position(x: 134 + 16.5, y: flipY(214, h: 33) + 16.5)
 
-                Spacer()
+            // Tank inventory bars (vertical, 3px wide, 80px tall)
+            PixelBar(value: gameState.tankShells, orientation: .vertical)
+                .frame(width: 3, height: 80)
+                .position(x: 131 + 1.5, y: flipY(34, h: 80) + 40)
+            PixelBar(value: gameState.tankMines, orientation: .vertical)
+                .frame(width: 3, height: 80)
+                .position(x: 143 + 1.5, y: flipY(34, h: 80) + 40)
+            PixelBar(value: gameState.tankArmour, orientation: .vertical)
+                .frame(width: 3, height: 80)
+                .position(x: 155 + 1.5, y: flipY(34, h: 80) + 40)
+            PixelBar(value: gameState.tankTrees, orientation: .vertical)
+                .frame(width: 3, height: 80)
+                .position(x: 167 + 1.5, y: flipY(34, h: 80) + 40)
 
-                // Right side: builder, kills/deaths, and tank bars
-                VStack(alignment: .trailing, spacing: 0) {
-                    // Builder status + kills/deaths row
-                    HStack(alignment: .top, spacing: 4) {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(gameState.tankKills)")
-                                .font(.system(size: 11))
-                                .foregroundColor(.white)
-                                .frame(width: 32, alignment: .leading)
-                            Text("\(gameState.tankDeaths)")
-                                .font(.system(size: 11))
-                                .foregroundColor(.white)
-                                .frame(width: 32, alignment: .leading)
-                        }
-                        BuilderStatusSwiftUIView(
-                            state: gameState.builderState,
-                            direction: gameState.builderDirection
-                        )
-                        .frame(width: 33, height: 33)
-                    }
-
-                    Spacer().frame(height: 4)
-
-                    // Tank inventory bars (4 vertical, 3px wide, 80px tall)
-                    HStack(spacing: 9) {
-                        PixelBar(value: gameState.tankShells, orientation: .vertical)
-                            .frame(width: 3, height: 80)
-                        PixelBar(value: gameState.tankMines, orientation: .vertical)
-                            .frame(width: 3, height: 80)
-                        PixelBar(value: gameState.tankArmour, orientation: .vertical)
-                            .frame(width: 3, height: 80)
-                        PixelBar(value: gameState.tankTrees, orientation: .vertical)
-                            .frame(width: 3, height: 80)
-                    }
-                }
-                .padding(.trailing, 8)
-            }
-            .padding(.bottom, 8)
+            // Base inventory bars (horizontal, 70px wide, 3px tall)
+            PixelBar(value: gameState.baseShells, orientation: .horizontal)
+                .frame(width: 70, height: 3)
+                .position(x: 36 + 35, y: flipY(42, h: 3) + 1.5)
+            PixelBar(value: gameState.baseMines, orientation: .horizontal)
+                .frame(width: 70, height: 3)
+                .position(x: 36 + 35, y: flipY(32, h: 3) + 1.5)
+            PixelBar(value: gameState.baseArmour, orientation: .horizontal)
+                .frame(width: 70, height: 3)
+                .position(x: 36 + 35, y: flipY(22, h: 3) + 1.5)
         }
-        .frame(width: 198)
-        .background(Color(nsColor: NSColor(white: 0.15, alpha: 1)))
+        .frame(width: panelWidth, height: panelHeight)
+        .clipped()
     }
-}
 
-// MARK: - 6-4-6 Icon Grid
+    /// Convert NSView Y coordinate (origin bottom-left) to SwiftUI Y (origin top-left).
+    private func flipY(_ nsY: CGFloat, h: CGFloat) -> CGFloat {
+        panelHeight - nsY - h
+    }
 
-/// Displays 16 icons in the original Bolo 6-4-6 arrangement:
-/// - Row 0: 6 icons (indices 0–5)
-/// - Row 1: 4 icons (indices 6–9, centered with gaps at columns 2–3)
-/// - Row 2: 6 icons (indices 10–15)
-private struct IconGrid646: View {
-    let icons: [String?]
+    /// Renders 16 icons in the 6-4-6 grid pattern at exact XIB positions.
+    @ViewBuilder
+    private func iconGrid646(icons: [String?], nsBaseY: CGFloat) -> some View {
+        let xPositions: [CGFloat] = [24, 38, 52, 66, 80, 94]
+        let iconSize: CGFloat = 12
 
-    private let iconSize: CGFloat = 12
-    private let colSpacing: CGFloat = 2  // 14px centers - 12px icon = 2px gap
-    private let rowSpacing: CGFloat = 11 // 23px row pitch - 12px icon = 11px gap
+        // Row 0: indices 0-5 at nsBaseY
+        ForEach(0..<6, id: \.self) { col in
+            iconView(icons[col])
+                .position(
+                    x: xPositions[col] + iconSize / 2,
+                    y: flipY(nsBaseY, h: iconSize) + iconSize / 2
+                )
+        }
 
-    var body: some View {
-        VStack(spacing: rowSpacing) {
-            // Row 0: 6 icons
-            HStack(spacing: colSpacing) {
-                ForEach(0..<6, id: \.self) { i in
-                    iconView(index: i)
-                }
-            }
+        // Row 1: indices 6-9 at nsBaseY - 23 (cols 0,1,4,5)
+        let row1Cols = [0, 1, 4, 5]
+        ForEach(0..<4, id: \.self) { i in
+            iconView(icons[6 + i])
+                .position(
+                    x: xPositions[row1Cols[i]] + iconSize / 2,
+                    y: flipY(nsBaseY - 23, h: iconSize) + iconSize / 2
+                )
+        }
 
-            // Row 1: 4 icons with gap in middle
-            HStack(spacing: colSpacing) {
-                iconView(index: 6)
-                iconView(index: 7)
-                Color.clear.frame(width: iconSize, height: iconSize)
-                Color.clear.frame(width: iconSize, height: iconSize)
-                iconView(index: 8)
-                iconView(index: 9)
-            }
-
-            // Row 2: 6 icons
-            HStack(spacing: colSpacing) {
-                ForEach(0..<6, id: \.self) { i in
-                    iconView(index: 10 + i)
-                }
-            }
+        // Row 2: indices 10-15 at nsBaseY - 46
+        ForEach(0..<6, id: \.self) { col in
+            iconView(icons[10 + col])
+                .position(
+                    x: xPositions[col] + iconSize / 2,
+                    y: flipY(nsBaseY - 46, h: iconSize) + iconSize / 2
+                )
         }
     }
 
     @ViewBuilder
-    private func iconView(index: Int) -> some View {
-        if let name = icons[index] {
+    private func iconView(_ name: String?) -> some View {
+        if let name = name {
             Image(name)
                 .resizable()
                 .interpolation(.none)
-                .frame(width: iconSize, height: iconSize)
+                .frame(width: 12, height: 12)
         } else {
-            Color.clear
-                .frame(width: iconSize, height: iconSize)
+            Color.clear.frame(width: 12, height: 12)
         }
     }
 }
@@ -154,7 +146,7 @@ private struct PixelBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: orientation == .horizontal ? .leading : .bottom) {
-                Rectangle().fill(Color(white: 0.08))
+                Color.clear // transparent background — the StatusBackground image provides the chrome
                 switch orientation {
                 case .horizontal:
                     Rectangle()
