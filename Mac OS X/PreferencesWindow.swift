@@ -6,17 +6,29 @@ struct PreferencesView: View {
     @ObservedObject var model: PreferencesModel
 
     var body: some View {
-        TabView(selection: $model.selectedPane) {
-            PlayerInfoPane(model: model)
-                .tabItem { Text("Player Info") }
-                .tag(PreferencesPane.playerInfo)
+        VStack(spacing: 12) {
+            TabView(selection: $model.selectedPane) {
+                PlayerInfoPane(model: model)
+                    .tabItem { Text("Player Info") }
+                    .tag(PreferencesPane.playerInfo)
 
-            KeyConfigPane(model: model)
-                .tabItem { Text("Key Config") }
-                .tag(PreferencesPane.keyConfig)
+                KeyConfigPane(model: model)
+                    .tabItem { Text("Key Config") }
+                    .tag(PreferencesPane.keyConfig)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel") { model.cancelAction?() }
+                    .keyboardShortcut(.cancelAction)
+                    .frame(minWidth: 80)
+                Button("Done") { model.doneAction?() }
+                    .keyboardShortcut(.defaultAction)
+                    .frame(minWidth: 80)
+            }
         }
-        .frame(width: 480, height: 380)
         .padding()
+        .frame(width: 480)
     }
 }
 
@@ -31,9 +43,7 @@ struct PlayerInfoPane: View {
                 Text("Player Name:")
                 TextField("", text: $model.playerName)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit { model.playerNameAction?() }
             }
-            Spacer()
         }
         .padding(20)
     }
@@ -56,17 +66,6 @@ struct KeyConfigPane: View {
 
             Toggle("Auto Slowdown", isOn: $model.autoSlowdown)
                 .toggleStyle(.checkbox)
-
-            Spacer()
-
-            HStack {
-                Spacer()
-                Button("Revert") { model.revertAction?() }
-                    .frame(minWidth: 80)
-                Button("Apply") { model.applyAction?() }
-                    .keyboardShortcut(.defaultAction)
-                    .frame(minWidth: 80)
-            }
         }
         .padding(20)
     }
@@ -274,4 +273,6 @@ class PreferencesModel: ObservableObject {
     var playerNameAction: (() -> Void)?
     var revertAction: (() -> Void)?
     var applyAction: (() -> Void)?
+    var cancelAction: (() -> Void)?
+    var doneAction: (() -> Void)?
 }
