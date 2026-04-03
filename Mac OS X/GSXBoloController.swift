@@ -1129,16 +1129,16 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         alert.informativeText = message
         alert.beginSheetModal(for: newGameWindow) { _ in }
         if stopClient {
-            stopclient()
+            boloGuard(stopclient(), "stopclient")
         }
         if stopServerIfSetup && server.setup != 0 {
-            stopserver()
+            boloGuard(stopserver(), "stopserver")
         }
         broadcaster.startListening()
     }
 
     private func showTrackerError(title: String, message: String) {
-        stopserver()
+        boloGuard(stopserver(), "stopserver")
         joinProgressWindow.orderOut(self)
         joinProgressIndicator.stopAnimation(self)
         newGameWindow.endSheet(joinProgressWindow)
@@ -1278,8 +1278,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         joinProgressIndicator.startAnimation(self)
         newGameWindow.beginSheet(joinProgressWindow) { _ in }
 
-        initlist(&trackerlist)
-        listtracker(trackerHostName, trackerPort, &trackerlist, getlisttrackerstatus_callback)
+        boloGuard(initlist(&trackerlist), "initlist")
+        boloGuard(listtracker(trackerHostName, trackerPort, &trackerlist, getlisttrackerstatus_callback), "listtracker")
         if broadcaster.isListening {
             broadcaster.stopListening()
             broadcaster.startListening()
@@ -1379,13 +1379,13 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     @IBAction func tankCenter(_ sender: Any?) {
         boloGuard(lockclient(), "lockclient")
         boloView.tankCenter()
-        unlockclient()
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @IBAction func pillCenter(_ sender: Any?) {
         boloGuard(lockclient(), "lockclient")
         boloView.nextPillCenter()
-        unlockclient()
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @IBAction func zoomIn(_ sender: Any?) {
@@ -1417,10 +1417,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             portMapper.start()
         }
 
-        stopclient()
+        boloGuard(stopclient(), "stopclient")
 
         if server.setup != 0 {
-            stopserver()
+            boloGuard(stopserver(), "stopserver")
             broadcaster.stopPublishing()
         }
 
@@ -1451,19 +1451,19 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     @IBAction func kickPlayer(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
-        kickplayer(Int32(item.tag))
+        boloGuard(kickplayer(Int32(item.tag)), "kickplayer")
         broadcaster.updatePublishedInfo()
     }
 
     @IBAction func banPlayer(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
-        banplayer(Int32(item.tag))
+        boloGuard(banplayer(Int32(item.tag)), "banplayer")
         broadcaster.updatePublishedInfo()
     }
 
     @IBAction func unbanPlayer(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
-        unbanplayer(Int32(item.tag))
+        boloGuard(unbanplayer(Int32(item.tag)), "unbanplayer")
         broadcaster.updatePublishedInfo()
     }
 
@@ -1567,10 +1567,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             portMapper.start()
             joinProgressStatusTextField.stringValue = "UPnP Mapping Port..."
         } else if hostTrackerBool {
-            startserverthreadwithtracker(trackerHostName, trackerPort, UInt16(getservertcpport()), playerNameString, hostMapURL!.lastPathComponent, registercallback_callback)
+            boloGuard(startserverthreadwithtracker(trackerHostName, trackerPort, UInt16(getservertcpport()), playerNameString, hostMapURL!.lastPathComponent, registercallback_callback), "startserverthreadwithtracker")
         } else {
-            startserverthread()
-            startclient("localhost", UInt16(getservertcpport()), playerNameString, hostPasswordBool ? hostPasswordString : nil)
+            boloGuard(startserverthread(), "startserverthread")
+            boloGuard(startclient("localhost", UInt16(getservertcpport()), playerNameString, hostPasswordBool ? hostPasswordString : nil), "startclient")
             boloView.reset()
         }
 
@@ -1603,7 +1603,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         joinProgressIndicator.doubleValue = 0.0
         joinProgressIndicator.startAnimation(self)
         newGameWindow.beginSheet(joinProgressWindow) { _ in }
-        startclient(joinAddressString, joinPortNumber, playerNameString, joinPasswordBool ? joinPasswordString : nil)
+        boloGuard(startclient(joinAddressString, joinPortNumber, playerNameString, joinPasswordBool ? joinPasswordString : nil), "startclient")
         boloView.reset()
 
         // Always stop listening for Bonjour methods
@@ -1621,11 +1621,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         portMapper.start()
 
         if client_running != 0 {
-            stopclient()
+            boloGuard(stopclient(), "stopclient")
         }
 
         if server.setup != 0 {
-            stopserver()
+            boloGuard(stopserver(), "stopserver")
         }
 
         joinProgressWindow.orderOut(self)
@@ -1690,8 +1690,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         boloGuard(lockclient(), "lockclient")
-        requestalliance(players)
-        unlockclient()
+        boloGuard(requestalliance(players), "requestalliance")
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @IBAction func leaveAlliance(_ sender: Any?) {
@@ -1705,8 +1705,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         boloGuard(lockclient(), "lockclient")
-        leavealliance(players)
-        unlockclient()
+        boloGuard(leavealliance(players), "leavealliance")
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     // MARK: - IBActions - Messages
@@ -1804,7 +1804,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         if GSPointInRect(GSMakeRect(0, 0, UInt32(WIDTH), UInt32(WIDTH)), point) {
             boloGuard(lockclient(), "lockclient")
             buildercommand(builderToolInt, point)
-            unlockclient()
+            boloGuard(unlockclient(), "unlockclient")
         }
     }
 
@@ -1834,30 +1834,30 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             menuItem.state = menuItem.tag == builderToolInt ? .on : .off
             return true
         } else if action == #selector(gamePauseResumeMenu(_:)) {
-            lockserver()
+            boloGuard(lockserver(), "lockserver")
             if server.setup != 0 {
                 menuItem.state = server.pause != 0 ? .on : .off
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 return true
             } else {
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 return false
             }
         } else if action == #selector(toggleJoin(_:)) {
-            lockserver()
+            boloGuard(lockserver(), "lockserver")
             if server.setup != 0 {
                 menuItem.state = server.allowjoin != 0 ? .on : .off
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 return true
             } else {
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 return false
             }
         } else if action == #selector(toggleMute(_:)) {
             menuItem.state = muteBool ? .on : .off
             return true
         } else if action == #selector(kickPlayer(_:)) {
-            lockserver()
+            boloGuard(lockserver(), "lockserver")
             if server.setup != 0 {
                 let player = Int32(menuItem.tag)
                 if server_player_cntlsock(player) != -1 {
@@ -1866,22 +1866,22 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     menuItem.title = "\(name)@\(addr)"
                     lockclient()
                     let ret = Int(player) != Int(client.player)
-                    unlockclient()
-                    unlockserver()
+                    boloGuard(unlockclient(), "unlockclient")
+                    boloGuard(unlockserver(), "unlockserver")
                     menuItem.isHidden = !ret
                     return ret
                 } else {
-                    unlockserver()
+                    boloGuard(unlockserver(), "unlockserver")
                     menuItem.isHidden = true
                     return false
                 }
             } else {
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 menuItem.isHidden = true
                 return false
             }
         } else if action == #selector(banPlayer(_:)) {
-            lockserver()
+            boloGuard(lockserver(), "lockserver")
             if server.setup != 0 {
                 let player = Int32(menuItem.tag)
                 if server_player_cntlsock(player) != -1 {
@@ -1890,31 +1890,31 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     menuItem.title = "\(name)@\(addr)"
                     lockclient()
                     let ret = Int(player) != Int(client.player)
-                    unlockclient()
-                    unlockserver()
+                    boloGuard(unlockclient(), "unlockclient")
+                    boloGuard(unlockserver(), "unlockserver")
                     menuItem.isHidden = !ret
                     return ret
                 } else {
-                    unlockserver()
+                    boloGuard(unlockserver(), "unlockserver")
                     menuItem.isHidden = true
                     return false
                 }
             } else {
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 menuItem.isHidden = true
                 return false
             }
         } else if action == #selector(choseRobotMenuItem(_:)) {
             return _validateRobotMenuItem(menuItem)
         } else if action == #selector(hostToggleBonjourBroadcast(_:)) {
-            lockserver()
+            boloGuard(lockserver(), "lockserver")
             if server.setup != 0 {
                 menuItem.state = broadcastBonjour ? .on : .off
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 return true
             } else {
                 menuItem.state = .off
-                unlockserver()
+                boloGuard(unlockserver(), "unlockserver")
                 return false
             }
         } else {
@@ -1985,7 +1985,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             menu.removeItem(at: menu.numberOfItems - 1)
         }
 
-        lockserver()
+        boloGuard(lockserver(), "lockserver")
 
         if server.setup != 0 {
             var node = nextlist(&server.bannedplayers)
@@ -2006,7 +2006,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             }
         }
 
-        unlockserver()
+        boloGuard(unlockserver(), "unlockserver")
     }
 
     // MARK: - NSToolbar Delegate
@@ -2163,7 +2163,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         playerInfoTableView.reloadData()
         updateTableButtons(playerInfoTableView)
 
-        unlockclient()
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @objc func setPillStatus(_ aString: String) {
@@ -2212,7 +2212,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             imageView?.image = nil
         }
 
-        unlockclient()
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @objc func setBaseStatus(_ aString: String) {
@@ -2246,7 +2246,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             imageView?.image = nil
         }
 
-        unlockclient()
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @objc func setTankStatusBars() {
@@ -2281,7 +2281,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                 } else {
                     boloView.scroll(toGamePoint: client_player_tank(me))
                 }
-                unlockclient()
+                boloGuard(unlockclient(), "unlockclient")
                 gotlock = false
 
                 client.spawned = 0
@@ -2340,7 +2340,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         if gotlock {
-            unlockclient()
+            boloGuard(unlockclient(), "unlockclient")
         }
     }
 
@@ -2590,7 +2590,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - Register Callbacks
 
     @objc func registerSuccess() {
-        startclient("localhost", UInt16(getservertcpport()), playerNameString, hostPasswordBool ? hostPasswordString : nil)
+        boloGuard(startclient("localhost", UInt16(getservertcpport()), playerNameString, hostPasswordBool ? hostPasswordString : nil), "startclient")
         boloView.reset()
     }
 
@@ -2717,13 +2717,13 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     NotificationCenter.default.removeObserver(self, name: .TCMPortMapperDidFinishWork, object: portMapper)
 
                     if hostTrackerBool {
-                        startserverthreadwithtracker(trackerHostName, trackerPort, portMapping.externalPort, playerNameString, hostMapURL!.lastPathComponent, registercallback_callback)
+                        boloGuard(startserverthreadwithtracker(trackerHostName, trackerPort, portMapping.externalPort, playerNameString, hostMapURL!.lastPathComponent, registercallback_callback), "startserverthreadwithtracker")
                     } else {
                         if hostTrackerBool {
-                            startserverthreadwithtracker(trackerHostName, trackerPort, UInt16(getservertcpport()), playerNameString, hostMapURL!.lastPathComponent, registercallback_callback)
+                            boloGuard(startserverthreadwithtracker(trackerHostName, trackerPort, UInt16(getservertcpport()), playerNameString, hostMapURL!.lastPathComponent, registercallback_callback), "startserverthreadwithtracker")
                         } else {
-                            startserverthread()
-                            startclient("localhost", UInt16(getservertcpport()), playerNameString, hostPasswordBool ? hostPasswordString : nil)
+                            boloGuard(startserverthread(), "startserverthread")
+                            boloGuard(startclient("localhost", UInt16(getservertcpport()), playerNameString, hostPasswordBool ? hostPasswordString : nil), "startclient")
                             boloView.reset()
                         }
                     }
@@ -2745,7 +2745,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     alert.informativeText = NSLocalizedString("UPnP was unable to map to a port.  Please check your router settings.", comment: "UPnP Failed reason")
                     alert.beginSheetModal(for: newGameWindow) { _ in }
 
-                    stopserver()
+                    boloGuard(stopserver(), "stopserver")
                 }
                 break
             }
