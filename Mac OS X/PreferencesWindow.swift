@@ -139,36 +139,55 @@ private struct KeyCaptureView: NSViewRepresentable {
 private class KeyCaptureNSView: NSView {
     var onKeyCapture: ((UInt16) -> Void)?
     var onFocusChange: ((Bool) -> Void)?
+    private var modifiers: NSEvent.ModifierFlags = []
+    private var activated = false
 
-    override var acceptsFirstResponder: Bool { true }
-    override var needsPanelToBecomeKey: Bool { true }
+    // Don't accept first responder unless user clicked on us
+    override var acceptsFirstResponder: Bool { activated }
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
-        if ok { onFocusChange?(true) }
+        if ok {
+            modifiers = NSEvent.modifierFlags.intersection(
+                [.capsLock, .shift, .control, .option, .command, .function])
+            onFocusChange?(true)
+        }
         return ok
     }
 
     override func resignFirstResponder() -> Bool {
         let ok = super.resignFirstResponder()
-        if ok { onFocusChange?(false) }
+        if ok {
+            activated = false
+            onFocusChange?(false)
+        }
         return ok
     }
 
     override func keyDown(with event: NSEvent) {
         if !event.isARepeat {
             onKeyCapture?(event.keyCode)
-            window?.selectNextKeyView(self)
+            window?.makeFirstResponder(nil)
         }
     }
 
+    override func keyUp(with event: NSEvent) {
+        // Consume
+    }
+
     override func flagsChanged(with event: NSEvent) {
-        // Capture modifier keys (shift, control, etc.) as key bindings too
-        onKeyCapture?(event.keyCode)
-        window?.selectNextKeyView(self)
+        let newModifiers = event.modifierFlags.intersection(
+            [.capsLock, .shift, .control, .option, .command, .function])
+        let pressed = newModifiers.subtracting(modifiers)
+        modifiers = newModifiers
+        if !pressed.isEmpty {
+            onKeyCapture?(event.keyCode)
+            window?.makeFirstResponder(nil)
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
+        activated = true
         window?.makeFirstResponder(self)
     }
 }
