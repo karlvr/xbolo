@@ -805,9 +805,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         model.applyAction = { [weak self] in self?.applyKeyConfig(nil) }
         model.cancelAction = { [weak self] in
             guard let self = self else { return }
-            // Revert all fields to current saved values
-            self.preferencesModel.playerName = self.playerNameString
-            self.revertKeyConfig(nil)
+            self.preferencesModel.restoreSnapshot()
             self.preferencesWindow.orderOut(nil)
         }
         model.doneAction = { [weak self] in
@@ -1200,6 +1198,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - Actions - Preferences
 
     @objc func showPrefs(_ sender: Any?) {
+        preferencesModel.saveSnapshot()
         preferencesWindow.makeKeyAndOrderFront(self)
     }
 

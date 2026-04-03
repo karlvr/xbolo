@@ -275,4 +275,42 @@ class PreferencesModel: ObservableObject {
     var applyAction: (() -> Void)?
     var cancelAction: (() -> Void)?
     var doneAction: (() -> Void)?
+
+    // MARK: - Snapshot for Cancel support
+
+    private struct Snapshot {
+        let playerName: String
+        let keyAccelerate, keyBrake, keyTurnLeft, keyTurnRight: String
+        let keyLayMine, keyShoot, keyIncreaseAim, keyDecreaseAim: String
+        let keyUp, keyDown, keyLeft, keyRight: String
+        let keyTankView, keyPillView: String
+        let autoSlowdown: Bool
+    }
+
+    private var snapshot: Snapshot?
+
+    func saveSnapshot() {
+        snapshot = Snapshot(
+            playerName: playerName,
+            keyAccelerate: keyAccelerate, keyBrake: keyBrake,
+            keyTurnLeft: keyTurnLeft, keyTurnRight: keyTurnRight,
+            keyLayMine: keyLayMine, keyShoot: keyShoot,
+            keyIncreaseAim: keyIncreaseAim, keyDecreaseAim: keyDecreaseAim,
+            keyUp: keyUp, keyDown: keyDown, keyLeft: keyLeft, keyRight: keyRight,
+            keyTankView: keyTankView, keyPillView: keyPillView,
+            autoSlowdown: autoSlowdown
+        )
+    }
+
+    func restoreSnapshot() {
+        guard let s = snapshot else { return }
+        playerName = s.playerName
+        keyAccelerate = s.keyAccelerate; keyBrake = s.keyBrake
+        keyTurnLeft = s.keyTurnLeft; keyTurnRight = s.keyTurnRight
+        keyLayMine = s.keyLayMine; keyShoot = s.keyShoot
+        keyIncreaseAim = s.keyIncreaseAim; keyDecreaseAim = s.keyDecreaseAim
+        keyUp = s.keyUp; keyDown = s.keyDown; keyLeft = s.keyLeft; keyRight = s.keyRight
+        keyTankView = s.keyTankView; keyPillView = s.keyPillView
+        autoSlowdown = s.autoSlowdown
+    }
 }
