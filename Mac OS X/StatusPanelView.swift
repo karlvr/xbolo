@@ -1,140 +1,178 @@
 import SwiftUI
 
-/// Right-side status panel matching the original Bolo layout:
-/// - Player icons (4x4 grid)
-/// - Pill icons (4x4 grid)
-/// - Base icons (4x4 grid)
-/// - Builder status + base inventory bars
-/// - Tank inventory bars (4 vertical)
+/// Right-side status panel reproducing the exact original Bolo layout.
+/// Original panel: 198x274 points.
+/// Icons are 12x12 in a 6-4-6 grid pattern (6 columns, with middle rows
+/// having only 4 icons — skipping columns 2 and 3).
+/// Column x-positions: 24, 38, 52, 66, 80, 94 (14px spacing, 12px icons).
 struct StatusPanelView: View {
     @ObservedObject var gameState: BoloGameState
 
     var body: some View {
-        VStack(spacing: 6) {
-            // Player status icons
-            IconGridView(icons: gameState.playerIcons, label: "Players")
+        VStack(spacing: 0) {
+            // Player icons (y=242,219,196 in original — top of panel)
+            IconGrid646(icons: gameState.playerIcons)
+                .padding(.top, 20)
 
-            // Pill status icons
-            IconGridView(icons: gameState.pillIcons, label: "Pillboxes")
+            Spacer().frame(height: 2)
 
-            // Base status icons
-            IconGridView(icons: gameState.baseIcons, label: "Bases")
+            // Pill icons (y=172,149,126)
+            IconGrid646(icons: gameState.pillIcons)
 
-            Spacer(minLength: 4)
+            Spacer().frame(height: 2)
 
-            // Bottom section: base bars + builder on left, tank bars on right
-            HStack(alignment: .bottom, spacing: 8) {
-                // Left: builder status + base inventory
-                VStack(spacing: 4) {
-                    BuilderStatusSwiftUIView(
-                        state: gameState.builderState,
-                        direction: gameState.builderDirection
-                    )
-                    .frame(width: 32, height: 32)
+            // Base icons (y=102,79,56)
+            IconGrid646(icons: gameState.baseIcons)
 
-                    // Base inventory (horizontal bars)
-                    InventoryBar(value: gameState.baseShells, label: "S", orientation: .horizontal)
-                    InventoryBar(value: gameState.baseMines, label: "M", orientation: .horizontal)
-                    InventoryBar(value: gameState.baseArmour, label: "A", orientation: .horizontal)
+            Spacer()
+
+            // Bottom section: builder + kills/deaths on right, base bars on left, tank bars on far right
+            HStack(alignment: .top, spacing: 0) {
+                // Left: base inventory bars (horizontal)
+                VStack(alignment: .leading, spacing: 7) {
+                    PixelBar(value: gameState.baseShells, orientation: .horizontal)
+                        .frame(width: 70, height: 3)
+                    PixelBar(value: gameState.baseMines, orientation: .horizontal)
+                        .frame(width: 70, height: 3)
+                    PixelBar(value: gameState.baseArmour, orientation: .horizontal)
+                        .frame(width: 70, height: 3)
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.leading, 36)
+                .padding(.top, 38)
 
-                // Right: tank inventory (vertical bars)
-                HStack(spacing: 3) {
-                    InventoryBar(value: gameState.tankShells, label: "S", orientation: .vertical)
-                    InventoryBar(value: gameState.tankMines, label: "M", orientation: .vertical)
-                    InventoryBar(value: gameState.tankArmour, label: "A", orientation: .vertical)
-                    InventoryBar(value: gameState.tankTrees, label: "T", orientation: .vertical)
+                Spacer()
+
+                // Right side: builder, kills/deaths, and tank bars
+                VStack(alignment: .trailing, spacing: 0) {
+                    // Builder status + kills/deaths row
+                    HStack(alignment: .top, spacing: 4) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(gameState.tankKills)")
+                                .font(.system(size: 11))
+                                .foregroundColor(.white)
+                                .frame(width: 32, alignment: .leading)
+                            Text("\(gameState.tankDeaths)")
+                                .font(.system(size: 11))
+                                .foregroundColor(.white)
+                                .frame(width: 32, alignment: .leading)
+                        }
+                        BuilderStatusSwiftUIView(
+                            state: gameState.builderState,
+                            direction: gameState.builderDirection
+                        )
+                        .frame(width: 33, height: 33)
+                    }
+
+                    Spacer().frame(height: 4)
+
+                    // Tank inventory bars (4 vertical, 3px wide, 80px tall)
+                    HStack(spacing: 9) {
+                        PixelBar(value: gameState.tankShells, orientation: .vertical)
+                            .frame(width: 3, height: 80)
+                        PixelBar(value: gameState.tankMines, orientation: .vertical)
+                            .frame(width: 3, height: 80)
+                        PixelBar(value: gameState.tankArmour, orientation: .vertical)
+                            .frame(width: 3, height: 80)
+                        PixelBar(value: gameState.tankTrees, orientation: .vertical)
+                            .frame(width: 3, height: 80)
+                    }
                 }
-                .frame(height: 100)
+                .padding(.trailing, 8)
             }
+            .padding(.bottom, 8)
         }
-        .padding(6)
-        .frame(width: 180)
+        .frame(width: 198)
         .background(Color(nsColor: NSColor(white: 0.15, alpha: 1)))
     }
 }
 
-// MARK: - Icon Grid
+// MARK: - 6-4-6 Icon Grid
 
-struct IconGridView: View {
+/// Displays 16 icons in the original Bolo 6-4-6 arrangement:
+/// - Row 0: 6 icons (indices 0–5)
+/// - Row 1: 4 icons (indices 6–9, centered with gaps at columns 2–3)
+/// - Row 2: 6 icons (indices 10–15)
+private struct IconGrid646: View {
     let icons: [String?]
-    let label: String
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 4)
+    private let iconSize: CGFloat = 12
+    private let colSpacing: CGFloat = 2  // 14px centers - 12px icon = 2px gap
+    private let rowSpacing: CGFloat = 11 // 23px row pitch - 12px icon = 11px gap
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 2) {
-            ForEach(0..<16, id: \.self) { i in
-                if let name = icons[i] {
-                    Image(name)
-                        .resizable()
-                        .interpolation(.none)
-                        .frame(width: 20, height: 20)
-                } else {
-                    Color.clear
-                        .frame(width: 20, height: 20)
+        VStack(spacing: rowSpacing) {
+            // Row 0: 6 icons
+            HStack(spacing: colSpacing) {
+                ForEach(0..<6, id: \.self) { i in
+                    iconView(index: i)
+                }
+            }
+
+            // Row 1: 4 icons with gap in middle
+            HStack(spacing: colSpacing) {
+                iconView(index: 6)
+                iconView(index: 7)
+                Color.clear.frame(width: iconSize, height: iconSize)
+                Color.clear.frame(width: iconSize, height: iconSize)
+                iconView(index: 8)
+                iconView(index: 9)
+            }
+
+            // Row 2: 6 icons
+            HStack(spacing: colSpacing) {
+                ForEach(0..<6, id: \.self) { i in
+                    iconView(index: 10 + i)
                 }
             }
         }
     }
+
+    @ViewBuilder
+    private func iconView(index: Int) -> some View {
+        if let name = icons[index] {
+            Image(name)
+                .resizable()
+                .interpolation(.none)
+                .frame(width: iconSize, height: iconSize)
+        } else {
+            Color.clear
+                .frame(width: iconSize, height: iconSize)
+        }
+    }
 }
 
-// MARK: - Inventory Bar
+// MARK: - Pixel-accurate status bar
 
-enum BarOrientation {
-    case horizontal, vertical
-}
-
-struct InventoryBar: View {
+private struct PixelBar: View {
     let value: CGFloat
-    let label: String
-    let orientation: BarOrientation
+    let orientation: Orientation
+
+    enum Orientation {
+        case horizontal, vertical
+    }
 
     var body: some View {
-        switch orientation {
-        case .horizontal:
-            HStack(spacing: 2) {
-                Text(label)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundColor(.gray)
-                    .frame(width: 10)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle()
-                            .fill(Color(white: 0.08))
-                        Rectangle()
-                            .fill(Color.green)
-                            .frame(width: geo.size.width * min(max(value, 0), 1))
-                    }
+        GeometryReader { geo in
+            ZStack(alignment: orientation == .horizontal ? .leading : .bottom) {
+                Rectangle().fill(Color(white: 0.08))
+                switch orientation {
+                case .horizontal:
+                    Rectangle()
+                        .fill(Color.green)
+                        .frame(width: geo.size.width * clamped)
+                case .vertical:
+                    Rectangle()
+                        .fill(Color.green)
+                        .frame(height: geo.size.height * clamped)
                 }
-                .frame(height: 10)
-                .clipShape(RoundedRectangle(cornerRadius: 1))
-            }
-
-        case .vertical:
-            VStack(spacing: 2) {
-                GeometryReader { geo in
-                    ZStack(alignment: .bottom) {
-                        Rectangle()
-                            .fill(Color(white: 0.08))
-                        Rectangle()
-                            .fill(Color.green)
-                            .frame(height: geo.size.height * min(max(value, 0), 1))
-                    }
-                }
-                .frame(width: 16)
-                .clipShape(RoundedRectangle(cornerRadius: 1))
-
-                Text(label)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundColor(.gray)
             }
         }
     }
+
+    private var clamped: CGFloat { min(max(value, 0), 1) }
 }
 
-// MARK: - Builder Status (SwiftUI)
+// MARK: - Builder Status
 
 struct BuilderStatusSwiftUIView: View {
     let state: GSBuilderStatusViewState
@@ -147,27 +185,20 @@ struct BuilderStatusSwiftUIView: View {
 
             switch state {
             case .direction:
-                // Draw arrow pointing in direction
                 var path = Path()
-                // Arrow line
-                path.move(to: CGPoint(x: 0, y: 0))
-                path.addLine(to: CGPoint(x: size.width * 0.4, y: 0))
-                // Arrow head
-                path.move(to: CGPoint(x: size.width * 0.25, y: size.height * 0.1))
-                path.addLine(to: CGPoint(x: size.width * 0.4, y: 0))
-                path.addLine(to: CGPoint(x: size.width * 0.25, y: -size.height * 0.1))
-                // Center dot
                 path.addEllipse(in: CGRect(x: -2, y: -2, width: 4, height: 4))
+                path.move(to: CGPoint(x: size.width * 0.25, y: size.height * 0.125))
+                path.addLine(to: CGPoint(x: size.width * 0.5, y: 0))
+                path.addLine(to: CGPoint(x: size.width * 0.25, y: -size.height * 0.125))
+                path.move(to: .zero)
+                path.addLine(to: CGPoint(x: size.width * 0.5, y: 0))
 
-                let transform = CGAffineTransform(translationX: cx, y: cy)
-                    .rotated(by: -direction) // Negate for screen coordinates
+                let transform = CGAffineTransform(translationX: cx, y: cy).rotated(by: -direction)
                 let transformed = path.applying(transform)
-
                 context.stroke(transformed, with: .color(.white), lineWidth: 1.5)
                 context.fill(transformed, with: .color(.white))
 
             case .dead:
-                // Stipple circle
                 let oval = Path(ellipseIn: CGRect(x: 2, y: 2, width: size.width - 4, height: size.height - 4))
                 context.fill(oval, with: .color(.gray.opacity(0.5)))
                 context.stroke(oval, with: .color(.gray), lineWidth: 1)

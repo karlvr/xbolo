@@ -145,8 +145,36 @@ class BoloWindowManager {
     // MARK: - Status Panel
 
     private func createStatusPanel(controller: GSXBoloController) {
+        // The status panel is now rendered in SwiftUI (StatusPanelView).
+        // We still create AppKit views for the controller to update directly,
+        // but they're not displayed — BoloGameState.shared drives the SwiftUI view.
+
+        // Create placeholder AppKit views that the controller writes to
+        // (the controller updates both these AND BoloGameState.shared)
+        playerStatusImageViews = (0..<16).map { _ in NSImageView() }
+        pillStatusImageViews = (0..<16).map { _ in NSImageView() }
+        baseStatusImageViews = (0..<16).map { _ in NSImageView() }
+        builderStatusView = GSBuilderStatusView(frame: .zero)
+        playerKillsTextField = NSTextField(labelWithString: "0")
+        playerDeathsTextField = NSTextField(labelWithString: "0")
+        playerShellsStatusBar = GSStatusBar(frame: .zero)
+        playerShellsStatusBar.type = .vertical
+        playerMinesStatusBar = GSStatusBar(frame: .zero)
+        playerMinesStatusBar.type = .vertical
+        playerArmourStatusBar = GSStatusBar(frame: .zero)
+        playerArmourStatusBar.type = .vertical
+        playerTreesStatusBar = GSStatusBar(frame: .zero)
+        playerTreesStatusBar.type = .vertical
+        baseShellsStatusBar = GSStatusBar(frame: .zero)
+        baseShellsStatusBar.type = .horizontal
+        baseMinesStatusBar = GSStatusBar(frame: .zero)
+        baseMinesStatusBar.type = .horizontal
+        baseArmourStatusBar = GSStatusBar(frame: .zero)
+        baseArmourStatusBar.type = .horizontal
+
+        // Create the floating panel (hidden — status is now inline in main window)
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 200, height: 550),
+            contentRect: NSRect(x: 0, y: 0, width: 198, height: 274),
             styleMask: [.titled, .closable, .utilityWindow, .nonactivatingPanel],
             backing: .buffered,
             defer: true
@@ -155,121 +183,7 @@ class BoloWindowManager {
         panel.setFrameAutosaveName("StatusPanel")
         panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
-
-        let contentView = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 550))
-        contentView.autoresizingMask = [.width, .height]
-
-        var yOffset: CGFloat = 520
-
-        // Create player status image views (4x4 grid)
-        playerStatusImageViews = createStatusImageGrid(in: contentView, yOffset: &yOffset, label: "Players")
-
-        // Create pill status image views
-        pillStatusImageViews = createStatusImageGrid(in: contentView, yOffset: &yOffset, label: "Pillboxes")
-
-        // Create base status image views
-        baseStatusImageViews = createStatusImageGrid(in: contentView, yOffset: &yOffset, label: "Bases")
-
-        // Builder status view
-        yOffset -= 8
-        builderStatusView = GSBuilderStatusView(frame: NSRect(x: 10, y: yOffset - 32, width: 32, height: 32))
-        contentView.addSubview(builderStatusView)
-        yOffset -= 40
-
-        // Base status bars (horizontal)
-        baseShellsStatusBar = createStatusBar(in: contentView, y: yOffset - 12, label: "S", type: .horizontal)
-        yOffset -= 16
-        baseMinesStatusBar = createStatusBar(in: contentView, y: yOffset - 12, label: "M", type: .horizontal)
-        yOffset -= 16
-        baseArmourStatusBar = createStatusBar(in: contentView, y: yOffset - 12, label: "A", type: .horizontal)
-        yOffset -= 24
-
-        // Tank kills/deaths
-        let killsLabel = NSTextField(labelWithString: "Kills:")
-        killsLabel.frame = NSRect(x: 10, y: yOffset - 16, width: 35, height: 16)
-        killsLabel.font = NSFont.systemFont(ofSize: 10)
-        contentView.addSubview(killsLabel)
-
-        playerKillsTextField = NSTextField(labelWithString: "0")
-        playerKillsTextField.frame = NSRect(x: 48, y: yOffset - 16, width: 30, height: 16)
-        playerKillsTextField.font = NSFont.systemFont(ofSize: 10)
-        contentView.addSubview(playerKillsTextField)
-
-        let deathsLabel = NSTextField(labelWithString: "Deaths:")
-        deathsLabel.frame = NSRect(x: 85, y: yOffset - 16, width: 45, height: 16)
-        deathsLabel.font = NSFont.systemFont(ofSize: 10)
-        contentView.addSubview(deathsLabel)
-
-        playerDeathsTextField = NSTextField(labelWithString: "0")
-        playerDeathsTextField.frame = NSRect(x: 133, y: yOffset - 16, width: 30, height: 16)
-        playerDeathsTextField.font = NSFont.systemFont(ofSize: 10)
-        contentView.addSubview(playerDeathsTextField)
-        yOffset -= 24
-
-        // Tank status bars (vertical)
-        let barWidth: CGFloat = 20
-        let barHeight: CGFloat = 80
-        let barSpacing: CGFloat = 6
-        let barStartX: CGFloat = 10
-
-        playerShellsStatusBar = createVerticalStatusBar(in: contentView, x: barStartX, y: yOffset - barHeight, width: barWidth, height: barHeight, label: "S")
-        playerMinesStatusBar = createVerticalStatusBar(in: contentView, x: barStartX + barWidth + barSpacing, y: yOffset - barHeight, width: barWidth, height: barHeight, label: "M")
-        playerArmourStatusBar = createVerticalStatusBar(in: contentView, x: barStartX + 2 * (barWidth + barSpacing), y: yOffset - barHeight, width: barWidth, height: barHeight, label: "A")
-        playerTreesStatusBar = createVerticalStatusBar(in: contentView, x: barStartX + 3 * (barWidth + barSpacing), y: yOffset - barHeight, width: barWidth, height: barHeight, label: "T")
-
-        panel.contentView = contentView
         self.statusPanel = panel
-    }
-
-    private func createStatusImageGrid(in container: NSView, yOffset: inout CGFloat, label: String) -> [NSImageView] {
-        let labelField = NSTextField(labelWithString: label)
-        labelField.frame = NSRect(x: 10, y: yOffset - 14, width: 80, height: 14)
-        labelField.font = NSFont.systemFont(ofSize: 10)
-        container.addSubview(labelField)
-        yOffset -= 18
-
-        var views: [NSImageView] = []
-        for row in 0..<4 {
-            for col in 0..<4 {
-                let imageView = NSImageView(frame: NSRect(
-                    x: CGFloat(10 + col * 24),
-                    y: yOffset - CGFloat((row + 1) * 24),
-                    width: 20,
-                    height: 20
-                ))
-                imageView.imageScaling = .scaleProportionallyUpOrDown
-                container.addSubview(imageView)
-                views.append(imageView)
-            }
-        }
-        yOffset -= 4 * 24 + 4
-        return views
-    }
-
-    private func createStatusBar(in container: NSView, y: CGFloat, label: String, type: GSStatusBarType) -> GSStatusBar {
-        let labelField = NSTextField(labelWithString: label)
-        labelField.frame = NSRect(x: 10, y: y - 2, width: 14, height: 14)
-        labelField.font = NSFont.systemFont(ofSize: 9)
-        container.addSubview(labelField)
-
-        let bar = GSStatusBar(frame: NSRect(x: 26, y: y, width: 160, height: 10))
-        bar.type = type
-        container.addSubview(bar)
-        return bar
-    }
-
-    private func createVerticalStatusBar(in container: NSView, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, label: String) -> GSStatusBar {
-        let bar = GSStatusBar(frame: NSRect(x: x, y: y + 14, width: width, height: height))
-        bar.type = .vertical
-        container.addSubview(bar)
-
-        let labelField = NSTextField(labelWithString: label)
-        labelField.frame = NSRect(x: x, y: y, width: width, height: 12)
-        labelField.font = NSFont.systemFont(ofSize: 9)
-        labelField.alignment = .center
-        container.addSubview(labelField)
-
-        return bar
     }
 
     // MARK: - Allegiance Panel

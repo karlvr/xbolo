@@ -15,24 +15,13 @@ struct BoloMainView: View {
                 BoloMapViewRepresentable(controller: controller)
                     .frame(minWidth: 300, minHeight: 300)
 
-                // Divider between map and status
-                Rectangle()
-                    .fill(Color(white: 0.25))
-                    .frame(width: 1)
-
-                // Status panel
+                // Status panel (pixel-perfect reproduction of original Bolo layout)
                 StatusPanelView(gameState: gameState)
             }
-
-            // Divider above ticker
-            Rectangle()
-                .fill(Color(white: 0.25))
-                .frame(height: 1)
 
             // Message ticker
             MessageTickerView(gameState: gameState)
         }
-        .background(Color(nsColor: NSColor(white: 0.12, alpha: 1)))
     }
 }
 
