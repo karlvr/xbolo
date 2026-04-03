@@ -53,22 +53,9 @@ private let GSBuilderToolKey                = "GSBuilderToolInteger"
 
 private let GSKeyConfigImage: NSImage.Name  = "KeyConfig"
 
-private let GSTankCenterImage: NSImage.Name = "TankCenter"
-private let GSPillCenterImage: NSImage.Name = "PillCenter"
-private let GSZoomInImage: NSImage.Name     = "ZoomIn"
-private let GSZoomOutImage: NSImage.Name    = "ZoomOut"
-
-// Toolbar identifiers
-private let GSPreferencesToolbar                                            = NSToolbar.Identifier("GSPreferencesToolbar")
+// Toolbar identifier for pref pane persistence (still used for UserDefaults key compatibility)
 private let GSToolbarPlayerInfoItemIdentifier                               = NSToolbarItem.Identifier("GSToolbarPlayerInfoItemIdentifier")
 private let GSToolbarKeyConfigItemIdentifier                                = NSToolbarItem.Identifier("GSToolbarKeyConfigItemIdentifier")
-
-private let GSBoloToolbar                                                   = NSToolbar.Identifier("GSBoloToolbar")
-private let GSZoomInItemIdentifier                                          = NSToolbarItem.Identifier("GSZoomInItemIdentifier")
-private let GSZoomOutItemIdentifier                                         = NSToolbarItem.Identifier("GSZoomOutItemIdentifier")
-private let GSBoloToolItemIdentifier                                        = NSToolbarItem.Identifier("GSBoloToolItemIdentifier")
-private let GSTankCenterItemIdentifier                                      = NSToolbarItem.Identifier("GSTankCenterItemIdentifier")
-private let GSPillCenterItemIdentifier                                      = NSToolbarItem.Identifier("GSPillCenterItemIdentifier")
 
 private let GSShowStatusKey                 = "GSShowStatusBool"
 private let GSShowAllegianceKey             = "GSShowAllegianceBool"
@@ -198,7 +185,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
 // MARK: - GSXBoloController
 
-@objc class GSXBoloController: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSWindowDelegate, NSMenuDelegate {
+@objc class GSXBoloController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
 
     // MARK: - Window Manager and Models
 
@@ -280,9 +267,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private var trackerString: String = ""
 
-    private var prefToolbar: NSToolbar!
-    private var toolbarPlayerInfoItem: NSToolbarItem!
-    private var toolbarKeyConfigItem: NSToolbarItem!
+    // Toolbar removed — settings uses SwiftUI TabView, game has no toolbar
     private var playerNameString: String = ""
     private var keyConfigDict: NSDictionary = [:]
     private var autoSlowdownBool: Bool = false
@@ -291,12 +276,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private var playerInfoArray: [NSMutableDictionary] = []
     private var messageTargetInt: Int32 = 0
 
-    private var boloToolbar: NSToolbar!
-    private var builderToolItem: NSToolbarItem!
-    private var tankCenterItem: NSToolbarItem!
-    private var pillCenterItem: NSToolbarItem!
-    private var zoomInItem: NSToolbarItem!
-    private var zoomOutItem: NSToolbarItem!
+    // Builder tools now in SwiftUI left strip; zoom/center in Bolo menu
 
     private var zoomLevel: Int = kDefaultZoom
 
@@ -434,7 +414,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     @objc var prefPaneIdentifier: NSToolbarItem.Identifier {
-        get { return prefToolbar.selectedItemIdentifier ?? GSToolbarPlayerInfoItemIdentifier }
+        get {
+            return preferencesModel.selectedPane == .keyConfig
+                ? GSToolbarKeyConfigItemIdentifier
+                : GSToolbarPlayerInfoItemIdentifier
+        }
         set { setPrefPaneIdentifierInternal(newValue) }
     }
 
@@ -562,38 +546,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             defaults.register(defaults: defaultPrefs)
         }
 
-        // Settings window now uses SwiftUI TabView (no toolbar)
-
-        // Init bolo toolbar items
-        builderToolItem = NSToolbarItem(itemIdentifier: GSBoloToolItemIdentifier)
-        builderToolItem.label = NSLocalizedString("Builder Tool", comment: "")
-        builderToolItem.view = builderToolView
-        builderToolView.widthAnchor.constraint(equalToConstant: builderToolView.frame.size.width).isActive = true
-        builderToolView.heightAnchor.constraint(equalToConstant: builderToolView.frame.size.height).isActive = true
-
-        tankCenterItem = NSToolbarItem(itemIdentifier: GSTankCenterItemIdentifier)
-        tankCenterItem.label = NSLocalizedString("Tank Center", comment: "")
-        tankCenterItem.image = NSImage(named: GSTankCenterImage)
-        tankCenterItem.target = self
-        tankCenterItem.action = #selector(tankCenter(_:))
-
-        pillCenterItem = NSToolbarItem(itemIdentifier: GSPillCenterItemIdentifier)
-        pillCenterItem.label = NSLocalizedString("Pill Center", comment: "")
-        pillCenterItem.image = NSImage(named: GSPillCenterImage)
-        pillCenterItem.target = self
-        pillCenterItem.action = #selector(pillCenter(_:))
-
-        zoomInItem = NSToolbarItem(itemIdentifier: GSZoomInItemIdentifier)
-        zoomInItem.label = NSLocalizedString("Zoom In", comment: "")
-        zoomInItem.image = NSImage(named: GSZoomInImage)
-        zoomInItem.target = self
-        zoomInItem.action = #selector(zoomIn(_:))
-
-        zoomOutItem = NSToolbarItem(itemIdentifier: GSZoomOutItemIdentifier)
-        zoomOutItem.label = NSLocalizedString("Zoom Out", comment: "")
-        zoomOutItem.image = NSImage(named: GSZoomOutImage)
-        zoomOutItem.target = self
-        zoomOutItem.action = #selector(zoomOut(_:))
+        // Toolbars removed — builder tools in SwiftUI left strip, zoom/center in Bolo menu
 
         // Builder tools are now in the left side of the SwiftUI layout
         // (no toolbar on the game window)
@@ -1237,10 +1190,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         preferencesWindow.makeKeyAndOrderFront(self)
     }
 
-    @objc func prefPane(_ sender: Any?) {
-        guard let item = sender as? NSToolbarItem else { return }
-        self.prefPaneIdentifier = item.itemIdentifier
-    }
+    // prefPane action removed — SwiftUI TabView handles pane selection
 
     @objc func prefPlayerName(_ sender: Any?) {
         self.playerName = preferencesModel.playerName
@@ -1954,56 +1904,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         boloGuard(unlockserver(), "unlockserver")
-    }
-
-    // MARK: - NSToolbar Delegate
-
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        if toolbar === prefToolbar {
-            if itemIdentifier == GSToolbarPlayerInfoItemIdentifier {
-                return toolbarPlayerInfoItem
-            } else if itemIdentifier == GSToolbarKeyConfigItemIdentifier {
-                return toolbarKeyConfigItem
-            }
-        } else if toolbar === boloToolbar {
-            if itemIdentifier == GSBoloToolItemIdentifier {
-                return builderToolItem
-            } else if itemIdentifier == GSTankCenterItemIdentifier {
-                return tankCenterItem
-            } else if itemIdentifier == GSPillCenterItemIdentifier {
-                return pillCenterItem
-            } else if itemIdentifier == GSZoomInItemIdentifier {
-                return zoomInItem
-            } else if itemIdentifier == GSZoomOutItemIdentifier {
-                return zoomOutItem
-            }
-        }
-        return nil
-    }
-
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        if toolbar === prefToolbar {
-            return [GSToolbarPlayerInfoItemIdentifier, GSToolbarKeyConfigItemIdentifier]
-        } else if toolbar === boloToolbar {
-            return [GSBoloToolItemIdentifier, GSTankCenterItemIdentifier, GSPillCenterItemIdentifier, GSZoomInItemIdentifier, GSZoomOutItemIdentifier, .separator, .space, .flexibleSpace]
-        }
-        return []
-    }
-
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        if toolbar === prefToolbar {
-            return [GSToolbarPlayerInfoItemIdentifier, GSToolbarKeyConfigItemIdentifier]
-        } else if toolbar === boloToolbar {
-            return [GSBoloToolItemIdentifier, .flexibleSpace, GSTankCenterItemIdentifier, GSPillCenterItemIdentifier, .separator, GSZoomInItemIdentifier, GSZoomOutItemIdentifier]
-        }
-        return []
-    }
-
-    func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        if toolbar === prefToolbar {
-            return [GSToolbarPlayerInfoItemIdentifier, GSToolbarKeyConfigItemIdentifier]
-        }
-        return []
     }
 
     // MARK: - NSWindow Delegate
