@@ -21,7 +21,14 @@ private let nameDictionary: [UInt16: String] = [
 ]
 
 @objc class GSKeyCodeFieldCell: NSActionCell {
-    @objc var keyCode: UInt16 = UInt16.max
+    @objc var keyCode: UInt16 = UInt16.max {
+        didSet {
+            if keyCode != oldValue {
+                (controlView as? NSControl)?.updateCell(self)
+                sendActionToTarget()
+            }
+        }
+    }
 
     @objc init(keyCode aKeyCode: UInt16) {
         self.keyCode = aKeyCode
@@ -66,13 +73,7 @@ private let nameDictionary: [UInt16: String] = [
         }
     }
 
-    @objc func setKeyCode(_ aKeyCode: UInt16, notify: Bool = true) {
-        if keyCode != aKeyCode {
-            keyCode = aKeyCode
-            (controlView as? NSControl)?.updateCell(self)
-            if notify { sendActionToTarget() }
-        }
-    }
+    // keyCode didSet handles updateCell + sendActionToTarget automatically
 
     override var objectValue: Any? {
         get { stringValue }
@@ -129,7 +130,6 @@ private let nameDictionary: [UInt16: String] = [
             }
 
             NSGraphicsContext.saveGraphicsState()
-            NSFocusRingPlacement.only.rawValue
             __NSSetFocusRingStyle(.only)
             NSBezierPath(rect: cellFrame).fill()
             NSGraphicsContext.restoreGraphicsState()

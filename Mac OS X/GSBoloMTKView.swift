@@ -125,9 +125,9 @@ private let gameCursor: NSCursor = {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if event.type == .leftMouseUp {
+        if event.type == .leftMouseUp, let renderer = renderer {
             var point = convert(event.locationInWindow, from: nil)
-            point = renderer!.scene.convertPoint(fromView: point)
+            point = renderer.scene.convertPoint(fromView: point)
             boloController.mouseEvent(GSMakePoint(Int32(point.x / 16.0), Int32(WIDTH) - Int32(point.y / 16.0) - 1))
         }
     }
