@@ -7,15 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		10F97B93E950542A4D425680 /* GSBoloSKView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D66973798D48ED6EAEEBAE6 /* GSBoloSKView.swift */; };
 		4014422710ACA4F6008487C8 /* resolver.c in Sources */ = {isa = PBXBuildFile; fileRef = 4014422510ACA4F6008487C8 /* resolver.c */; };
 		4014422810ACA4F6008487C8 /* resolver.c in Sources */ = {isa = PBXBuildFile; fileRef = 4014422510ACA4F6008487C8 /* resolver.c */; };
 		4014422910ACA4F6008487C8 /* resolver.c in Sources */ = {isa = PBXBuildFile; fileRef = 4014422510ACA4F6008487C8 /* resolver.c */; };
 		404D428A0FF8525200589EA2 /* GSBoloDrawRectView.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D42800FF8525200589EA2 /* GSBoloDrawRectView.m */; };
-		404D428C0FF8525200589EA2 /* GSBuilderStatusView.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D42820FF8525200589EA2 /* GSBuilderStatusView.m */; };
-		404D428E0FF8525200589EA2 /* GSKeyCodeField.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D42840FF8525200589EA2 /* GSKeyCodeField.m */; };
-		404D42900FF8525200589EA2 /* GSStatusBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D42860FF8525200589EA2 /* GSStatusBar.m */; };
-		404D42920FF8525200589EA2 /* GSStatusView.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D42880FF8525200589EA2 /* GSStatusView.m */; };
-		404D429C0FF8528F00589EA2 /* GSXBoloController.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D429A0FF8528F00589EA2 /* GSXBoloController.m */; };
 		404D429E0FF852DA00589EA2 /* Main.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D429D0FF852DA00589EA2 /* Main.m */; };
 		404D43110FF85B5700589EA2 /* XBoloView.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D430F0FF85B5700589EA2 /* XBoloView.m */; };
 		404D43390FF85B6B00589EA2 /* XBoloViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 404D43380FF85B6B00589EA2 /* XBoloViewController.m */; };
@@ -68,6 +64,7 @@
 		40ED84311114B09B00B7AF32 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 40ED84301114B09B00B7AF32 /* Foundation.framework */; };
 		40ED84371114B0BB00B7AF32 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 40ED84361114B0BB00B7AF32 /* Cocoa.framework */; };
 		40ED89F61114B4AA00B7AF32 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 40ED89F51114B4AA00B7AF32 /* Carbon.framework */; };
+		440FC4412778C1C4C815665E /* GSBoloMTKView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1C596154E3BE6D32A4CF82 /* GSBoloMTKView.swift */; };
 		5512E8B528EECAA200366E1F /* Quartz.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5512E8B428EECAA200366E1F /* Quartz.framework */; platformFilters = (macos, ); };
 		5512E8BC28EECAA200366E1F /* PreviewProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = 5512E8BB28EECAA200366E1F /* PreviewProvider.m */; };
 		5512E8C428EECAA200366E1F /* newQLGenerator.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5512E8B328EECAA200366E1F /* newQLGenerator.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -146,13 +143,14 @@
 		55D1E2111CFB7BE1003C0B00 /* XStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D1E2101CFB7BE1003C0B00 /* XStatusBar.swift */; };
 		55D1E2131CFB7E96003C0B00 /* XBuilderStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D1E2121CFB7E96003C0B00 /* XBuilderStatusView.swift */; };
 		55F4E51A1D28781E00CC90E0 /* StandardAutopilot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F4E5191D28781E00CC90E0 /* StandardAutopilot.swift */; };
-		B804BADA229FEE9000741E7A /* GSBoloSKView.m in Sources */ = {isa = PBXBuildFile; fileRef = B804BAD9229FEE9000741E7A /* GSBoloSKView.m */; };
+		7888C4BE8D23E18D718562DD /* GSKeyCodeField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE2C028FA55A35D18AD632D /* GSKeyCodeField.swift */; };
+		7983B745CF85D67E63383B81 /* BoloCallbacks.m in Sources */ = {isa = PBXBuildFile; fileRef = F3761DE7FCEFFCD05C4BCA1D /* BoloCallbacks.m */; };
+		7F9C11E5CA755E4661B139CB /* GSBoloWrapperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0F5AB842B0219ADA5645203 /* GSBoloWrapperView.swift */; };
+		8996F9F8245DC147D5428672 /* GSBoloMetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3455F75B6781BCBDDBE923D2 /* GSBoloMetalRenderer.swift */; };
+		B655234072B736AE9D16482B /* GSStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49248CD6504AE1345A31E4ED /* GSStatusBar.swift */; };
 		B804BAE422A1D07000741E7A /* GSBoloViews.m in Sources */ = {isa = PBXBuildFile; fileRef = B804BAE322A1D07000741E7A /* GSBoloViews.m */; };
 		B804BAE922A20A0E00741E7A /* GSBoloScene.m in Sources */ = {isa = PBXBuildFile; fileRef = B804BAE822A20A0E00741E7A /* GSBoloScene.m */; };
 		B804BAEB22A20AC900741E7A /* GSBoloScene.m in Sources */ = {isa = PBXBuildFile; fileRef = B804BAE822A20A0E00741E7A /* GSBoloScene.m */; };
-		B848CA3F22A257C100C696B2 /* GSBoloMTKView.m in Sources */ = {isa = PBXBuildFile; fileRef = B848CA3E22A257C100C696B2 /* GSBoloMTKView.m */; };
-		B848CA4222A2611200C696B2 /* GSBoloMetalRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = B848CA4122A2611200C696B2 /* GSBoloMetalRenderer.m */; };
-		B848CA4922A284B700C696B2 /* GSBoloWrapperView.m in Sources */ = {isa = PBXBuildFile; fileRef = B848CA4822A284B700C696B2 /* GSBoloWrapperView.m */; };
 		B860A8CC22AEDD9F00E4806A /* XBoloBonjour.m in Sources */ = {isa = PBXBuildFile; fileRef = B860A8CB22AEDD9F00E4806A /* XBoloBonjour.m */; };
 		B860A8CD22AEDD9F00E4806A /* XBoloBonjour.m in Sources */ = {isa = PBXBuildFile; fileRef = B860A8CB22AEDD9F00E4806A /* XBoloBonjour.m */; };
 		B860A8CE22B1805A00E4806A /* GSBoloViews.m in Sources */ = {isa = PBXBuildFile; fileRef = B804BAE322A1D07000741E7A /* GSBoloViews.m */; };
@@ -167,6 +165,9 @@
 		B8DA24EE244A876900BDF694 /* XBoloShootGestureRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8DA24ED244A876900BDF694 /* XBoloShootGestureRecognizer.swift */; };
 		C2765E8C105602D70007E05A /* GSRobot.m in Sources */ = {isa = PBXBuildFile; fileRef = C2765E8A105602D70007E05A /* GSRobot.m */; };
 		C2BFADE31055937F009A1EE7 /* timing.c in Sources */ = {isa = PBXBuildFile; fileRef = C2BFADE11055937F009A1EE7 /* timing.c */; };
+		D9A5B034046689DAF457642A /* GSStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18643E571FD0F06D53E830C8 /* GSStatusView.swift */; };
+		F4C03EDF7957A89D8A1DA85D /* GSXBoloController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2935E6427A1A9F5819E36C /* GSXBoloController.swift */; };
+		FD0CFD37F6715A612B2F7EA4 /* GSBuilderStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7ED2FA69495F4BEABE1BF6C /* GSBuilderStatusView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -332,6 +333,10 @@
 
 /* Begin PBXFileReference section */
 		089C165DFE840E0CC02AAC07 /* en */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		0D66973798D48ED6EAEEBAE6 /* GSBoloSKView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloSKView.swift; sourceTree = "<group>"; };
+		0DE2C028FA55A35D18AD632D /* GSKeyCodeField.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSKeyCodeField.swift; sourceTree = "<group>"; };
+		18643E571FD0F06D53E830C8 /* GSStatusView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSStatusView.swift; sourceTree = "<group>"; };
+		3455F75B6781BCBDDBE923D2 /* GSBoloMetalRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloMetalRenderer.swift; sourceTree = "<group>"; };
 		400A40CC0FDAD9AD00D38BF9 /* tracker.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = tracker.h; sourceTree = "<group>"; };
 		4014422410ACA4F6008487C8 /* resolver.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = resolver.h; sourceTree = "<group>"; };
 		4014422510ACA4F6008487C8 /* resolver.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = resolver.c; sourceTree = "<group>"; };
@@ -339,16 +344,7 @@
 		404D425F0FF84FEA00589EA2 /* iPhone-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "iPhone-Info.plist"; sourceTree = "<group>"; };
 		404D427F0FF8525200589EA2 /* GSBoloDrawRectView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSBoloDrawRectView.h; sourceTree = "<group>"; };
 		404D42800FF8525200589EA2 /* GSBoloDrawRectView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GSBoloDrawRectView.m; sourceTree = "<group>"; };
-		404D42810FF8525200589EA2 /* GSBuilderStatusView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSBuilderStatusView.h; sourceTree = "<group>"; };
-		404D42820FF8525200589EA2 /* GSBuilderStatusView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GSBuilderStatusView.m; sourceTree = "<group>"; };
-		404D42830FF8525200589EA2 /* GSKeyCodeField.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSKeyCodeField.h; sourceTree = "<group>"; };
-		404D42840FF8525200589EA2 /* GSKeyCodeField.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GSKeyCodeField.m; sourceTree = "<group>"; };
-		404D42850FF8525200589EA2 /* GSStatusBar.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSStatusBar.h; sourceTree = "<group>"; };
-		404D42860FF8525200589EA2 /* GSStatusBar.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GSStatusBar.m; sourceTree = "<group>"; };
-		404D42870FF8525200589EA2 /* GSStatusView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSStatusView.h; sourceTree = "<group>"; };
-		404D42880FF8525200589EA2 /* GSStatusView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GSStatusView.m; sourceTree = "<group>"; };
 		404D42990FF8528F00589EA2 /* GSXBoloController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSXBoloController.h; sourceTree = "<group>"; };
-		404D429A0FF8528F00589EA2 /* GSXBoloController.m */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 2; lastKnownFileType = sourcecode.c.objc; path = GSXBoloController.m; sourceTree = "<group>"; };
 		404D429D0FF852DA00589EA2 /* Main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Main.m; sourceTree = "<group>"; };
 		404D430F0FF85B5700589EA2 /* XBoloView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XBoloView.m; sourceTree = "<group>"; };
 		404D43100FF85B5700589EA2 /* XBoloView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XBoloView.h; sourceTree = "<group>"; };
@@ -388,6 +384,7 @@
 		40ED84301114B09B00B7AF32 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		40ED84361114B0BB00B7AF32 /* Cocoa.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		40ED89F51114B4AA00B7AF32 /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
+		49248CD6504AE1345A31E4ED /* GSStatusBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSStatusBar.swift; sourceTree = "<group>"; };
 		5512E8B328EECAA200366E1F /* newQLGenerator.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = newQLGenerator.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5512E8B428EECAA200366E1F /* Quartz.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Quartz.framework; path = System/Library/Frameworks/Quartz.framework; sourceTree = SDKROOT; };
 		5512E8BA28EECAA200366E1F /* PreviewProvider.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PreviewProvider.h; sourceTree = "<group>"; };
@@ -458,20 +455,16 @@
 		55F4E5131D2877BC00CC90E0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		55F4E5181D28781D00CC90E0 /* Standard Autopilot-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Standard Autopilot-Bridging-Header.h"; sourceTree = "<group>"; };
 		55F4E5191D28781E00CC90E0 /* StandardAutopilot.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StandardAutopilot.swift; sourceTree = "<group>"; };
-		B804BAD8229FEE9000741E7A /* GSBoloSKView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloSKView.h; sourceTree = "<group>"; };
-		B804BAD9229FEE9000741E7A /* GSBoloSKView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GSBoloSKView.m; sourceTree = "<group>"; };
+		5C1C596154E3BE6D32A4CF82 /* GSBoloMTKView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloMTKView.swift; sourceTree = "<group>"; };
+		72C6D21BDC7BA5C1E10ABCE5 /* BoloAccessors.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = BoloAccessors.h; sourceTree = "<group>"; };
+		A7ED2FA69495F4BEABE1BF6C /* GSBuilderStatusView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBuilderStatusView.swift; sourceTree = "<group>"; };
+		B0F5AB842B0219ADA5645203 /* GSBoloWrapperView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloWrapperView.swift; sourceTree = "<group>"; };
 		B804BAE222A1D07000741E7A /* GSBoloViews.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloViews.h; sourceTree = "<group>"; };
 		B804BAE322A1D07000741E7A /* GSBoloViews.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GSBoloViews.m; sourceTree = "<group>"; };
 		B804BAE522A1D34900741E7A /* GSBoloViewProtocol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloViewProtocol.h; sourceTree = "<group>"; };
 		B804BAE722A20A0E00741E7A /* GSBoloScene.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloScene.h; sourceTree = "<group>"; };
 		B804BAE822A20A0E00741E7A /* GSBoloScene.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GSBoloScene.m; sourceTree = "<group>"; };
 		B84309EA22B2E38300541AD5 /* Main.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Main.storyboard; sourceTree = "<group>"; };
-		B848CA3D22A257C100C696B2 /* GSBoloMTKView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloMTKView.h; sourceTree = "<group>"; };
-		B848CA3E22A257C100C696B2 /* GSBoloMTKView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GSBoloMTKView.m; sourceTree = "<group>"; };
-		B848CA4022A2611200C696B2 /* GSBoloMetalRenderer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloMetalRenderer.h; sourceTree = "<group>"; };
-		B848CA4122A2611200C696B2 /* GSBoloMetalRenderer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GSBoloMetalRenderer.m; sourceTree = "<group>"; };
-		B848CA4722A284B700C696B2 /* GSBoloWrapperView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GSBoloWrapperView.h; sourceTree = "<group>"; };
-		B848CA4822A284B700C696B2 /* GSBoloWrapperView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GSBoloWrapperView.m; sourceTree = "<group>"; };
 		B860A8CA22AEDD9F00E4806A /* XBoloBonjour.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XBoloBonjour.h; sourceTree = "<group>"; };
 		B860A8CB22AEDD9F00E4806A /* XBoloBonjour.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = XBoloBonjour.m; sourceTree = "<group>"; };
 		B872064B243DD503001304D1 /* string.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = string.h; sourceTree = "<group>"; };
@@ -487,6 +480,8 @@
 		C2765E8E1056031E0007E05A /* GSRobotExternal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GSRobotExternal.h; sourceTree = "<group>"; };
 		C2BFADE01055937F009A1EE7 /* timing.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = timing.h; sourceTree = "<group>"; };
 		C2BFADE11055937F009A1EE7 /* timing.c */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 2; lastKnownFileType = sourcecode.c.c; path = timing.c; sourceTree = "<group>"; usesTabs = 0; };
+		F3761DE7FCEFFCD05C4BCA1D /* BoloCallbacks.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = BoloCallbacks.m; sourceTree = "<group>"; };
+		FB2935E6427A1A9F5819E36C /* GSXBoloController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSXBoloController.swift; sourceTree = "<group>"; };
 		FD507B6F03EB7E6000360B11 /* en */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		FD968C280472BA17000001C9 /* en */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist; name = en; path = en.lproj/DefaultPreferences.plist; sourceTree = "<group>"; };
 		FD969DCD07441F9C009568EF /* rect.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = rect.h; sourceTree = "<group>"; };
@@ -598,7 +593,7 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		29B97314FDCFA39411CA2CEA /* XBolo */ = {
+		29B97314FDCFA39411CA2CEA = {
 			isa = PBXGroup;
 			children = (
 				40E8286A1055A14400B39BB9 /* XBolo Quick Look Plug-in.xcodeproj */,
@@ -717,6 +712,17 @@
 				F55317BA03E4DB8E01924B91 /* Model */,
 				F55317BB03E4DB9601924B91 /* View */,
 				F55317BC03E4DB9B01924B91 /* Controller */,
+				49248CD6504AE1345A31E4ED /* GSStatusBar.swift */,
+				18643E571FD0F06D53E830C8 /* GSStatusView.swift */,
+				A7ED2FA69495F4BEABE1BF6C /* GSBuilderStatusView.swift */,
+				0DE2C028FA55A35D18AD632D /* GSKeyCodeField.swift */,
+				3455F75B6781BCBDDBE923D2 /* GSBoloMetalRenderer.swift */,
+				5C1C596154E3BE6D32A4CF82 /* GSBoloMTKView.swift */,
+				0D66973798D48ED6EAEEBAE6 /* GSBoloSKView.swift */,
+				B0F5AB842B0219ADA5645203 /* GSBoloWrapperView.swift */,
+				FB2935E6427A1A9F5819E36C /* GSXBoloController.swift */,
+				F3761DE7FCEFFCD05C4BCA1D /* BoloCallbacks.m */,
+				72C6D21BDC7BA5C1E10ABCE5 /* BoloAccessors.h */,
 			);
 			path = "Mac OS X";
 			sourceTree = "<group>";
@@ -1014,22 +1020,6 @@
 			children = (
 				404D427F0FF8525200589EA2 /* GSBoloDrawRectView.h */,
 				404D42800FF8525200589EA2 /* GSBoloDrawRectView.m */,
-				B804BAD8229FEE9000741E7A /* GSBoloSKView.h */,
-				B804BAD9229FEE9000741E7A /* GSBoloSKView.m */,
-				B848CA3D22A257C100C696B2 /* GSBoloMTKView.h */,
-				B848CA3E22A257C100C696B2 /* GSBoloMTKView.m */,
-				B848CA4022A2611200C696B2 /* GSBoloMetalRenderer.h */,
-				B848CA4122A2611200C696B2 /* GSBoloMetalRenderer.m */,
-				B848CA4722A284B700C696B2 /* GSBoloWrapperView.h */,
-				B848CA4822A284B700C696B2 /* GSBoloWrapperView.m */,
-				404D42810FF8525200589EA2 /* GSBuilderStatusView.h */,
-				404D42820FF8525200589EA2 /* GSBuilderStatusView.m */,
-				404D42830FF8525200589EA2 /* GSKeyCodeField.h */,
-				404D42840FF8525200589EA2 /* GSKeyCodeField.m */,
-				404D42850FF8525200589EA2 /* GSStatusBar.h */,
-				404D42860FF8525200589EA2 /* GSStatusBar.m */,
-				404D42870FF8525200589EA2 /* GSStatusView.h */,
-				404D42880FF8525200589EA2 /* GSStatusView.m */,
 				B804BAE522A1D34900741E7A /* GSBoloViewProtocol.h */,
 			);
 			name = View;
@@ -1039,7 +1029,6 @@
 			isa = PBXGroup;
 			children = (
 				404D42990FF8528F00589EA2 /* GSXBoloController.h */,
-				404D429A0FF8528F00589EA2 /* GSXBoloController.m */,
 				55A4B79B1D2C3E50008A61F6 /* BoloURLHandler.swift */,
 			);
 			name = Controller;
@@ -1273,9 +1262,8 @@
 				fr,
 				de,
 			);
-			mainGroup = 29B97314FDCFA39411CA2CEA /* XBolo */;
-			packageReferences = (
-			);
+			mainGroup = 29B97314FDCFA39411CA2CEA;
+			productRefGroup = 19C28FACFE9D520D11CA2CBB /* Products */;
 			projectDirPath = "";
 			projectReferences = (
 				{
@@ -1508,8 +1496,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B848CA4222A2611200C696B2 /* GSBoloMetalRenderer.m in Sources */,
-				B804BADA229FEE9000741E7A /* GSBoloSKView.m in Sources */,
 				B872064D243DD503001304D1 /* string.c in Sources */,
 				B804BAE422A1D07000741E7A /* GSBoloViews.m in Sources */,
 				40A5936C0FBE78FC00F3E650 /* bmap.c in Sources */,
@@ -1522,13 +1508,7 @@
 				40A593610FBE78FC00F3E650 /* errchk.c in Sources */,
 				55A4B79C1D2C3E50008A61F6 /* BoloURLHandler.swift in Sources */,
 				404D428A0FF8525200589EA2 /* GSBoloDrawRectView.m in Sources */,
-				404D428C0FF8525200589EA2 /* GSBuilderStatusView.m in Sources */,
-				B848CA3F22A257C100C696B2 /* GSBoloMTKView.m in Sources */,
-				404D428E0FF8525200589EA2 /* GSKeyCodeField.m in Sources */,
 				C2765E8C105602D70007E05A /* GSRobot.m in Sources */,
-				404D42900FF8525200589EA2 /* GSStatusBar.m in Sources */,
-				404D42920FF8525200589EA2 /* GSStatusView.m in Sources */,
-				404D429C0FF8528F00589EA2 /* GSXBoloController.m in Sources */,
 				406444661082520D008F913C /* images.c in Sources */,
 				40A593630FBE78FC00F3E650 /* io.c in Sources */,
 				40A593650FBE78FC00F3E650 /* list.c in Sources */,
@@ -1541,8 +1521,17 @@
 				C2BFADE31055937F009A1EE7 /* timing.c in Sources */,
 				40A593600FBE78FC00F3E650 /* vector.c in Sources */,
 				407ECEFC1087C371002B43CB /* buf.c in Sources */,
-				B848CA4922A284B700C696B2 /* GSBoloWrapperView.m in Sources */,
 				4014422710ACA4F6008487C8 /* resolver.c in Sources */,
+				B655234072B736AE9D16482B /* GSStatusBar.swift in Sources */,
+				D9A5B034046689DAF457642A /* GSStatusView.swift in Sources */,
+				FD0CFD37F6715A612B2F7EA4 /* GSBuilderStatusView.swift in Sources */,
+				7888C4BE8D23E18D718562DD /* GSKeyCodeField.swift in Sources */,
+				8996F9F8245DC147D5428672 /* GSBoloMetalRenderer.swift in Sources */,
+				440FC4412778C1C4C815665E /* GSBoloMTKView.swift in Sources */,
+				10F97B93E950542A4D425680 /* GSBoloSKView.swift in Sources */,
+				7F9C11E5CA755E4661B139CB /* GSBoloWrapperView.swift in Sources */,
+				F4C03EDF7957A89D8A1DA85D /* GSXBoloController.swift in Sources */,
+				7983B745CF85D67E63383B81 /* BoloCallbacks.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

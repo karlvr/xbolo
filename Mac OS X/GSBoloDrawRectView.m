@@ -1,5 +1,6 @@
 #import "GSBoloDrawRectView.h"
 #import "GSXBoloController.h"
+#import "XBolo-Swift.h"
 
 #include "tiles.h"
 #include "images.h"
@@ -158,7 +159,7 @@ CLEANUP
 END
 }
 
-- (void)scroll:(CGPoint)delta {
+- (void)scrollBy:(CGPoint)delta {
   NSScreen *screen;
   NSRect rect;
   NSPoint nspoint;
@@ -176,7 +177,7 @@ END
   }
 }
 
-- (void)scrollToVisible:(Vec2f)point {
+- (void)scrollToGamePoint:(Vec2f)point {
   NSRect rect;
   rect.size.width = rect.size.height = 16 * 16 * _zoom;
   rect.origin.x = ((client.players[client.player].tank.x + 0.5)*16.0) - rect.size.width*0.5;

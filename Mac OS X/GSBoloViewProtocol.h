@@ -18,8 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)reset;
 - (void)refresh;
-- (void)scroll:(CGPoint)delta;
-- (void)scrollToVisible:(Vec2f)point;
+- (void)scrollBy:(CGPoint)delta;
+- (void)scrollToGamePoint:(Vec2f)point;
 - (void)zoomTo:(CGFloat)zoom;
 - (void)tankCenter;
 - (void)nextPillCenter;
