@@ -38,12 +38,8 @@ struct PlayerInfoPane: View {
     @ObservedObject var model: PreferencesModel
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Text("Player Name:")
-                TextField("", text: $model.playerName)
-                    .textFieldStyle(.roundedBorder)
-            }
+        Form {
+            TextField("Player Name:", text: $model.playerName)
         }
         .padding(20)
     }
@@ -56,13 +52,15 @@ struct KeyConfigPane: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            keyRow("Accelerate:", $model.keyAccelerate, "Brake:", $model.keyBrake)
-            keyRow("Turn Left:", $model.keyTurnLeft, "Turn Right:", $model.keyTurnRight)
-            keyRow("Lay Mine:", $model.keyLayMine, "Shoot:", $model.keyShoot)
-            keyRow("Increase Aim:", $model.keyIncreaseAim, "Decrease Aim:", $model.keyDecreaseAim)
-            keyRow("Scroll Up:", $model.keyUp, "Scroll Down:", $model.keyDown)
-            keyRow("Scroll Left:", $model.keyLeft, "Scroll Right:", $model.keyRight)
-            keyRow("Tank View:", $model.keyTankView, "Pill View:", $model.keyPillView)
+            Grid(alignment: .trailing, horizontalSpacing: 8, verticalSpacing: 8) {
+                keyRow("Accelerate:", $model.keyAccelerate, "Brake:", $model.keyBrake)
+                keyRow("Turn Left:", $model.keyTurnLeft, "Turn Right:", $model.keyTurnRight)
+                keyRow("Lay Mine:", $model.keyLayMine, "Shoot:", $model.keyShoot)
+                keyRow("Increase Aim:", $model.keyIncreaseAim, "Decrease Aim:", $model.keyDecreaseAim)
+                keyRow("Scroll Up:", $model.keyUp, "Scroll Down:", $model.keyDown)
+                keyRow("Scroll Left:", $model.keyLeft, "Scroll Right:", $model.keyRight)
+                keyRow("Tank View:", $model.keyTankView, "Pill View:", $model.keyPillView)
+            }
 
             Toggle("Auto Slowdown", isOn: $model.autoSlowdown)
                 .toggleStyle(.checkbox)
@@ -70,14 +68,14 @@ struct KeyConfigPane: View {
         .padding(20)
     }
 
-    private func keyRow(_ label1: String, _ binding1: Binding<String>, _ label2: String, _ binding2: Binding<String>) -> some View {
-        HStack(spacing: 8) {
+    private func keyRow(_ label1: String, _ binding1: Binding<String>, _ label2: String, _ binding2: Binding<String>) -> GridRow<some View> {
+        GridRow {
             Text(label1)
-                .frame(width: 100, alignment: .trailing)
             KeyCodeFieldRepresentable(keyCodeString: binding1)
+                .gridColumnAlignment(.leading)
             Text(label2)
-                .frame(width: 100, alignment: .trailing)
             KeyCodeFieldRepresentable(keyCodeString: binding2)
+                .gridColumnAlignment(.leading)
         }
     }
 }
