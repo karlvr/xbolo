@@ -616,14 +616,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         zoomOutItem.target = self
         zoomOutItem.action = #selector(zoomOut(_:))
 
-        // Init builder toolbar
-        boloToolbar = NSToolbar(identifier: GSBoloToolbar)
-        boloToolbar.delegate = self
-        boloToolbar.allowsUserCustomization = true
-        boloWindow.toolbar = boloToolbar
-        if #available(macOS 11.0, *) {
-            boloWindow.toolbarStyle = .expanded
-        }
+        // Builder tools are now in the left side of the SwiftUI layout
+        // (no toolbar on the game window)
 
         // Status bars are already configured by BoloWindowManager
 

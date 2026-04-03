@@ -122,16 +122,16 @@ class BoloWindowManager {
         self.joinProgressWindow = window
     }
 
-    // MARK: - Preferences Window
+    // MARK: - Settings Window
 
     private func createPreferencesWindow(controller: GSXBoloController) {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 340),
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 380),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: true
         )
-        window.title = NSLocalizedString("Preferences", comment: "")
+        window.title = NSLocalizedString("Settings", comment: "")
         window.setFrameAutosaveName("PreferencesWindow")
         window.isReleasedWhenClosed = false
         window.center()
@@ -286,12 +286,13 @@ class BoloWindowManager {
         cellPrototype.isBordered = true
         cellPrototype.bezelStyle = .shadowlessSquare
 
+        // Vertical column: 6 rows x 1 column
         let matrix = NSMatrix(
-            frame: NSRect(x: 0, y: 0, width: cellSize.width * 6, height: cellSize.height),
+            frame: NSRect(x: 0, y: 0, width: cellSize.width, height: cellSize.height * 6),
             mode: .radioModeMatrix,
             prototype: cellPrototype,
-            numberOfRows: 1,
-            numberOfColumns: 6
+            numberOfRows: 6,
+            numberOfColumns: 1
         )
         matrix.cellSize = cellSize
         matrix.intercellSpacing = NSSize(width: 0, height: 0)
@@ -306,8 +307,7 @@ class BoloWindowManager {
         matrix.target = controller
         matrix.action = #selector(GSXBoloController.builderTool(_:))
 
-        // Wrap in a view for the toolbar item
-        let wrapperView = NSView(frame: NSRect(x: 0, y: 0, width: cellSize.width * 6, height: cellSize.height))
+        let wrapperView = NSView(frame: NSRect(x: 0, y: 0, width: cellSize.width, height: cellSize.height * 6))
         wrapperView.addSubview(matrix)
 
         self.builderToolMatrix = matrix
@@ -334,7 +334,7 @@ class BoloWindowManager {
 
         appMenu.addItem(item("About XBolo", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         appMenu.addItem(.separator())
-        appMenu.addItem(item("Preferences\u{2026}", action: #selector(GSXBoloController.showPrefs(_:)), key: ",", target: controller))
+        appMenu.addItem(item("Settings\u{2026}", action: #selector(GSXBoloController.showPrefs(_:)), key: ",", target: controller))
         appMenu.addItem(.separator())
         appMenu.addItem(item("Hide XBolo", action: #selector(NSApplication.hide(_:)), key: "h"))
         appMenu.addItem(item("Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), key: "h", mods: [.command, .option]))
@@ -377,6 +377,12 @@ class BoloWindowManager {
         boloMenu.addItem(item("Status", action: #selector(GSXBoloController.statusPanel(_:)), key: "s", target: controller))
         boloMenu.addItem(item("Allegiance", action: #selector(GSXBoloController.allegiancePanel(_:)), key: "l", target: controller))
         boloMenu.addItem(item("Messages", action: #selector(GSXBoloController.messagesPanel(_:)), key: "m", target: controller))
+        boloMenu.addItem(.separator())
+
+        boloMenu.addItem(item("Tank Center", action: #selector(GSXBoloController.tankCenter(_:)), target: controller))
+        boloMenu.addItem(item("Pill Center", action: #selector(GSXBoloController.pillCenter(_:)), target: controller))
+        boloMenu.addItem(item("Zoom In", action: #selector(GSXBoloController.zoomIn(_:)), key: "+", target: controller))
+        boloMenu.addItem(item("Zoom Out", action: #selector(GSXBoloController.zoomOut(_:)), key: "-", target: controller))
         boloMenu.addItem(.separator())
 
         let muteItem = item("Mute", action: #selector(GSXBoloController.toggleMute(_:)), key: "M", mods: [.command, .shift], target: controller)

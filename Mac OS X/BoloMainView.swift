@@ -11,6 +11,10 @@ struct BoloMainView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
+                // Builder tools (vertical strip on left)
+                BuilderToolStripRepresentable(controller: controller)
+                    .frame(width: 32)
+
                 // Game map (Metal/SpriteKit rendering)
                 BoloMapViewRepresentable(controller: controller)
                     .frame(minWidth: 300, minHeight: 300)
@@ -22,6 +26,20 @@ struct BoloMainView: View {
             // Message ticker
             MessageTickerView(gameState: gameState)
         }
+    }
+}
+
+// MARK: - Builder Tool Strip
+
+/// Wraps the NSMatrix builder tool selector for the left side of the game window.
+struct BuilderToolStripRepresentable: NSViewRepresentable {
+    let controller: GSXBoloController
+
+    func makeNSView(context: Context) -> NSView {
+        return controller.builderToolView
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
     }
 }
 
