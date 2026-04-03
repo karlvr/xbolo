@@ -1240,13 +1240,25 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
+    private static let keyDisplayNames: [String: String] = [
+        GSAccelerate: "Accelerate", GSBrake: "Brake",
+        GSTurnLeft: "Turn Left", GSTurnRight: "Turn Right",
+        GSLayMine: "Lay Mine", GSShoot: "Shoot",
+        GSIncreaseAim: "Increase Aim", GSDecreaseAim: "Decrease Aim",
+        GSUp: "Scroll Up", GSDown: "Scroll Down",
+        GSLeft: "Scroll Left", GSRight: "Scroll Right",
+        GSTankView: "Tank View", GSPillView: "Pill View",
+    ]
+
     /// Check for key conflicts using model string values instead of GSKeyCodeField
     private func setKeyFromModel(_ dict: NSMutableDictionary, _ keyString: String, _ newObject: String) -> Bool {
         let key = keyString
-        if let existing = dict[key] {
+        if let existing = dict[key] as? String {
+            let existingName = Self.keyDisplayNames[existing] ?? existing
+            let newName = Self.keyDisplayNames[newObject] ?? newObject
             let alert = NSAlert()
-            alert.messageText = NSLocalizedString("There is a key conflict.", comment: "There is a key conflict")
-            alert.informativeText = String(format: NSLocalizedString("There is a conflict with %@ and %@.  Change one of them.", comment: "There is a conflict with %@ and %@.  Change one of them."), existing as! CVarArg, newObject)
+            alert.messageText = NSLocalizedString("There is a key conflict.", comment: "")
+            alert.informativeText = String(format: NSLocalizedString("There is a conflict between %@ and %@. Change one of them.", comment: ""), existingName, newName)
             alert.beginSheetModal(for: preferencesWindow) { _ in }
             return true
         } else {
