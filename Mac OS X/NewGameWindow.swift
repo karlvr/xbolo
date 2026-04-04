@@ -26,9 +26,12 @@ struct HostGameTab: View {
     @ObservedObject var model: NewGameModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            Form {
-                LabeledContent("Map:") {
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                // Map
+                GridRow {
+                    Text("Map:")
+                        .gridColumnAlignment(.trailing)
                     HStack {
                         TextField("", text: $model.hostMapName)
                             .disabled(true)
@@ -38,37 +41,36 @@ struct HostGameTab: View {
                     }
                 }
 
-                Toggle("UPnP", isOn: $model.hostUPnP)
-                    .onChange(of: model.hostUPnP) { _ in model.hostUPnPChanged?() }
-
-                TextField("Port:", text: $model.hostPortString)
-                    .frame(maxWidth: 80)
-                    .disabled(model.hostUPnP)
-                    .onSubmit { model.hostPortAction?() }
-
-                LabeledContent("Password:") {
-                    HStack {
-                        Toggle("", isOn: $model.hostPasswordEnabled)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .fixedSize()
-                            .onChange(of: model.hostPasswordEnabled) { _ in model.hostPasswordSwitchChanged?() }
-                        SecureField("", text: $model.hostPassword)
-                            .frame(maxWidth: 150)
-                            .disabled(!model.hostPasswordEnabled)
-                            .onSubmit { model.hostPasswordAction?() }
-                    }
+                // UPnP + Port on same conceptual line
+                GridRow {
+                    Toggle("UPnP", isOn: $model.hostUPnP)
+                        .toggleStyle(.checkbox)
+                        .gridColumnAlignment(.trailing)
+                        .onChange(of: model.hostUPnP) { _ in model.hostUPnPChanged?() }
+                    TextField("", text: $model.hostPortString)
+                        .frame(maxWidth: 80)
+                        .disabled(model.hostUPnP)
+                        .onSubmit { model.hostPortAction?() }
                 }
 
-                LabeledContent("Time Limit:") {
+                // Password
+                GridRow {
+                    Toggle("Password:", isOn: $model.hostPasswordEnabled)
+                        .toggleStyle(.checkbox)
+                        .onChange(of: model.hostPasswordEnabled) { _ in model.hostPasswordSwitchChanged?() }
+                    SecureField("", text: $model.hostPassword)
+                        .disabled(!model.hostPasswordEnabled)
+                        .onSubmit { model.hostPasswordAction?() }
+                }
+
+                // Time Limit
+                GridRow {
+                    Toggle("Time Limit:", isOn: $model.hostTimeLimitEnabled)
+                        .toggleStyle(.checkbox)
+                        .onChange(of: model.hostTimeLimitEnabled) { _ in model.hostTimeLimitSwitchChanged?() }
                     HStack {
-                        Toggle("", isOn: $model.hostTimeLimitEnabled)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .fixedSize()
-                            .onChange(of: model.hostTimeLimitEnabled) { _ in model.hostTimeLimitSwitchChanged?() }
                         Slider(value: $model.hostTimeLimitSliderValue, in: 0...86400, step: 1)
-                            .frame(maxWidth: 100)
+                            .frame(maxWidth: 160)
                             .disabled(!model.hostTimeLimitEnabled)
                             .onChange(of: model.hostTimeLimitSliderValue) { _ in model.hostTimeLimitSliderChanged?() }
                         TextField("", text: $model.hostTimeLimitString)
@@ -78,59 +80,80 @@ struct HostGameTab: View {
                     }
                 }
 
-                HStack {
+                // Hidden Mines
+                GridRow {
                     Toggle("Hidden Mines", isOn: $model.hostHiddenMines)
+                        .toggleStyle(.checkbox)
                         .onChange(of: model.hostHiddenMines) { _ in model.hostHiddenMinesChanged?() }
                     Text(model.hostHiddenMines ? "Mines May Be Hidden" : "Mines Always Visible")
                         .foregroundColor(.secondary)
                         .font(.caption)
                 }
 
-                LabeledContent("Tracker:") {
-                    HStack {
-                        Toggle("", isOn: $model.hostTrackerEnabled)
-                            .toggleStyle(.checkbox)
+                // Tracker
+                GridRow {
+                    Toggle("Tracker:", isOn: $model.hostTrackerEnabled)
+                        .toggleStyle(.checkbox)
+                        .onChange(of: model.hostTrackerEnabled) { _ in model.hostTrackerSwitchChanged?() }
+                    TextField("", text: $model.trackerString)
+                        .disabled(!model.hostTrackerEnabled)
+                        .onSubmit { model.trackerAction?() }
+                }
+
+                // Game Type
+                GridRow {
+                    Text("Game Type:")
+                    Picker("", selection: $model.hostGameType) {
+                        Text("Domination").tag(Int32(0))
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 150)
+                    .onChange(of: model.hostGameType) { _ in model.hostGameTypeChanged?() }
+                }
+
+                // Bonjour
+                GridRow {
+                    Toggle("Bonjour Broadcast", isOn: $model.broadcastBonjour)
+                        .toggleStyle(.checkbox)
+                        .onChange(of: model.broadcastBonjour) { _ in model.hostToggleBonjourAction?() }
+                    Color.clear.frame(height: 0)
+                }
+            }
+
+            if model.hostGameType == 0 {
+                GroupBox("Domination") {
+                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                        GridRow {
+                            Text("Type:")
+                                .gridColumnAlignment(.trailing)
+                            Picker("", selection: $model.hostDominationType) {
+                                Text("Type 0").tag(Int32(0))
+                                Text("Type 1").tag(Int32(1))
+                                Text("Type 2").tag(Int32(2))
+                                Text("Type 3").tag(Int32(3))
+                            }
+                            .pickerStyle(.radioGroup)
+                            .horizontalRadioGroupLayout()
                             .labelsHidden()
-                            .fixedSize()
-                            .onChange(of: model.hostTrackerEnabled) { _ in model.hostTrackerSwitchChanged?() }
-                        TextField("", text: $model.trackerString)
-                            .disabled(!model.hostTrackerEnabled)
-                            .onSubmit { model.trackerAction?() }
-                    }
-                }
-
-                Picker("Game Type:", selection: $model.hostGameType) {
-                    Text("Domination").tag(Int32(0))
-                }
-                .frame(maxWidth: 150)
-                .onChange(of: model.hostGameType) { _ in model.hostGameTypeChanged?() }
-
-                if model.hostGameType == 0 {
-                    Picker("Domination Type:", selection: $model.hostDominationType) {
-                        Text("Type 0").tag(Int32(0))
-                        Text("Type 1").tag(Int32(1))
-                        Text("Type 2").tag(Int32(2))
-                        Text("Type 3").tag(Int32(3))
-                    }
-                    .pickerStyle(.radioGroup)
-                    .horizontalRadioGroupLayout()
-                    .onChange(of: model.hostDominationType) { _ in model.hostDominationTypeChanged?() }
-
-                    LabeledContent("Base Control:") {
-                        HStack {
-                            Slider(value: $model.hostDominationBaseControlSliderValue, in: 0...86400, step: 1)
-                                .frame(maxWidth: 120)
-                                .onChange(of: model.hostDominationBaseControlSliderValue) { _ in model.hostDominationBaseControlSliderChanged?() }
-                            TextField("", text: $model.hostDominationBaseControlString)
-                                .frame(maxWidth: 80)
-                                .onSubmit { model.hostDominationBaseControlFieldAction?() }
+                            .onChange(of: model.hostDominationType) { _ in model.hostDominationTypeChanged?() }
+                        }
+                        GridRow {
+                            Text("Base Control:")
+                            HStack {
+                                Slider(value: $model.hostDominationBaseControlSliderValue, in: 0...86400, step: 1)
+                                    .frame(maxWidth: 120)
+                                    .onChange(of: model.hostDominationBaseControlSliderValue) { _ in model.hostDominationBaseControlSliderChanged?() }
+                                TextField("", text: $model.hostDominationBaseControlString)
+                                    .frame(maxWidth: 80)
+                                    .onSubmit { model.hostDominationBaseControlFieldAction?() }
+                            }
                         }
                     }
+                    .padding(4)
                 }
-
-                Toggle("Bonjour Broadcast", isOn: $model.broadcastBonjour)
-                    .onChange(of: model.broadcastBonjour) { _ in model.hostToggleBonjourAction?() }
             }
+
+            Spacer()
 
             HStack {
                 Spacer()
@@ -152,30 +175,33 @@ struct JoinGameTab: View {
     @ObservedObject var model: NewGameModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            Form {
-                TextField("Address:", text: $model.joinAddress)
-                    .onSubmit { model.joinAddressAction?() }
-
-                TextField("Port:", text: $model.joinPortString)
-                    .frame(maxWidth: 80)
-                    .onSubmit { model.joinPortAction?() }
-
-                LabeledContent("Password:") {
-                    HStack {
-                        Toggle("", isOn: $model.joinPasswordEnabled)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .fixedSize()
-                            .onChange(of: model.joinPasswordEnabled) { _ in model.joinPasswordSwitchChanged?() }
-                        SecureField("", text: $model.joinPassword)
-                            .frame(maxWidth: 150)
-                            .disabled(!model.joinPasswordEnabled)
-                            .onSubmit { model.joinPasswordAction?() }
-                    }
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
+                    Text("Address:")
+                        .gridColumnAlignment(.trailing)
+                    TextField("", text: $model.joinAddress)
+                        .onSubmit { model.joinAddressAction?() }
                 }
 
-                LabeledContent("Tracker:") {
+                GridRow {
+                    Text("Port:")
+                    TextField("", text: $model.joinPortString)
+                        .frame(maxWidth: 80)
+                        .onSubmit { model.joinPortAction?() }
+                }
+
+                GridRow {
+                    Toggle("Password:", isOn: $model.joinPasswordEnabled)
+                        .toggleStyle(.checkbox)
+                        .onChange(of: model.joinPasswordEnabled) { _ in model.joinPasswordSwitchChanged?() }
+                    SecureField("", text: $model.joinPassword)
+                        .disabled(!model.joinPasswordEnabled)
+                        .onSubmit { model.joinPasswordAction?() }
+                }
+
+                GridRow {
+                    Text("Tracker:")
                     HStack {
                         TextField("", text: $model.trackerString)
                             .onSubmit { model.trackerAction?() }
@@ -183,12 +209,18 @@ struct JoinGameTab: View {
                     }
                 }
 
-                Toggle("Bonjour Listen", isOn: $model.bonjourListen)
-                    .onChange(of: model.bonjourListen) { _ in model.joinToggleBonjourListenAction?() }
+                GridRow {
+                    Toggle("Bonjour Listen", isOn: $model.bonjourListen)
+                        .toggleStyle(.checkbox)
+                        .onChange(of: model.bonjourListen) { _ in model.joinToggleBonjourListenAction?() }
+                    Color.clear.frame(height: 0)
+                }
             }
 
             TrackerTableView(model: model)
                 .frame(minHeight: 150)
+
+            Spacer()
 
             HStack {
                 Spacer()
