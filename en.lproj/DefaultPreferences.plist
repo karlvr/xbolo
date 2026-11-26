@@ -83,7 +83,7 @@
 	<true/>
 	<key>GSShowMessagesBool</key>
 	<true/>
-	<key>GSShowStatusBool</key>
+	<key>GSShowStatusColumnBool</key>
 	<true/>
 	<key>GSTrackerString</key>
 	<string>tracker.xk72.com</string>

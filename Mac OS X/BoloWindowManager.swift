@@ -10,7 +10,6 @@ class BoloWindowManager {
     private(set) var boloWindow: NSWindow!
     private(set) var joinProgressWindow: NSWindow!
     private(set) var preferencesWindow: NSWindow!
-    private(set) var statusPanel: NSPanel!
     private(set) var allegiancePanel: NSPanel!
     private(set) var messagesPanel: NSPanel!
 
@@ -20,32 +19,17 @@ class BoloWindowManager {
     private(set) var joinProgressModel = JoinProgressModel()
     private(set) var preferencesModel = PreferencesModel()
     private(set) var allegianceModel = AllegianceModel()
+    private(set) var mainViewModel = BoloMainViewModel()
 
     // MARK: - Legacy AppKit controls that the controller still references
-
-    // Status window image views (created programmatically)
-    private(set) var playerStatusImageViews: [NSImageView] = []
-    private(set) var pillStatusImageViews: [NSImageView] = []
-    private(set) var baseStatusImageViews: [NSImageView] = []
-    private(set) var baseShellsStatusBar: GSStatusBar!
-    private(set) var baseMinesStatusBar: GSStatusBar!
-    private(set) var baseArmourStatusBar: GSStatusBar!
-    private(set) var builderStatusView: GSBuilderStatusView!
-    private(set) var playerKillsTextField: NSTextField!
-    private(set) var playerDeathsTextField: NSTextField!
-    private(set) var playerShellsStatusBar: GSStatusBar!
-    private(set) var playerMinesStatusBar: GSStatusBar!
-    private(set) var playerArmourStatusBar: GSStatusBar!
-    private(set) var playerTreesStatusBar: GSStatusBar!
 
     // Messages panel controls
     private(set) var messagesTextView: NSTextView!
     private(set) var messageTextField: NSTextField!
     private(set) var messageTargetMatrix: NSMatrix!
 
-    // Builder tool matrix for toolbar
+    // Builder tool buttons for the left side of the game window
     private(set) var builderToolMatrix: NSMatrix!
-    private(set) var builderToolView: NSView!
 
     // MARK: - Setup
 
@@ -54,7 +38,6 @@ class BoloWindowManager {
         createBoloWindow(controller: controller)
         createJoinProgressWindow(controller: controller)
         createPreferencesWindow(controller: controller)
-        createStatusPanel(controller: controller)
         createAllegiancePanel(controller: controller)
         createMessagesPanel(controller: controller)
         createMainMenu(controller: controller)
@@ -83,22 +66,22 @@ class BoloWindowManager {
     // MARK: - Bolo (Main Game) Window
 
     private func createBoloWindow(controller: GSXBoloController) {
+        // The default size matches the original XBolo game window. The SwiftUI
+        // content sets the minimum size.
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
+            contentRect: NSRect(x: 0, y: 0, width: 800, height: 550),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: true
         )
         window.title = "XBolo"
-        window.setFrameAutosaveName("BoloWindow")
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 400, height: 300)
+        // Center first, so that a saved frame replaces the default position.
         window.center()
+        window.setFrameAutosaveName("BoloWindow")
 
-        // The SwiftUI content is set up later in controller's awakeFromNib
-        // via BoloMainViewHost.createHostingView
+        // The controller sets the SwiftUI content after it has set up its state.
 
-        // Create builder tool matrix for toolbar
         createBuilderToolMatrix(controller: controller)
 
         self.boloWindow = window
@@ -140,50 +123,6 @@ class BoloWindowManager {
         window.contentView = hostingView
 
         self.preferencesWindow = window
-    }
-
-    // MARK: - Status Panel
-
-    private func createStatusPanel(controller: GSXBoloController) {
-        // The status panel is now rendered in SwiftUI (StatusPanelView).
-        // We still create AppKit views for the controller to update directly,
-        // but they're not displayed — BoloGameState.shared drives the SwiftUI view.
-
-        // Create placeholder AppKit views that the controller writes to
-        // (the controller updates both these AND BoloGameState.shared)
-        playerStatusImageViews = (0..<16).map { _ in NSImageView() }
-        pillStatusImageViews = (0..<16).map { _ in NSImageView() }
-        baseStatusImageViews = (0..<16).map { _ in NSImageView() }
-        builderStatusView = GSBuilderStatusView(frame: .zero)
-        playerKillsTextField = NSTextField(labelWithString: "0")
-        playerDeathsTextField = NSTextField(labelWithString: "0")
-        playerShellsStatusBar = GSStatusBar(frame: .zero)
-        playerShellsStatusBar.type = .vertical
-        playerMinesStatusBar = GSStatusBar(frame: .zero)
-        playerMinesStatusBar.type = .vertical
-        playerArmourStatusBar = GSStatusBar(frame: .zero)
-        playerArmourStatusBar.type = .vertical
-        playerTreesStatusBar = GSStatusBar(frame: .zero)
-        playerTreesStatusBar.type = .vertical
-        baseShellsStatusBar = GSStatusBar(frame: .zero)
-        baseShellsStatusBar.type = .horizontal
-        baseMinesStatusBar = GSStatusBar(frame: .zero)
-        baseMinesStatusBar.type = .horizontal
-        baseArmourStatusBar = GSStatusBar(frame: .zero)
-        baseArmourStatusBar.type = .horizontal
-
-        // Create the floating panel (hidden — status is now inline in main window)
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 198, height: 274),
-            styleMask: [.titled, .closable, .utilityWindow, .nonactivatingPanel],
-            backing: .buffered,
-            defer: true
-        )
-        panel.title = NSLocalizedString("Status", comment: "")
-        panel.setFrameAutosaveName("StatusPanel")
-        panel.isReleasedWhenClosed = false
-        panel.isFloatingPanel = true
-        self.statusPanel = panel
     }
 
     // MARK: - Allegiance Panel
@@ -279,39 +218,36 @@ class BoloWindowManager {
     // MARK: - Builder Tool Matrix
 
     private func createBuilderToolMatrix(controller: GSXBoloController) {
-        let cellSize = NSSize(width: 32, height: 32)
+        // The cell and image sizes match the original XBolo builder tool buttons.
+        let cellSize = NSSize(width: 42, height: 42)
         let cellPrototype = NSButtonCell()
-        cellPrototype.setButtonType(.toggle)
+        cellPrototype.setButtonType(.pushOnPushOff)
         cellPrototype.imagePosition = .imageOnly
         cellPrototype.isBordered = true
-        cellPrototype.bezelStyle = .shadowlessSquare
+        cellPrototype.bezelStyle = .smallSquare
 
-        // Vertical column: 6 rows x 1 column
+        let tools = BuilderTool.allCases
         let matrix = NSMatrix(
-            frame: NSRect(x: 0, y: 0, width: cellSize.width, height: cellSize.height * 6),
+            frame: NSRect(x: 0, y: 0, width: cellSize.width, height: cellSize.height * CGFloat(tools.count)),
             mode: .radioModeMatrix,
             prototype: cellPrototype,
-            numberOfRows: 6,
+            numberOfRows: tools.count,
             numberOfColumns: 1
         )
         matrix.cellSize = cellSize
         matrix.intercellSpacing = NSSize(width: 0, height: 0)
+        matrix.allowsEmptySelection = false
 
-        let toolNames = ["BuilderTool0", "BuilderTool1", "BuilderTool2", "BuilderTool3", "BuilderTool4", "BuilderTool5"]
-        let cells = matrix.cells
-        for i in 0..<min(cells.count, toolNames.count) {
-            cells[i].image = NSImage(named: toolNames[i])
-            cells[i].tag = i
+        for (cell, tool) in zip(matrix.cells, tools) {
+            cell.image = NSImage(named: tool.imageName)
+            cell.tag = tool.rawValue
         }
+        matrix.sizeToCells()
 
         matrix.target = controller
         matrix.action = #selector(GSXBoloController.builderTool(_:))
 
-        let wrapperView = NSView(frame: NSRect(x: 0, y: 0, width: cellSize.width, height: cellSize.height * 6))
-        wrapperView.addSubview(matrix)
-
         self.builderToolMatrix = matrix
-        self.builderToolView = wrapperView
     }
 
     // MARK: - Main Menu
@@ -374,7 +310,7 @@ class BoloWindowManager {
         mainMenu.addItem(boloMenuItem)
 
         boloMenu.addItem(item("Main Window", action: #selector(GSXBoloController.boloWindow(_:)), key: "0", target: controller))
-        boloMenu.addItem(item("Status", action: #selector(GSXBoloController.statusPanel(_:)), key: "s", target: controller))
+        boloMenu.addItem(item("Status", action: #selector(GSXBoloController.toggleStatus(_:)), key: "s", target: controller))
         boloMenu.addItem(item("Allegiance", action: #selector(GSXBoloController.allegiancePanel(_:)), key: "l", target: controller))
         boloMenu.addItem(item("Messages", action: #selector(GSXBoloController.messagesPanel(_:)), key: "m", target: controller))
         boloMenu.addItem(.separator())
@@ -390,10 +326,9 @@ class BoloWindowManager {
         boloMenu.addItem(.separator())
 
         // Builder tools (⌘1–5)
-        let toolNames = ["Tree", "Road", "Wall", "Pill", "Mine"]
-        for i in 0..<toolNames.count {
-            let ti = item(toolNames[i], action: #selector(GSXBoloController.builderToolMenu(_:)), key: "\(i + 1)", target: controller)
-            ti.tag = i
+        for tool in BuilderTool.allCases {
+            let ti = item(tool.title, action: #selector(GSXBoloController.builderToolMenu(_:)), key: "\(tool.rawValue + 1)", target: controller)
+            ti.tag = tool.rawValue
             boloMenu.addItem(ti)
         }
 
@@ -459,5 +394,35 @@ class BoloWindowManager {
         helpMenu.addItem(item("XBolo Help", action: #selector(NSApplication.showHelp(_:)), key: "?"))
 
         NSApp.mainMenu = mainMenu
+    }
+}
+
+// MARK: - Builder Tool
+
+/// A tool that the builder can use. The raw value is the tool number of the
+/// game engine. It is also the tag of the menu item and button for the tool.
+enum BuilderTool: Int, CaseIterable {
+    case tree, road, wall, pill, mine
+
+    /// The title of the menu item for the tool.
+    var title: String {
+        switch self {
+        case .tree: return "Tree"
+        case .road: return "Road"
+        case .wall: return "Wall"
+        case .pill: return "Pill"
+        case .mine: return "Mine"
+        }
+    }
+
+    /// The name of the image for the button of the tool.
+    var imageName: String {
+        switch self {
+        case .tree: return "TreeRadio"
+        case .road: return "RoadRadio"
+        case .wall: return "WallRadio"
+        case .pill: return "PillRadio"
+        case .mine: return "MineRadio"
+        }
     }
 }

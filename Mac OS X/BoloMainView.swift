@@ -1,56 +1,75 @@
 import SwiftUI
 
-/// Root SwiftUI view that composes the unified Bolo window layout:
-/// - Left: game map view
-/// - Right: status panel (icons + inventory bars)
+/// The layout choices for the game window that the player can change.
+final class BoloMainViewModel: ObservableObject {
+    /// True when the game window shows the status panel on the right.
+    @Published var showsStatus = true
+}
+
+/// The content of the game window, in the layout of the original Bolo:
+/// - Left: builder tool buttons
+/// - Middle: game map
+/// - Right: status panel (icons and inventory bars), when the player shows it
 /// - Bottom: message ticker
 struct BoloMainView: View {
     let controller: GSXBoloController
-    @ObservedObject var gameState = BoloGameState.shared
+    @ObservedObject var model: BoloMainViewModel
+    // The subviews observe the game state. This view does not, so that game
+    // updates do not update the map and builder tool views.
+    let gameState = BoloGameState.shared
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                // Builder tools (vertical strip on left)
-                BuilderToolStripRepresentable(controller: controller)
-                    .frame(width: 32)
+                BuilderToolStripRepresentable(matrix: controller.builderToolMatrix)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background(StatusPanelView.chromeColor)
 
-                // Game map (Metal/SpriteKit rendering)
                 BoloMapViewRepresentable(controller: controller)
-                    .frame(minWidth: 300, minHeight: 300)
+                    .frame(minWidth: 300, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
 
-                // Status panel (pixel-perfect reproduction of original Bolo layout)
-                StatusPanelView(gameState: gameState)
+                if model.showsStatus {
+                    StatusPanelView(gameState: gameState)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .background(StatusPanelView.chromeColor)
+                }
             }
 
-            // Message ticker
             MessageTickerView(gameState: gameState)
         }
+    }
+
+    /// Returns a hosting view for the game window content. The hosting view
+    /// sets only a minimum size, so that the player can make the window larger.
+    static func makeHostingView(controller: GSXBoloController, model: BoloMainViewModel) -> NSView {
+        let hostingView = NSHostingView(rootView: BoloMainView(controller: controller, model: model))
+        hostingView.sizingOptions = [.minSize]
+        return hostingView
     }
 }
 
 // MARK: - Builder Tool Strip
 
-/// Wraps the NSMatrix builder tool selector for the left side of the game window.
+/// Shows the builder tool buttons as a vertical strip at the size of the buttons.
 struct BuilderToolStripRepresentable: NSViewRepresentable {
-    let controller: GSXBoloController
+    let matrix: NSMatrix
 
-    func makeNSView(context: Context) -> NSView {
-        return controller.builderToolView
+    func makeNSView(context: Context) -> NSMatrix {
+        return matrix
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
+    func updateNSView(_ nsView: NSMatrix, context: Context) {
     }
-}
 
-// MARK: - Helper to create NSHostingView from ObjC
-
-@objc class BoloMainViewHost: NSObject {
-    /// Creates the NSHostingView wrapping the unified Bolo layout.
-    /// Called from GSXBoloController.awakeFromNib.
-    @objc static func createHostingView(controller: GSXBoloController) -> NSView {
-        let mainView = BoloMainView(controller: controller)
-        let hostingView = NSHostingView(rootView: mainView)
-        return hostingView
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSMatrix, context: Context) -> CGSize? {
+        // Use the cell layout, because SwiftUI sets the frame of the view.
+        let rows = CGFloat(nsView.numberOfRows)
+        let columns = CGFloat(nsView.numberOfColumns)
+        let cellSize = nsView.cellSize
+        let spacing = nsView.intercellSpacing
+        return CGSize(
+            width: columns * cellSize.width + max(columns - 1, 0) * spacing.width,
+            height: rows * cellSize.height + max(rows - 1, 0) * spacing.height
+        )
     }
 }

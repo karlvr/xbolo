@@ -8,6 +8,10 @@ import SwiftUI
 /// Original panel: 198x274 points (NSView coords, origin bottom-left).
 /// SwiftUI uses top-left origin, so Y is flipped: swiftY = 274 - nsY - height.
 struct StatusPanelView: View {
+    /// The grey of the panel background image. Use this colour to fill space
+    /// next to the panel, so that the space joins the panel without an edge.
+    static let chromeColor = Color(.sRGB, red: 128 / 255, green: 128 / 255, blue: 128 / 255)
+
     @ObservedObject var gameState: BoloGameState
 
     private let panelWidth: CGFloat = 198

@@ -57,7 +57,9 @@ private let GSKeyConfigImage: NSImage.Name  = "KeyConfig"
 private let GSToolbarPlayerInfoItemIdentifier                               = NSToolbarItem.Identifier("GSToolbarPlayerInfoItemIdentifier")
 private let GSToolbarKeyConfigItemIdentifier                                = NSToolbarItem.Identifier("GSToolbarKeyConfigItemIdentifier")
 
-private let GSShowStatusKey                 = "GSShowStatusBool"
+// The status panel is now a column in the game window. A new key keeps a value
+// from the old floating panel from hiding the column.
+private let GSShowStatusKey                 = "GSShowStatusColumnBool"
 private let GSShowAllegianceKey             = "GSShowAllegianceBool"
 private let GSShowMessagesKey               = "GSShowMessagesBool"
 
@@ -194,6 +196,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private var joinProgressModel: JoinProgressModel { windowManager.joinProgressModel }
     private var preferencesModel: PreferencesModel { windowManager.preferencesModel }
     private var allegianceModel: AllegianceModel { windowManager.allegianceModel }
+    private var mainViewModel: BoloMainViewModel { windowManager.mainViewModel }
 
     // MARK: - Window Properties (programmatic, formerly IBOutlets)
 
@@ -201,29 +204,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     var boloWindow: NSWindow!
     var joinProgressWindow: NSWindow!
     var preferencesWindow: NSWindow!
-    var statusPanel: NSPanel!
     var allegiancePanel: NSPanel!
     var messagesPanel: NSPanel!
 
     // Main View
     @objc var boloView: (NSView & GSBoloViewProtocol)!
-    var builderToolView: NSView!
-
-    // Status Window views (arrays instead of individual outlets)
-    private var statusPlayerImageViews: [NSImageView] = []
-    private var statusPillImageViews: [NSImageView] = []
-    private var statusBaseImageViews: [NSImageView] = []
-
-    var baseShellsStatusBar: GSStatusBar!
-    var baseMinesStatusBar: GSStatusBar!
-    var baseArmourStatusBar: GSStatusBar!
-    var builderStatusView: GSBuilderStatusView!
-    var playerKillsTextField: NSTextField!
-    var playerDeathsTextField: NSTextField!
-    var playerShellsStatusBar: GSStatusBar!
-    var playerMinesStatusBar: GSStatusBar!
-    var playerArmourStatusBar: GSStatusBar!
-    var playerTreesStatusBar: GSStatusBar!
 
     // Allegiance panel (lazily resolved from allegiance model)
     var playerInfoTableView: NSTableView? {
@@ -254,7 +239,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private var hostDominationTypeNumber: Int32 = 0
     private var hostDominationBaseControlString: String = ""
 
-    private var showStatusBool: Bool = false
     private var showAllegianceBool: Bool = false
     private var showMessagesBool: Bool = false
 
@@ -300,20 +284,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     private var speechSynthesizers: [NSSpeechSynthesizer] = []
-
-    // MARK: - Player/Pill/Base image view arrays
-
-    private var playerStatusImageViews: [NSImageView?] {
-        return statusPlayerImageViews
-    }
-
-    private var pillStatusImageViews: [NSImageView?] {
-        return statusPillImageViews
-    }
-
-    private var baseStatusImageViews: [NSImageView?] {
-        return statusBaseImageViews
-    }
 
     // MARK: - Computed Properties (public interface)
 
@@ -432,10 +402,12 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         set { setAutoSlowdownInternal(newValue) }
     }
 
+    /// True when the game window shows the status panel. The value persists
+    /// in the user defaults.
     @objc var showStatus: Bool {
-        get { return showStatusBool }
+        get { return mainViewModel.showsStatus }
         set {
-            showStatusBool = newValue
+            mainViewModel.showsStatus = newValue
             UserDefaults.standard.set(newValue, forKey: GSShowStatusKey)
         }
     }
@@ -500,28 +472,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         boloWindow = windowManager.boloWindow
         joinProgressWindow = windowManager.joinProgressWindow
         preferencesWindow = windowManager.preferencesWindow
-        statusPanel = windowManager.statusPanel
         allegiancePanel = windowManager.allegiancePanel
         messagesPanel = windowManager.messagesPanel
 
-        // Wire status panel controls
-        statusPlayerImageViews = windowManager.playerStatusImageViews
-        statusPillImageViews = windowManager.pillStatusImageViews
-        statusBaseImageViews = windowManager.baseStatusImageViews
-        baseShellsStatusBar = windowManager.baseShellsStatusBar
-        baseMinesStatusBar = windowManager.baseMinesStatusBar
-        baseArmourStatusBar = windowManager.baseArmourStatusBar
-        builderStatusView = windowManager.builderStatusView
-        playerKillsTextField = windowManager.playerKillsTextField
-        playerDeathsTextField = windowManager.playerDeathsTextField
-        playerShellsStatusBar = windowManager.playerShellsStatusBar
-        playerMinesStatusBar = windowManager.playerMinesStatusBar
-        playerArmourStatusBar = windowManager.playerArmourStatusBar
-        playerTreesStatusBar = windowManager.playerTreesStatusBar
-
         // Wire builder tool matrix
         builderToolMatrix = windowManager.builderToolMatrix
-        builderToolView = windowManager.builderToolView
 
         // Wire messages panel controls
         messagesTextView = windowManager.messagesTextView
@@ -536,7 +491,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         // Set window delegates
         boloWindow.delegate = self
-        statusPanel.delegate = self
         allegiancePanel.delegate = self
         messagesPanel.delegate = self
 
@@ -546,23 +500,14 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             defaults.register(defaults: defaultPrefs)
         }
 
-        // Toolbars removed — builder tools in SwiftUI left strip, zoom/center in Bolo menu
-
-        // Builder tools are now in the left side of the SwiftUI layout
-        // (no toolbar on the game window)
-
-        // Status bars are already configured by BoloWindowManager
-
         // Exclude from windows menu
         newGameWindow.isExcludedFromWindowsMenu = true
         boloWindow.isExcludedFromWindowsMenu = true
-        statusPanel.isExcludedFromWindowsMenu = true
         allegiancePanel.isExcludedFromWindowsMenu = true
         messagesPanel.isExcludedFromWindowsMenu = true
         preferencesWindow.isExcludedFromWindowsMenu = true
 
         // Keep panels visible
-        statusPanel.hidesOnDeactivate = false
         allegiancePanel.hidesOnDeactivate = false
         messagesPanel.hidesOnDeactivate = false
 
@@ -691,8 +636,9 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         broadcastBonjour = !defaults.bool(forKey: GSDisableBonjourKey)
         newGameModel.bonjourListen = broadcaster.isListening
 
-        // Replace boloWindow content with unified SwiftUI layout
-        boloWindow.contentView = BoloMainViewHost.createHostingView(controller: self)
+        // Set the game window content last, because the map view and the
+        // builder tool strip use the state that this method sets up.
+        boloWindow.contentView = BoloMainView.makeHostingView(controller: self, model: mainViewModel)
     }
 
     // MARK: - Sound Loading
@@ -1322,7 +1268,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     @objc func closeGame(_ sender: Any?) {
         boloWindow.orderOut(self)
-        statusPanel.orderOut(self)
         allegiancePanel.orderOut(self)
         messagesPanel.orderOut(self)
 
@@ -1549,12 +1494,9 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     // MARK: - Actions - Panels
 
-    @objc func statusPanel(_ sender: Any?) {
-        if statusPanel.isKeyWindow {
-            boloWindow.makeKeyAndOrderFront(self)
-        } else {
-            statusPanel.makeKeyAndOrderFront(self)
-        }
+    /// Shows or hides the status panel in the game window.
+    @objc func toggleStatus(_ sender: Any?) {
+        showStatus.toggle()
     }
 
     @objc func allegiancePanel(_ sender: Any?) {
@@ -1735,7 +1677,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             return client_running != 0
         } else if action == #selector(boloWindow(_:)) {
             return client_running != 0
-        } else if action == #selector(statusPanel(_:)) {
+        } else if action == #selector(toggleStatus(_:)) {
+            menuItem.state = showStatus ? .on : .off
             return client_running != 0
         } else if action == #selector(allegiancePanel(_:)) {
             return client_running != 0
@@ -1862,13 +1805,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     func applicationDidBecomeActive(_ aNotification: Notification) {
-        statusPanel.isFloatingPanel = true
         allegiancePanel.isFloatingPanel = true
         messagesPanel.isFloatingPanel = true
     }
 
     func applicationWillResignActive(_ aNotification: Notification) {
-        statusPanel.isFloatingPanel = false
         allegiancePanel.isFloatingPanel = false
         messagesPanel.isFloatingPanel = false
     }
@@ -1933,9 +1874,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - NSWindow Delegate
 
     func windowDidBecomeKey(_ aNotification: Notification) {
-        if aNotification.object as AnyObject === statusPanel {
-            self.showStatus = true
-        } else if aNotification.object as AnyObject === allegiancePanel {
+        if aNotification.object as AnyObject === allegiancePanel {
             self.showAllegiance = true
         } else if aNotification.object as AnyObject === messagesPanel {
             self.showMessages = true
@@ -1943,9 +1882,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     func windowWillClose(_ aNotification: Notification) {
-        if aNotification.object as AnyObject === statusPanel {
-            self.showStatus = false
-        } else if aNotification.object as AnyObject === allegiancePanel {
+        if aNotification.object as AnyObject === allegiancePanel {
             self.showAllegiance = false
         } else if aNotification.object as AnyObject === messagesPanel {
             self.showMessages = false
@@ -1964,7 +1901,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         boloGuard(lockclient(), "lockclient")
 
-        let imageView = playerStatusImageViews[player]
         let indexString = String(player)
         let me = Int(client.player)
 
@@ -2025,13 +1961,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             } else {
                 imageName = "PlayerStatHostile"
             }
-            imageView?.image = NSImage(named: imageName)
             BoloGameState.shared.playerIcons[player] = imageName
         } else {
             if let idx = playerInfoArray.firstIndex(where: { ($0["Index"] as? String) == indexString }) {
                 playerInfoArray.remove(at: idx)
             }
-            imageView?.image = nil
             BoloGameState.shared.playerIcons[player] = nil
         }
 
@@ -2046,8 +1980,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     @objc func setPillStatus(_ aString: String) {
         let pill = Int(aString) ?? 0
         guard pill >= 0 && pill < 16 else { return }
-
-        let imageView = pillStatusImageViews[pill]
 
         boloGuard(lockclient(), "lockclient")
 
@@ -2086,10 +2018,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     imageName = "PillStatHostile"
                 }
             }
-            imageView?.image = NSImage(named: imageName)
             BoloGameState.shared.pillIcons[pill] = imageName
         } else {
-            imageView?.image = nil
             BoloGameState.shared.pillIcons[pill] = nil
         }
 
@@ -2102,7 +2032,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         boloGuard(lockclient(), "lockclient")
 
-        let imageView = baseStatusImageViews[base]
         let me = Int(client.player)
         let b = Int32(base)
 
@@ -2124,10 +2053,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             } else {
                 imageName = "BaseStatHostile"
             }
-            imageView?.image = NSImage(named: imageName)
             BoloGameState.shared.baseIcons[base] = imageName
         } else {
-            imageView?.image = nil
             BoloGameState.shared.baseIcons[base] = nil
         }
 
@@ -2135,16 +2062,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     @objc func setTankStatusBars() {
-        playerKillsTextField.stringValue = String(format: "%d", client.kills)
-        playerDeathsTextField.stringValue = String(format: "%d", client.deaths)
         let shells = CGFloat(client.shells) / CGFloat(MAXSHELLS)
         let mines = CGFloat(client.mines) / CGFloat(MAXMINES)
         let armour = CGFloat(client.armour) / CGFloat(MAXARMOUR)
         let trees = CGFloat(client.trees) / CGFloat(MAXTREES)
-        playerShellsStatusBar.value = shells
-        playerMinesStatusBar.value = mines
-        playerArmourStatusBar.value = armour
-        playerTreesStatusBar.value = trees
 
         let gs = BoloGameState.shared
         gs.tankShells = shells
@@ -2195,17 +2116,13 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                 case Int(kBuilderGoto), Int(kBuilderWork), Int(kBuilderWait), Int(kBuilderReturn):
                     let diff = swift_sub2f(client_player_builder(me), client_player_tank(me))
                     let newdir = vec2dir(diff)
-                    builderStatusView.state = .direction
-                    builderStatusView.direction = CGFloat(newdir)
                     gs.builderState = .direction
                     gs.builderDirection = CGFloat(newdir)
 
                 case Int(kBuilderParachute):
-                    builderStatusView.state = .dead
                     gs.builderState = .dead
 
                 case Int(kBuilderReady):
-                    builderStatusView.state = .ready
                     gs.builderState = .ready
 
                 default:
@@ -2233,16 +2150,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     let bShells = CGFloat(client_base_shells(nearestBase)) / CGFloat(MAX_BASE_SHELLS)
                     let bMines = CGFloat(client_base_mines(nearestBase)) / CGFloat(MAX_BASE_MINES)
                     let bArmour = CGFloat(client_base_armour(nearestBase)) / CGFloat(MAX_BASE_ARMOUR)
-                    baseArmourStatusBar.value = bArmour
-                    baseShellsStatusBar.value = bShells
-                    baseMinesStatusBar.value = bMines
                     gs.baseShells = bShells
                     gs.baseMines = bMines
                     gs.baseArmour = bArmour
                 } else {
-                    baseShellsStatusBar.value = 0.0
-                    baseMinesStatusBar.value = 0.0
-                    baseArmourStatusBar.value = 0.0
                     gs.baseShells = 0
                     gs.baseMines = 0
                     gs.baseArmour = 0
@@ -2318,10 +2229,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         newGameWindow.endSheet(joinProgressWindow)
         newGameWindow.orderOut(self)
         boloWindow.makeKeyAndOrderFront(self)
-
-        if showStatusBool {
-            statusPanel.orderFront(self)
-        }
 
         if showAllegianceBool {
             allegiancePanel.orderFront(self)
