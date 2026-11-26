@@ -34,6 +34,8 @@
 	<false/>
 	<key>GSHostTrackerBool</key>
 	<true/>
+	<key>GSHostBonjourBroadcastBool</key>
+	<true/>
 	<key>GSJoinAddressString</key>
 	<string>localhost</string>
 	<key>GSJoinPasswordBool</key>

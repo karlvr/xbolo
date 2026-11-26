@@ -134,7 +134,7 @@ struct HostGameTab: View {
                             .onChange(of: model.hostHiddenMines) { _ in model.hostHiddenMinesChanged?() }
                         Toggle("Bonjour broadcast", isOn: $model.broadcastBonjour)
                             .toggleStyle(.checkbox)
-                            .onChange(of: model.broadcastBonjour) { _ in model.hostToggleBonjourAction?() }
+                            .onChange(of: model.broadcastBonjour) { _ in model.hostBonjourBroadcastChanged?() }
                     }
                 }
             }
@@ -452,7 +452,7 @@ class NewGameModel: ObservableObject {
     var hostDominationTypeChanged: (() -> Void)?
     var hostDominationBaseControlSliderChanged: (() -> Void)?
     var hostDominationBaseControlFieldAction: (() -> Void)?
-    var hostToggleBonjourAction: (() -> Void)?
+    var hostBonjourBroadcastChanged: (() -> Void)?
     var hostOKAction: (() -> Void)?
 
     var joinAddressAction: (() -> Void)?

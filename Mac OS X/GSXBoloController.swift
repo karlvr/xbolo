@@ -19,6 +19,7 @@ private let GSHostUseTimeLimitKey           = "GSHostTimeLimitBool"
 private let GSHostTimeLimitKey              = "GSHostTimeLimitString"
 private let GSHostHiddenMinesKey            = "GSHostHiddenMinesBool"
 private let GSHostTrackerKey                = "GSHostTrackerBool"
+private let GSHostBonjourBroadcastKey       = "GSHostBonjourBroadcastBool"
 private let GSHostGameTypeKey               = "GSHostGameTypeNumber"
 private let GSHostDominationTypeKey         = "GSHostDominationTypeNumber"
 private let GSHostDominationBaseControlKey  = "GSHostDominationBaseControlString"
@@ -273,8 +274,16 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private var broadcaster: XBoloBonjour!
 
+    /// True when XBolo advertises a hosted game on the local network with
+    /// Bonjour. A change starts or stops the advertisement of a running game,
+    /// the New Game window shows the new value, and the value persists in the
+    /// user defaults.
     @objc var broadcastBonjour: Bool = false {
         didSet {
+            // Act only on a change, because each start publishes a new service.
+            guard broadcastBonjour != oldValue else { return }
+            newGameModel.broadcastBonjour = broadcastBonjour
+            UserDefaults.standard.set(broadcastBonjour, forKey: GSHostBonjourBroadcastKey)
             if broadcaster != nil && !broadcastBonjour {
                 broadcaster.stopPublishing()
             } else if server.running != 0 && broadcastBonjour {
@@ -633,7 +642,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             broadcaster.startListening()
         }
 
+        // GSDisableBonjour turns off all Bonjour use, so it overrides the saved
+        // broadcast choice.
         broadcastBonjour = !defaults.bool(forKey: GSDisableBonjourKey)
+            && defaults.bool(forKey: GSHostBonjourBroadcastKey)
         newGameModel.bonjourListen = broadcaster.isListening
 
         // Set the game window content last, because the map view and the
@@ -701,7 +713,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         model.hostDominationTypeChanged = { [weak self] in self?.hostDominationType(nil) }
         model.hostDominationBaseControlSliderChanged = { [weak self] in self?.hostDominationBaseControl(nil) }
         model.hostDominationBaseControlFieldAction = { [weak self] in self?.hostDominationBaseControlField(nil) }
-        model.hostToggleBonjourAction = { [weak self] in self?.hostToggleBonjourBroadcast(nil) }
+        model.hostBonjourBroadcastChanged = { [weak self] in self?.hostBonjourBroadcastSwitch(nil) }
         model.hostOKAction = { [weak self] in self?.hostOK(nil) }
         model.joinAddressAction = { [weak self] in self?.joinAddress(nil) }
         model.joinPortAction = { [weak self] in self?.joinPort(nil) }
@@ -1078,6 +1090,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     @objc func hostToggleBonjourBroadcast(_ sender: Any?) {
         self.broadcastBonjour = !broadcastBonjour
+    }
+
+    @objc func hostBonjourBroadcastSwitch(_ sender: Any?) {
+        self.broadcastBonjour = newGameModel.broadcastBonjour
     }
 
     // MARK: - Actions - Domination
