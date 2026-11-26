@@ -144,6 +144,7 @@
 		55D1E2131CFB7E96003C0B00 /* XBuilderStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D1E2121CFB7E96003C0B00 /* XBuilderStatusView.swift */; };
 		55F4E51A1D28781E00CC90E0 /* StandardAutopilot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F4E5191D28781E00CC90E0 /* StandardAutopilot.swift */; };
 		698D3210A75B99565AEACB35 /* BoloMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32984F311F64C8F57615459 /* BoloMainView.swift */; };
+		0EE0B0006120243415544A79 /* DebugSnapshotter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDC71C203169DAF62C3235B2 /* DebugSnapshotter.swift */; };
 		6A448837BADFCDCBDCC5775F /* BoloWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F489C9FF26B9BEC91E35D71 /* BoloWindowManager.swift */; };
 		785513B698D2E5066B4E380E /* StatusPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CC2BF1E428AA5E2F647BDE /* StatusPanelView.swift */; };
 		7888C4BE8D23E18D718562DD /* GSKeyCodeField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE2C028FA55A35D18AD632D /* GSKeyCodeField.swift */; };
@@ -474,6 +475,7 @@
 		7CAD3C6F17E343A535CE2871 /* BoloMapViewRepresentable.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloMapViewRepresentable.swift; sourceTree = "<group>"; };
 		8F489C9FF26B9BEC91E35D71 /* BoloWindowManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloWindowManager.swift; sourceTree = "<group>"; };
 		A32984F311F64C8F57615459 /* BoloMainView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloMainView.swift; sourceTree = "<group>"; };
+		FDC71C203169DAF62C3235B2 /* DebugSnapshotter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DebugSnapshotter.swift; sourceTree = "<group>"; };
 		A4860F21BBA52CEEAE12AD19 /* BoloGameState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoloGameState.swift; sourceTree = "<group>"; };
 		A7ED2FA69495F4BEABE1BF6C /* GSBuilderStatusView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBuilderStatusView.swift; sourceTree = "<group>"; };
 		B0F5AB842B0219ADA5645203 /* GSBoloWrapperView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GSBoloWrapperView.swift; sourceTree = "<group>"; };
@@ -744,6 +746,7 @@
 				72C6D21BDC7BA5C1E10ABCE5 /* BoloAccessors.h */,
 				A4860F21BBA52CEEAE12AD19 /* BoloGameState.swift */,
 				A32984F311F64C8F57615459 /* BoloMainView.swift */,
+				FDC71C203169DAF62C3235B2 /* DebugSnapshotter.swift */,
 				7CAD3C6F17E343A535CE2871 /* BoloMapViewRepresentable.swift */,
 				23CC2BF1E428AA5E2F647BDE /* StatusPanelView.swift */,
 				5999287483601F6C470ED6CC /* MessageTickerView.swift */,
@@ -1562,6 +1565,7 @@
 				7983B745CF85D67E63383B81 /* BoloCallbacks.m in Sources */,
 				F5C96BABDB5A2647961D72EA /* BoloGameState.swift in Sources */,
 				698D3210A75B99565AEACB35 /* BoloMainView.swift in Sources */,
+				0EE0B0006120243415544A79 /* DebugSnapshotter.swift in Sources */,
 				CB6C3E0DED7FCA1E43909EE4 /* BoloMapViewRepresentable.swift in Sources */,
 				785513B698D2E5066B4E380E /* StatusPanelView.swift in Sources */,
 				4616A452D78644D4EF3014D2 /* MessageTickerView.swift in Sources */,
@@ -1843,6 +1847,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};

@@ -140,3 +140,12 @@ private let gameCursor: NSCursor = {
         activeCursor.setOnMouseEntered(true)
     }
 }
+
+#if DEBUG
+@available(macOS 10.13, *)
+extension GSBoloMTKView: DebugSnapshotProviding {
+    func debugSnapshotImage() -> CGImage? {
+        return renderer?.snapshotImage(of: self)
+    }
+}
+#endif

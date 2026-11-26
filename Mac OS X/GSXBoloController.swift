@@ -1815,6 +1815,16 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - NSApplication Delegate
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        #if DEBUG
+        DebugSnapshotter.shared.start()
+        // Debug builds can open the New Game window on a given tab, or host a
+        // game with the saved settings, so that a snapshot can show that window.
+        newGameModel.selectedTab = UserDefaults.standard.integer(forKey: "XBoloDebugNewGameTab")
+        if UserDefaults.standard.bool(forKey: "XBoloDebugHostGame") {
+            hostOK(nil)
+        }
+        #endif
+
         if client_running == 0 {
             newGameWindow.orderFrontRegardless()
         }
