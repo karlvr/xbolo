@@ -20,6 +20,10 @@ struct NewGameView: View {
     }
 }
 
+// The tabs use a form layout with a label column and a control column.
+// A checkbox that turns on the field in its row is the label of the row.
+// A checkbox without a field of its own goes in the control column.
+
 // MARK: - Host Game Tab
 
 struct HostGameTab: View {
@@ -28,7 +32,6 @@ struct HostGameTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-                // Map
                 GridRow {
                     Text("Map:")
                         .gridColumnAlignment(.trailing)
@@ -41,19 +44,19 @@ struct HostGameTab: View {
                     }
                 }
 
-                // UPnP + Port on same conceptual line
                 GridRow {
-                    Toggle("UPnP", isOn: $model.hostUPnP)
-                        .toggleStyle(.checkbox)
-                        .gridColumnAlignment(.trailing)
-                        .onChange(of: model.hostUPnP) { _ in model.hostUPnPChanged?() }
-                    TextField("", text: $model.hostPortString)
-                        .frame(maxWidth: 80)
-                        .disabled(model.hostUPnP)
-                        .onSubmit { model.hostPortAction?() }
+                    Text("Port:")
+                    HStack(spacing: 12) {
+                        TextField("", text: $model.hostPortString)
+                            .frame(width: NewGameLayout.shortFieldWidth)
+                            .disabled(model.hostUPnP)
+                            .onSubmit { model.hostPortAction?() }
+                        Toggle("UPnP", isOn: $model.hostUPnP)
+                            .toggleStyle(.checkbox)
+                            .onChange(of: model.hostUPnP) { _ in model.hostUPnPChanged?() }
+                    }
                 }
 
-                // Password
                 GridRow {
                     Toggle("Password:", isOn: $model.hostPasswordEnabled)
                         .toggleStyle(.checkbox)
@@ -63,34 +66,21 @@ struct HostGameTab: View {
                         .onSubmit { model.hostPasswordAction?() }
                 }
 
-                // Time Limit
                 GridRow {
                     Toggle("Time Limit:", isOn: $model.hostTimeLimitEnabled)
                         .toggleStyle(.checkbox)
                         .onChange(of: model.hostTimeLimitEnabled) { _ in model.hostTimeLimitSwitchChanged?() }
-                    HStack {
-                        Slider(value: $model.hostTimeLimitSliderValue, in: 0...86400, step: 1)
-                            .frame(maxWidth: 160)
-                            .disabled(!model.hostTimeLimitEnabled)
-                            .onChange(of: model.hostTimeLimitSliderValue) { _ in model.hostTimeLimitSliderChanged?() }
-                        TextField("", text: $model.hostTimeLimitString)
-                            .frame(maxWidth: 60)
-                            .disabled(!model.hostTimeLimitEnabled)
-                            .onSubmit { model.hostTimeLimitFieldAction?() }
-                    }
+                    DurationControl(
+                        seconds: $model.hostTimeLimitSliderValue,
+                        range: 600...3600,
+                        step: 300,
+                        text: $model.hostTimeLimitString,
+                        sliderChanged: { model.hostTimeLimitSliderChanged?() },
+                        textSubmitted: { model.hostTimeLimitFieldAction?() }
+                    )
+                    .disabled(!model.hostTimeLimitEnabled)
                 }
 
-                // Hidden Mines
-                GridRow {
-                    Toggle("Hidden Mines", isOn: $model.hostHiddenMines)
-                        .toggleStyle(.checkbox)
-                        .onChange(of: model.hostHiddenMines) { _ in model.hostHiddenMinesChanged?() }
-                    Text(model.hostHiddenMines ? "Mines May Be Hidden" : "Mines Always Visible")
-                        .foregroundColor(.secondary)
-                        .font(.caption)
-                }
-
-                // Tracker
                 GridRow {
                     Toggle("Tracker:", isOn: $model.hostTrackerEnabled)
                         .toggleStyle(.checkbox)
@@ -100,72 +90,64 @@ struct HostGameTab: View {
                         .onSubmit { model.trackerAction?() }
                 }
 
-                // Game Type
                 GridRow {
                     Text("Game Type:")
                     Picker("", selection: $model.hostGameType) {
-                        Text("Domination").tag(Int32(0))
+                        Text("Domination").tag(Int32(kDominationGameType))
                     }
                     .labelsHidden()
-                    .frame(maxWidth: 150)
+                    .fixedSize()
                     .onChange(of: model.hostGameType) { _ in model.hostGameTypeChanged?() }
                 }
 
-                // Bonjour
-                GridRow {
-                    Toggle("Bonjour Broadcast", isOn: $model.broadcastBonjour)
-                        .toggleStyle(.checkbox)
-                        .onChange(of: model.broadcastBonjour) { _ in model.hostToggleBonjourAction?() }
-                    Color.clear.frame(height: 0)
-                }
-            }
-
-            if model.hostGameType == 0 {
-                GroupBox("Domination") {
-                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-                        GridRow {
-                            Text("Type:")
-                                .gridColumnAlignment(.trailing)
-                            Picker("", selection: $model.hostDominationType) {
-                                Text("Type 0").tag(Int32(0))
-                                Text("Type 1").tag(Int32(1))
-                                Text("Type 2").tag(Int32(2))
-                                Text("Type 3").tag(Int32(3))
-                            }
-                            .pickerStyle(.radioGroup)
-                            .horizontalRadioGroupLayout()
-                            .labelsHidden()
-                            .onChange(of: model.hostDominationType) { _ in model.hostDominationTypeChanged?() }
-                        }
-                        GridRow {
-                            Text("Base Control:")
-                            HStack {
-                                Slider(value: $model.hostDominationBaseControlSliderValue, in: 0...86400, step: 1)
-                                    .frame(maxWidth: 120)
-                                    .onChange(of: model.hostDominationBaseControlSliderValue) { _ in model.hostDominationBaseControlSliderChanged?() }
-                                TextField("", text: $model.hostDominationBaseControlString)
-                                    .frame(maxWidth: 80)
-                                    .onSubmit { model.hostDominationBaseControlFieldAction?() }
+                if model.hostGameType == Int32(kDominationGameType) {
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Type:")
+                        Picker("", selection: $model.hostDominationType) {
+                            ForEach(DominationTypeOption.all) { option in
+                                Text(option.title).tag(option.id)
                             }
                         }
+                        .pickerStyle(.radioGroup)
+                        .labelsHidden()
+                        .onChange(of: model.hostDominationType) { _ in model.hostDominationTypeChanged?() }
                     }
-                    .padding(4)
+
+                    GridRow {
+                        Text("Base Control:")
+                        DurationControl(
+                            seconds: $model.hostDominationBaseControlSliderValue,
+                            range: 10...60,
+                            step: 5,
+                            text: $model.hostDominationBaseControlString,
+                            sliderChanged: { model.hostDominationBaseControlSliderChanged?() },
+                            textSubmitted: { model.hostDominationBaseControlFieldAction?() }
+                        )
+                    }
+                }
+
+                GridRow(alignment: .firstTextBaseline) {
+                    Text("Options:")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Hidden mines", isOn: $model.hostHiddenMines)
+                            .toggleStyle(.checkbox)
+                            .onChange(of: model.hostHiddenMines) { _ in model.hostHiddenMinesChanged?() }
+                        Toggle("Bonjour broadcast", isOn: $model.broadcastBonjour)
+                            .toggleStyle(.checkbox)
+                            .onChange(of: model.broadcastBonjour) { _ in model.hostToggleBonjourAction?() }
+                    }
                 }
             }
 
             Spacer()
 
-            HStack {
-                Spacer()
-                Button("Cancel") { model.cancelAction?() }
-                    .keyboardShortcut(.cancelAction)
-                    .frame(minWidth: 80)
-                Button("OK") { model.hostOKAction?() }
-                    .keyboardShortcut(.defaultAction)
-                    .frame(minWidth: 80)
-            }
+            NewGameButtons(
+                cancel: { model.cancelAction?() },
+                ok: { model.hostOKAction?() }
+            )
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -187,7 +169,7 @@ struct JoinGameTab: View {
                 GridRow {
                     Text("Port:")
                     TextField("", text: $model.joinPortString)
-                        .frame(maxWidth: 80)
+                        .frame(width: NewGameLayout.shortFieldWidth)
                         .onSubmit { model.joinPortAction?() }
                 }
 
@@ -210,30 +192,99 @@ struct JoinGameTab: View {
                 }
 
                 GridRow {
-                    Toggle("Bonjour Listen", isOn: $model.bonjourListen)
+                    // Use an empty Text for an empty label cell. A Color cell,
+                    // even with gridCellUnsizedAxes, made the Grid flexible, so
+                    // the fields did not fill the width and the table did not
+                    // fill the height.
+                    Text("")
+                    Toggle("Bonjour listen", isOn: $model.bonjourListen)
                         .toggleStyle(.checkbox)
                         .onChange(of: model.bonjourListen) { _ in model.joinToggleBonjourListenAction?() }
-                    Color.clear.frame(height: 0)
                 }
             }
 
             TrackerTableView(model: model)
-                .frame(minHeight: 150)
+                .frame(minHeight: 150, maxHeight: .infinity)
 
-            Spacer()
-
-            HStack {
-                Spacer()
-                Button("Cancel") { model.cancelAction?() }
-                    .keyboardShortcut(.cancelAction)
-                    .frame(minWidth: 80)
-                Button("OK") { model.joinOKAction?() }
-                    .keyboardShortcut(.defaultAction)
-                    .frame(minWidth: 80)
-            }
+            NewGameButtons(
+                cancel: { model.cancelAction?() },
+                ok: { model.joinOKAction?() }
+            )
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
+
+// MARK: - Shared Controls
+
+/// Sizes that the New Game tabs share, so that similar controls line up.
+private enum NewGameLayout {
+    /// The width of a field for a short value, such as a port number or a duration.
+    static let shortFieldWidth: CGFloat = 80
+    /// The width of a duration slider.
+    static let sliderWidth: CGFloat = 160
+    /// The minimum width of a dialog button label.
+    static let buttonLabelMinWidth: CGFloat = 64
+}
+
+/// A slider and a text field that set one duration. The slider covers a range
+/// of seconds in fixed steps. The text field takes a duration as HH:MM:SS,
+/// which can be outside the range of the slider.
+private struct DurationControl: View {
+    @Binding var seconds: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    @Binding var text: String
+    let sliderChanged: () -> Void
+    let textSubmitted: () -> Void
+
+    var body: some View {
+        HStack {
+            Slider(value: $seconds, in: range, step: step)
+                .frame(width: NewGameLayout.sliderWidth)
+                .onChange(of: seconds) { _ in sliderChanged() }
+            TextField("", text: $text)
+                .monospacedDigit()
+                .frame(width: NewGameLayout.shortFieldWidth)
+                .onSubmit(textSubmitted)
+        }
+    }
+}
+
+/// The Cancel and OK buttons at the bottom right of a New Game tab.
+private struct NewGameButtons: View {
+    let cancel: () -> Void
+    let ok: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Spacer()
+            // The minimum width is on the label, because a frame on the button
+            // makes the space around the button larger, not the button.
+            Button(action: cancel) {
+                Text("Cancel").frame(minWidth: NewGameLayout.buttonLabelMinWidth)
+            }
+            .keyboardShortcut(.cancelAction)
+            Button(action: ok) {
+                Text("OK").frame(minWidth: NewGameLayout.buttonLabelMinWidth)
+            }
+            .keyboardShortcut(.defaultAction)
+        }
+    }
+}
+
+/// A domination rule set that the host can choose.
+private struct DominationTypeOption: Identifiable {
+    /// The domination type number of the game engine.
+    let id: Int32
+    let title: String
+
+    static let all = [
+        DominationTypeOption(id: Int32(kOpenGame), title: "Open Game"),
+        DominationTypeOption(id: Int32(kTournamentGame), title: "Tournament Game"),
+        DominationTypeOption(id: Int32(kStrictGame), title: "Strict Tournament Game"),
+    ]
 }
 
 // MARK: - Tracker Table (NSViewRepresentable wrapping NSTableView)
