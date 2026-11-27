@@ -2911,8 +2911,12 @@ TRY
 
         /* heat pills */
         for (i = 0; i < server.npills; i++) {
+          int dx = server.pills[i].x - server.bases[base].x;
+          int dy = server.pills[i].y - server.bases[base].y;
+
           if (
-            mag2f(sub2f(make2f(server.pills[i].x + 0.5, server.pills[i].y + 0.5), make2f(server.bases[base].x + 0.5, server.bases[base].y + 0.5))) <= 8.0 &&
+            dx*dx + dy*dy < BASEANGERDIST2 &&
+            server.pills[i].armour != ONBOARD && server.pills[i].armour > 0 &&
             server.pills[i].owner != NEUTRAL && server.bases[base].owner != NEUTRAL &&
             (
               (server.players[server.pills[i].owner].alliance & (1 << server.bases[base].owner)) &&
@@ -2920,7 +2924,7 @@ TRY
             )
           ) {
             server.pills[i].speed /= 2;
-            server.pills[pill].speed = MAX(server.pills[pill].speed, MINTICKSPERSHOT);
+            server.pills[i].speed = MAX(server.pills[i].speed, MINTICKSPERSHOT);
             server.pills[i].counter = 0;
           }
         }

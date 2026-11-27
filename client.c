@@ -1603,8 +1603,12 @@ TRY
 
       /* heat pills */
       for (pill = 0; pill < client.npills; pill++) {
+        int dx = client.pills[pill].x - client.bases[base].x;
+        int dy = client.pills[pill].y - client.bases[base].y;
+
         if (
-          mag2f(sub2f(make2f(client.pills[pill].x + 0.5, client.pills[pill].y + 0.5), make2f(client.bases[base].x + 0.5, client.bases[base].y + 0.5))) <= 8.0 &&
+          dx*dx + dy*dy < BASEANGERDIST2 &&
+          client.pills[pill].armour != ONBOARD && client.pills[pill].armour > 0 &&
           client.pills[pill].owner != NEUTRAL && client.bases[base].owner != NEUTRAL &&
           testalliance(client.pills[pill].owner, client.bases[base].owner)
         ) {

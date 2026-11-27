@@ -107,6 +107,10 @@
 #define MAX_BASE_SHELLS     (90)
 #define MAX_BASE_MINES      (90)
 #define MINBASEARMOUR       (5)
+/* A hit on a base angers the live pillboxes of its owner and allies whose
+ * tile is strictly within 7 tiles of the base's tile, centre to centre:
+ * the squared distance in tiles is below this. This follows Mac Bolo. */
+#define BASEANGERDIST2      (49)
 #define MINBASESHELLS       (1)
 #define MINBASEMINES        (1)
 
