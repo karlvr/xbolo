@@ -54,6 +54,9 @@ NS_ASSUME_NONNULL_BEGIN
     // True when a watcher thread runs the robot; false for synchronous steps.
     BOOL _threaded;
     BOOL _halt;
+    // The robot's debug information after its last step on the watcher
+    // thread, when recordsDebugInfo is true.
+    NSDictionary<NSString*, id> *_lastDebugInfo;
 }
 
 /// The robots whose bundles loaded. The first use of this property or of `loadFailures`
@@ -68,6 +71,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (readonly) NSString *name;
 - (NSString *)name;
+
+/// The URL of the robot's bundle.
+@property (readonly) NSURL *bundleURL;
+
+/// True when the watcher thread keeps the robot's debug information after
+/// each step, for `lastDebugInfo`. Set it before `loadWithError:`.
+@property BOOL recordsDebugInfo;
 
 /// Creates the robot and starts a watcher thread that runs it. Use `step`
 /// on each tick.
@@ -103,6 +113,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// Returns the robot's debug information after its last step, or nil when
 /// the robot does not give any.
 - (nullable NSDictionary<NSString*, id> *)debugInfo;
+
+/// Returns the robot's debug information after its last step on the watcher
+/// thread, or nil when `recordsDebugInfo` is false. Use this from any thread
+/// while the watcher thread runs the robot.
+- (nullable NSDictionary<NSString*, id> *)lastDebugInfo;
 
 - (void)receivedMessage: (NSString *)message;
 
