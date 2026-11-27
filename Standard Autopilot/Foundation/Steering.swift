@@ -180,8 +180,11 @@ class SteeringController {
         // TANKRADIUS is 0.375, leaving only 0.125 margin. Nudging the target
         // gives the steering a clear correction vector away from the wall.
         var steerTarget = waypoints[lookAheadIdx].vec2f
+        let isPathEnd = lookAheadIdx == waypoints.count - 1
 
-        if needsPrecision, let w = world {
+        // The end of the path is the goal itself, for example a base that the
+        // tank must drive onto, so do not move it away from walls.
+        if needsPrecision && !isPathEnd, let w = world {
             let wp = waypoints[lookAheadIdx]
             var nudgeX: Float = 0
             var nudgeY: Float = 0
@@ -210,7 +213,6 @@ class SteeringController {
             steerTarget.y += nudgeY
         }
 
-        let isPathEnd = lookAheadIdx == waypoints.count - 1
         var output = steerToward(target: steerTarget, gameState: gameState, stopAtTarget: isPathEnd)
 
         // In precision mode (corridors, boat near land): slow down before
