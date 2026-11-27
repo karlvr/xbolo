@@ -130,7 +130,10 @@ change against more than one earlier robot.
   each change, messages, deaths, spawns and each new path of the robot. A
   `pillstate` event records each change of a pillbox's armour and fire
   interval. A player does not see the interval, so it is there only to test
-  a robot's estimates.
+  a robot's estimates. A `hit` event records each fall of the tank's
+  armour, with the armour lost and the distances to the nearest enemy tank
+  (`tank`) and to the nearest live pillbox that is not the player's
+  (`pill`), or -1 when there is none. They show what likely fired.
 - `map.png`: the tiles that the player knows around the trail and the bases,
   with the trail (blue at the start, red at the end), deaths, captures and the
   last planned path.

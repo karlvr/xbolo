@@ -506,6 +506,7 @@ typedef struct {
     Vec2f deathPositions[256];
     int deathCount;
     int lastPathVersion;
+    int lastArmour;         // the armour of the tank on the last tick
 } SimMetrics;
 
 // The robot's last planned path, for pictures. The metrics struct cannot own it.
@@ -592,6 +593,26 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
              state.UTF8String, targetX, targetY);
     int deaths = client.deaths;
     BOOL obstructed = client.obstructed;
+    // A fall of the armour is a hit. The distances to the nearest enemy tank
+    // and to the nearest live pillbox that is not the player's tell what
+    // likely fired. A player does not get them, so only the simulator records
+    // them.
+    if (gEvents && alive && client.armour < m->lastArmour) {
+        float tankDistance = -1, pillDistance = -1;
+        for (int i = 0; i < MAX_PLAYERS; i++) {
+            if (i == me || !client.players[i].connected || client.players[i].dead) continue;
+            float d = mag2f(sub2f(client.players[i].tank, p));
+            if (tankDistance < 0 || d < tankDistance) tankDistance = d;
+        }
+        for (int i = 0; i < client.npills; i++) {
+            if (client.pills[i].armour == ONBOARD || client.pills[i].armour == 0 || client.pills[i].owner == me) continue;
+            float d = mag2f(sub2f(make2f(client.pills[i].x + 0.5f, client.pills[i].y + 0.5f), p));
+            if (pillDistance < 0 || d < pillDistance) pillDistance = d;
+        }
+        fprintf(gEvents, "{\"tick\":%d,\"event\":\"hit\",\"armour\":%d,\"lost\":%d,\"tank\":%.2f,\"pill\":%.2f}\n",
+                gTick, client.armour, m->lastArmour - client.armour, tankDistance, pillDistance);
+    }
+    m->lastArmour = alive ? client.armour : 0;
     unlockclient();
 
     SimHash(m, line);
