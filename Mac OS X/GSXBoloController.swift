@@ -2017,11 +2017,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     boldFont = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
                 }
                 name = NSAttributedString(string: playerName, attributes: [.font: boldFont])
-            } else if client_player_seq(Int32(me)) - client_player_lastupdate(Int32(player)) >= 3 * UInt32(TICKSPERSEC) {
+            } else if updateLag(of: player, me: me) >= 3 * UInt32(TICKSPERSEC) {
                 name = NSAttributedString(string: playerName, attributes: [.foregroundColor: NSColor.white])
                 backgroundColor = .red
                 connection = .lost
-            } else if client_player_seq(Int32(me)) - client_player_lastupdate(Int32(player)) >= UInt32(TICKSPERSEC) {
+            } else if updateLag(of: player, me: me) >= UInt32(TICKSPERSEC) {
                 name = NSAttributedString(string: playerName, attributes: [:])
                 backgroundColor = .yellow
                 connection = .slow
@@ -2080,6 +2080,15 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
 
         boloGuard(unlockclient(), "unlockclient")
+    }
+
+    /// Returns the number of ticks since the last update from a player, as the
+    /// game engine counts it. The engine subtracts unsigned sequence numbers,
+    /// so the count wraps around when the update is newer than the local
+    /// sequence number. Call this with the client locked.
+    private func updateLag(of player: Int, me: Int) -> UInt32 {
+        guard me >= 0 && me < Int(MAX_PLAYERS) else { return 0 }
+        return client_player_seq(Int32(me)) &- client_player_lastupdate(Int32(player))
     }
 
     @objc func setPillStatus(_ aString: String) {
