@@ -172,6 +172,21 @@ int isforest(int x, int y) {
   return client.terrain[y][x] == kForestTerrain || client.terrain[y][x] == kMinedForestTerrain;
 }
 
+int foresthidden(Vec2f v) {
+  const float margin = 9.0/16.0;
+  int x, y;
+
+  for (y = (int)floorf(v.y - margin); y <= (int)floorf(v.y + margin); y++) {
+    for (x = (int)floorf(v.x - margin); x <= (int)floorf(v.x + margin); x++) {
+      if (!isforest(x, y)) {
+        return 0;
+      }
+    }
+  }
+
+  return 1;
+}
+
 float forestvis(Vec2f v) {
   int x, y;
   float fx, cx;

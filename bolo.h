@@ -506,6 +506,14 @@ float fogvis(Vec2f v);
 float forestvis(Vec2f v);
 float calcvis(Vec2f v);
 
+/*
+ * Foresthidden() returns 1 when a tank at v is hidden in forest: every tile
+ * within 9/16 of a tile of v, measured on each axis, is forest. That is the
+ * tank's 16-pixel box and one pixel more. A pillbox does not fire at a hidden
+ * tank. This follows Mac Bolo, as measured in its replay logs.
+ */
+int foresthidden(Vec2f v);
+
 float vec2dir(Vec2f v);
 Vec2f dir2vec(float f);
 

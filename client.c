@@ -5225,7 +5225,7 @@ TRY
         diff = sub2f(client.players[client.player].tank, pill);
         mag = mag2f(diff);
 
-        if ((mag <= 2.0 || forestvis(client.players[client.player].tank) > 0.25) && mag <= 8.0) {
+        if (!foresthidden(client.players[client.player].tank) && mag <= 8.0) {
           int j;
 
           for (j = 0; j < MAX_PLAYERS; j++) {
@@ -5235,7 +5235,7 @@ TRY
               !client.players[j].dead &&
               (client.pills[i].owner == NEUTRAL || !testalliance(client.pills[i].owner, j)) &&
               mag2f(sub2f(client.players[j].tank, pill)) < mag &&
-              (mag2f(sub2f(client.players[j].tank, pill)) <= 2.0 || forestvis(client.players[j].tank) > 0.25)
+              !foresthidden(client.players[j].tank)
             ) {
               break;
             }
