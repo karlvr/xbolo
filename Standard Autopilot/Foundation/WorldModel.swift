@@ -349,6 +349,89 @@ class WorldModel {
         }
     }
 
+    /// Returns true when a shell that a tank on land fires from `from` reaches
+    /// the tile `target` before it hits something. Walls, forest, boats, live
+    /// pillboxes and hostile bases stop such a shell. This follows
+    /// shellcollisiontest() in client.c.
+    func shellPathIsClear(from: Vec2f, to target: TilePos) -> Bool {
+        let end = target.vec2f
+        let length = distance(from, end)
+        let steps = Int(length / 0.1)
+        var last = TilePos(x: -1, y: -1)
+        for i in 0..<max(steps, 1) {
+            let t = Float(i) / Float(max(steps, 1))
+            let pos = tilePosFromVec2f(Vec2f(x: from.x + (end.x - from.x) * t, y: from.y + (end.y - from.y) * t))
+            if pos == target { return true }
+            if pos == last { continue }
+            last = pos
+            if stopsLandShell(tile(at: pos)) { return false }
+        }
+        return true
+    }
+
+    /// Returns true when a shell from a tank on land explodes on `tile`.
+    private func stopsLandShell(_ tile: GSTileType) -> Bool {
+        switch tile {
+        case .wallTile, .damagedWallTile, .forestTile, .minedForestTile, .boatTile, .hostileBaseTile:
+            return true
+        case .friendlyPill00Tile, .hostilePill00Tile:
+            return false
+        default:
+            let raw = tile.rawValue
+            return (raw > GSTileType.friendlyPill00Tile.rawValue && raw <= GSTileType.friendlyPill15Tile.rawValue)
+                || (raw > GSTileType.hostilePill00Tile.rawValue && raw <= GSTileType.hostilePill15Tile.rawValue)
+        }
+    }
+
+    /// Returns the land tile from which a tank coming from `near` can shoot
+    /// `pill`: between `minDistance` and `maxDistance` tiles from it, with a
+    /// clear line of fire, with no other pillbox that fires at the tile, and
+    /// with room behind it. Of these, it is the tile nearest to the point at
+    /// `maxDistance` on the side of the pillbox that faces `near`, so that the
+    /// tank does not drive past the pillbox. Returns nil when there is none.
+    func firingSpot(at pill: PillInfo, near: TilePos, minDistance: Float, maxDistance: Float) -> TilePos? {
+        let toNear = near.floatDistance(to: pill.pos)
+        guard toNear > 0 else { return nil }
+        let ideal = Vec2f(x: pill.pos.vec2f.x + Float(near.x - pill.pos.x) / toNear * maxDistance,
+                          y: pill.pos.vec2f.y + Float(near.y - pill.pos.y) / toNear * maxDistance)
+        var best: TilePos?
+        var bestScore = Float.greatestFiniteMagnitude
+        let reach = Int(maxDistance.rounded(.up))
+        for dy in -reach...reach {
+            for dx in -reach...reach {
+                let spot = TilePos(x: pill.pos.x + dx, y: pill.pos.y + dy)
+                let d = spot.floatDistance(to: pill.pos)
+                guard d >= minDistance && d <= maxDistance else { continue }
+                let score = distance(spot.vec2f, ideal)
+                guard score < bestScore else { continue }
+                guard !isWaterTile(at: spot), !isForestTile(at: spot), movementCost(at: spot) != nil else { continue }
+                guard hasRoomBehind(spot, awayFrom: pill.pos) else { continue }
+                guard pillsThreatening(spot).allSatisfy({ $0.number == pill.number }) else { continue }
+                guard shellPathIsClear(from: spot.vec2f, to: pill.pos) else { continue }
+                best = spot
+                bestScore = score
+            }
+        }
+        return best
+    }
+
+    /// Returns true when the 2 tiles behind `spot`, on the side away from
+    /// `source`, are passable land. A hit from `source` pushes a tank back
+    /// that way, and water there drowns a tank without a boat.
+    func hasRoomBehind(_ spot: TilePos, awayFrom source: TilePos) -> Bool {
+        let length = spot.floatDistance(to: source)
+        guard length > 0 else { return false }
+        let ux = Float(spot.x - source.x) / length
+        let uy = Float(spot.y - source.y) / length
+        for step in [Float(1), 2] {
+            let behind = tilePosFromVec2f(Vec2f(x: spot.vec2f.x + ux * step, y: spot.vec2f.y + uy * step))
+            if isWaterTile(at: behind) || movementCost(at: behind) == nil {
+                return false
+            }
+        }
+        return true
+    }
+
     /// Whether a tile is water (river, sea, boat).
     func isWaterTile(at pos: TilePos) -> Bool {
         let t = tile(at: pos)
@@ -430,9 +513,12 @@ class WorldModel {
             return .impassable
 
         // Pillboxes — friendly are passable (road speed), hostile are impassable
+        // while they live. A tank drives onto a dead pillbox to pick it up.
         default:
             let raw = tile.rawValue
             if raw >= GSTileType.friendlyPill00Tile.rawValue && raw <= GSTileType.friendlyPill15Tile.rawValue {
+                return .passable(cost: 1.0)
+            } else if tile == .hostilePill00Tile {
                 return .passable(cost: 1.0)
             } else if raw >= GSTileType.hostilePill00Tile.rawValue && raw <= GSTileType.hostilePill15Tile.rawValue {
                 return .impassable

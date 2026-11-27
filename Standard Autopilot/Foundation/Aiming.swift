@@ -63,6 +63,60 @@ class AimingController {
         return output
     }
 
+    /// Aims and fires at a solid tile, such as a pillbox, that stops a shell
+    /// on the way. The gun range only needs to reach the tile, so the gun goes
+    /// to a range one tile past it.
+    func aimAtSolid(tile: TilePos, gameState: GSRobotGameState) -> AimingOutput {
+        var output = AimingOutput()
+        let target = tile.vec2f
+        let targetDist = distance(gameState.tankposition, target)
+        let wantedRange = min(targetDist + 1.0, kMaxRange)
+        if gameState.gunrange < wantedRange - 0.25 {
+            output.gunup = true
+        } else if gameState.gunrange > wantedRange + 0.75 {
+            output.gundown = true
+        }
+        let desiredAngle = angleTo(from: gameState.tankposition, to: target)
+        let angleDiff = abs(normalizeAngle(desiredAngle - gameState.tankangle))
+        if angleDiff < hitTolerance(distance: targetDist)
+            && shellEntryDistance(from: gameState.tankposition, to: tile) <= gameState.gunrange - Self.entryMargin {
+            output.fire = true
+        }
+        return output
+    }
+
+    /// The distance that a shell must go into a tile to hit it. The game tests
+    /// a shell every 0.14 tiles and at the end of its range.
+    static let entryMargin: Float = 0.15
+
+    /// Returns true when a shell from `from` toward the centre of `tile` can
+    /// reach the tile at the longest gun range.
+    func canReach(tile: TilePos, from: Vec2f) -> Bool {
+        return shellEntryDistance(from: from, to: tile) <= kMaxRange - Self.entryMargin
+    }
+
+    /// Returns the distance from `from` to the point where a line toward the
+    /// centre of `tile` enters the tile.
+    func shellEntryDistance(from: Vec2f, to tile: TilePos) -> Float {
+        let centre = tile.vec2f
+        let length = distance(from, centre)
+        guard length > 0.5 else { return 0 }
+        let dx = (centre.x - from.x) / length
+        let dy = (centre.y - from.y) / length
+        // The slab method: the line enters the tile at the largest of the
+        // distances at which it crosses the near edge in x and in y.
+        var entry: Float = 0
+        if abs(dx) > 1e-6 {
+            let edge = dx > 0 ? Float(tile.x) : Float(tile.x + 1)
+            entry = max(entry, (edge - from.x) / dx)
+        }
+        if abs(dy) > 1e-6 {
+            let edge = dy > 0 ? Float(tile.y) : Float(tile.y + 1)
+            entry = max(entry, (edge - from.y) / dy)
+        }
+        return entry
+    }
+
     /// Aim at a moving tank with lead prediction.
     func aimAtTank(tank: Tank, gameState: GSRobotGameState) -> AimingOutput {
         // For now, just aim at current position.
