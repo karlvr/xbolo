@@ -119,6 +119,28 @@ Simulator/run-scenarios.py --compare results.json
 pass in a tournament game: for example, `walled-base-closed` gives the tank
 only 2 shells and no base to refuel on.
 
+## Benchmark
+
+`benchmark.py` runs a fixed set of tests and prints one page of results:
+
+- Everard Island alone, 24 seeds, in tournament and open games of 60
+  minutes: the time to hold all bases, the time to hold all bases and all
+  pillboxes, the pillboxes held at 30 and at 60 minutes, and the deaths.
+- The pillbox takes in `Takes/`: one or two neutral pillboxes on open grass,
+  near forest and beside a river, and the time of each capture.
+- The scenarios and the islands: the runs that pass.
+- With `--opponent PATH`, tournament duels of 10 and 30 minutes and
+  four-player games against each opponent. This part takes about 25
+  minutes for each opponent.
+
+```bash
+Simulator/benchmark.py
+Simulator/benchmark.py --opponent "path/to/old.xbolorobot"
+```
+
+The first three parts take about 2 minutes. The tool saves the results to
+`Results/benchmark-<date>-<commit>.json`.
+
 ## Duels
 
 `duel.py` plays a duel scenario between two robots in both directions and

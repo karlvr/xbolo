@@ -100,7 +100,8 @@
 ## Rules for brain work
 
 - Run the scenarios and the islands before and after each change, and save
-  the results in `Simulator/Results` after each main change.
+  the results in `Simulator/Results` after each main change. After each main
+  change, run `Simulator/benchmark.py` and save its results too.
 - When a change helps one scenario and hurts another, look at the traces of
   both before you choose.
 - Judge a change in duels on 256 tournament games with the bases held over
