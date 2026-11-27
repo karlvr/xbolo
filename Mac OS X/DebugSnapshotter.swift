@@ -156,6 +156,7 @@ final class DebugSnapshotter {
         var lines = [
             "Window \"\(window.title)\" \(type(of: window)) frame \(describe(window.frame)) scale \(window.backingScaleFactor)",
             "Frames are in window points from the top-left corner.",
+            "First responder: \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "none")",
         ]
         if let root = rootView(of: window) {
             describe(root, in: root, depth: 0, into: &lines)
