@@ -92,7 +92,7 @@ private struct MapZoom: Equatable {
     private static let defaultStep = 4
 
     private var step = defaultStep
-    /// The scale of the game window layout.
+    /// The map scale that the game window layout selects.
     var windowScale: CGFloat = 2
 
     /// The zoom to give to the map view.
@@ -1951,7 +1951,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     /// window size.
     private func updateWindowScale() {
         let contentSize = boloWindow.contentRect(forFrameRect: boloWindow.frame).size
-        mapZoom.windowScale = GameWindowLayout(contentSize: contentSize).scale
+        mapZoom.windowScale = GameWindowLayout(contentSize: contentSize).mapScale
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {

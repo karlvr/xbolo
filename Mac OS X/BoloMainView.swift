@@ -75,11 +75,11 @@ final class BoloMainViewModel: ObservableObject {
 /// The layout of the game window for one content size, and the size rules of
 /// the window.
 ///
-/// The window has a scale of 2 when the map area is as tall as the 2× status
-/// instruments, and a scale of 1 otherwise. The scale applies to the status
-/// instruments and to the map at the default zoom. The Players list shows
-/// under the instruments when it fits. The map is never taller than it is wide, so the
-/// window must use `limitedFrameSize(_:of:)` when it resizes.
+/// The map has a scale of 2 when the map area has room for 15 tiles at 2×, and
+/// a scale of 1 otherwise. The status instruments have a scale of 2 only when
+/// the Players list also fits under the 2× instruments. The Players list shows
+/// under the instruments when it fits. The map is never taller than it is
+/// wide, so the window must use `limitedFrameSize(_:of:)` when it resizes.
 struct GameWindowLayout {
     /// The space between the panels and around them.
     static let gap: CGFloat = 12
@@ -93,25 +93,28 @@ struct GameWindowLayout {
         Self.mapAreaHeight(contentHeight: contentSize.height)
     }
 
-    /// The scale of the pixel art: 2 or 1.
-    var scale: CGFloat {
-        mapAreaHeight >= StatusSectionsView.size(scale: 2).height ? 2 : 1
+    /// The scale of the map at the default zoom: 2 or 1.
+    var mapScale: CGFloat {
+        mapAreaHeight >= Self.largeMapSide ? 2 : 1
+    }
+
+    /// The scale of the status instruments: 2 or 1.
+    var statusScale: CGFloat {
+        mapAreaHeight >= Self.largeStatusColumnHeight ? 2 : 1
     }
 
     /// True when the status column has room for the Players list under the
     /// instruments.
     var showsPlayersInSideColumn: Bool {
-        let statusHeight = StatusSectionsView.size(scale: scale).height
-        return mapAreaHeight >= statusHeight + Self.gap + PlayersCard.minimumHeight
+        mapAreaHeight >= Self.statusColumnHeight(statusScale: statusScale)
     }
 
     /// The content size that shows 15 × 15 map tiles at 2× zoom, with the
-    /// status instruments at 2×.
+    /// status instruments at 1× and the Players list.
     static var defaultContentSize: CGSize {
-        let mapSide = 15 * 32 + 2 * MapFrame.inset
-        return CGSize(
-            width: fixedWidth(scale: 2) + mapSide,
-            height: mapSide + fixedHeight
+        CGSize(
+            width: fixedWidth(statusScale: 1) + largeMapSide,
+            height: largeMapSide + fixedHeight
         )
     }
 
@@ -121,7 +124,7 @@ struct GameWindowLayout {
         let statusSize = StatusSectionsView.size(scale: 1)
         let mapAreaHeight = max(MapFrame.minimumSide, statusSize.height)
         return CGSize(
-            width: fixedWidth(scale: 1) + MapFrame.minimumSide,
+            width: fixedWidth(statusScale: 1) + MapFrame.minimumSide,
             height: mapAreaHeight + fixedHeight
         )
     }
@@ -139,6 +142,23 @@ struct GameWindowLayout {
         return window.frameRect(forContentRect: content).size
     }
 
+    /// The side of a map frame that shows 15 tiles at 2× zoom.
+    private static var largeMapSide: CGFloat {
+        15 * 32 + 2 * MapFrame.inset
+    }
+
+    /// The height of the status column with the instruments at 2× and the
+    /// smallest Players list.
+    private static var largeStatusColumnHeight: CGFloat {
+        statusColumnHeight(statusScale: 2)
+    }
+
+    /// Returns the height of the status column with the instruments at the
+    /// scale and the smallest Players list.
+    private static func statusColumnHeight(statusScale: CGFloat) -> CGFloat {
+        StatusSectionsView.size(scale: statusScale).height + gap + PlayersCard.minimumHeight
+    }
+
     /// The content height outside the map area: the margins and the message
     /// bar.
     private static var fixedHeight: CGFloat {
@@ -147,8 +167,8 @@ struct GameWindowLayout {
 
     /// The content width outside the map frame: the margins, the tool rail and
     /// the status column.
-    private static func fixedWidth(scale: CGFloat) -> CGFloat {
-        4 * gap + ToolRail.width + StatusSectionsView.size(scale: scale).width
+    private static func fixedWidth(statusScale: CGFloat) -> CGFloat {
+        4 * gap + ToolRail.width + StatusSectionsView.size(scale: statusScale).width
     }
 
     private static func mapAreaHeight(contentHeight: CGFloat) -> CGFloat {
@@ -158,14 +178,13 @@ struct GameWindowLayout {
     /// Returns the tallest map area for which the map frame is at least as wide
     /// as it is tall.
     private static func maximumMapAreaHeight(contentWidth: CGFloat) -> CGFloat {
-        let largeStatusHeight = StatusSectionsView.size(scale: 2).height
-        let widthWithLargeStatus = contentWidth - fixedWidth(scale: 2)
-        if widthWithLargeStatus >= largeStatusHeight {
+        let widthWithLargeStatus = contentWidth - fixedWidth(statusScale: 2)
+        if widthWithLargeStatus >= largeStatusColumnHeight {
             return widthWithLargeStatus
         }
-        // The map area must stay shorter than the 2× instruments, so that the
+        // The map area must stay shorter than the 2× status column, so that the
         // instruments stay at 1×.
-        return min(largeStatusHeight - 1, contentWidth - fixedWidth(scale: 1))
+        return min(largeStatusColumnHeight - 1, contentWidth - fixedWidth(statusScale: 1))
     }
 }
 
@@ -194,7 +213,7 @@ struct BoloMainView: View {
                     SideColumn(
                         gameState: gameState,
                         controller: controller,
-                        scale: layout.scale,
+                        scale: layout.statusScale,
                         showsPlayers: layout.showsPlayersInSideColumn
                     )
                 }

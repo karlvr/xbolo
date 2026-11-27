@@ -64,7 +64,7 @@ class BoloWindowManager {
 
     private func createBoloWindow(controller: GSXBoloController) {
         // The default size shows 15 × 15 map tiles at 2× zoom, with the status
-        // instruments at 2×.
+        // instruments at 1× and the Players list.
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: GameWindowLayout.defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
