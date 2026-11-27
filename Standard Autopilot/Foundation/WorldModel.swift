@@ -76,6 +76,61 @@ struct EnemyTank {
     let velocity: Vec2f
 }
 
+// MARK: - Unknown Tile Counter
+
+/// Counts the tiles that the player has not seen, and the land tiles that the
+/// player knows, in square boxes, in constant time for each box. Make one
+/// from the world model when the map may have changed.
+struct UnknownTileCounter {
+    private let unknownSums: [Int32]
+    private let landSums: [Int32]
+    private let size: Int
+
+    init(tiles: UnsafeMutablePointer<GSTileType>?, size: Int) {
+        self.size = size
+        var unknown = [Int32](repeating: 0, count: (size + 1) * (size + 1))
+        var land = [Int32](repeating: 0, count: (size + 1) * (size + 1))
+        if let tiles = tiles {
+            for y in 0..<size {
+                var unknownRow: Int32 = 0
+                var landRow: Int32 = 0
+                for x in 0..<size {
+                    let t = tiles[y * size + x]
+                    if t == .unknownTile {
+                        unknownRow += 1
+                    } else if t != .seaTile && t != .minedSeaTile && t != .riverTile && t != .boatTile {
+                        landRow += 1
+                    }
+                    unknown[(y + 1) * (size + 1) + x + 1] = unknown[y * (size + 1) + x + 1] + unknownRow
+                    land[(y + 1) * (size + 1) + x + 1] = land[y * (size + 1) + x + 1] + landRow
+                }
+            }
+        }
+        unknownSums = unknown
+        landSums = land
+    }
+
+    /// Returns the number of unknown tiles within `radius` tiles of `pos`, in
+    /// a square.
+    func unknown(around pos: TilePos, radius: Int) -> Int {
+        return sum(unknownSums, around: pos, radius: radius)
+    }
+
+    /// Returns the number of known land tiles within `radius` tiles of `pos`,
+    /// in a square.
+    func knownLand(around pos: TilePos, radius: Int) -> Int {
+        return sum(landSums, around: pos, radius: radius)
+    }
+
+    private func sum(_ sums: [Int32], around pos: TilePos, radius: Int) -> Int {
+        let x0 = max(0, pos.x - radius), y0 = max(0, pos.y - radius)
+        let x1 = min(size, pos.x + radius + 1), y1 = min(size, pos.y + radius + 1)
+        guard x0 < x1, y0 < y1 else { return 0 }
+        let w = size + 1
+        return Int(sums[y1 * w + x1] - sums[y0 * w + x1] - sums[y1 * w + x0] + sums[y0 * w + x0])
+    }
+}
+
 // MARK: - Terrain Classification
 
 enum TerrainClass {
@@ -616,6 +671,12 @@ class WorldModel {
             }
         }
         return true
+    }
+
+    /// Returns a counter of unknown and known land tiles for the map as it
+    /// is now.
+    func unknownTileCounter() -> UnknownTileCounter {
+        return UnknownTileCounter(tiles: tiles, size: width)
     }
 
     /// Returns the river tile nearest to `near` on which the builder can

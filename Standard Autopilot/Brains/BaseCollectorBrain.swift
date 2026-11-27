@@ -12,7 +12,7 @@ import BoloKit
 
 // MARK: - Exploration Chunk
 
-/// A coarse grid position for tracking explored areas.
+/// A coarse grid position, for the places that the tank could not reach.
 struct ChunkPos: Hashable {
     let cx: Int
     let cy: Int
@@ -80,8 +80,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var lastHadBoat = false
     var unreachableTargets: [TilePos: Int] = [:]  // pos -> tick when it was blacklisted
 
-    // Exploration state — track which map chunks we've visited
-    var exploredChunks = Set<ChunkPos>()
+    // Exploration state
+    /// The chunks where the tank could not reach a place to explore.
+    var failedExploreChunks = Set<ChunkPos>()
     var exploreTarget: TilePos?
     var exploreFailCount = 0
     /// The tick at which the brain had explored every chunk, or nil while
@@ -124,7 +125,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     let replanInterval = 50  // Once per second
     let maxPathFailures = 3  // Give up on target after this many failures
     let unreachableCooldown = 500  // Re-try unreachable targets after ~10 seconds
-    let chunkSize = 16  // Exploration chunk size in tiles
+    let chunkSize = 16  // The size of the chunks of failedExploreChunks, in tiles
     let maxExploreFailures = 3  // Give up on an explore target after this many failures
 
     public override required init() {
@@ -190,11 +191,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         let tankTile = tilePosFromVec2f(gameState.tankposition)
 
-        // Mark all chunks within the tank's visibility range (14 tiles) as explored.
-        // This means the tank doesn't need to travel to the center of each chunk —
-        // simply being able to see into it is enough.
-        markVisibleChunksExplored(tankTile: tankTile)
-
         // Detect respawn: tank teleported far away (spawned at a new location).
         let teleported = lastTankTile.x >= 0
             && (abs(tankTile.x - lastTankTile.x) > 5 || abs(tankTile.y - lastTankTile.y) > 5)
@@ -228,7 +224,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 unreachableTargets[target.pos] = tickCount
             }
             if let target = exploreTarget {
-                exploredChunks.insert(chunkFor(target))
+                failedExploreChunks.insert(chunkFor(target))
                 exploreTarget = nil
             }
             progress.reset()
@@ -722,8 +718,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         // Check if we can already see the explore target chunk (no need to walk right up to it)
         if let target = exploreTarget {
-            let targetChunk = chunkFor(target)
-            if exploredChunks.contains(targetChunk) {
+            if exploreTargetIsDone(target) {
                 // We can see it from here — pick a new target
                 exploreTarget = nil
                 exploreFailCount = 0
@@ -734,20 +729,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             if let target = pickExploreTarget(tankTile: tankTile) {
                 exploreTarget = target
                 exploreFailCount = 0
-                NSLog("[Brain] Explore target: (%d, %d), %d/%d chunks explored",
-                      target.x, target.y, exploredChunks.count,
-                      (kWorldWidth / chunkSize) * (kWorldHeight / chunkSize))
+                NSLog("[Brain] Explore target: (%d, %d)", target.x, target.y)
                 if !planPathToTarget(from: tankTile, to: target, breakWalls: true, allowBoats: exploreByBoat) {
-                    // Can't reach this target — mark chunk as explored and try another
-                    exploredChunks.insert(chunkFor(target))
+                    // Can't reach this place — note its chunk and try another
+                    failedExploreChunks.insert(chunkFor(target))
                     exploreTarget = nil
                     return
                 }
             } else {
                 // Everywhere is explored or unreachable. Wait a while before
                 // the brain explores again.
-                NSLog("[Brain] All chunks explored — resetting exploration")
-                exploredChunks.removeAll()
+                NSLog("[Brain] Nothing more to explore — resetting exploration")
+                failedExploreChunks.removeAll()
                 explorationExhaustedTick = tickCount
                 exploreByBoat = true
                 state = .scanning
@@ -780,7 +773,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 // Mark this chunk as explored (even though we couldn't reach it)
                 // so we don't keep trying
                 if let target = exploreTarget {
-                    exploredChunks.insert(chunkFor(target))
+                    failedExploreChunks.insert(chunkFor(target))
                 }
                 exploreTarget = nil
                 exploreFailCount = 0
@@ -804,7 +797,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         pillAttack = nil
         fightPlayer = nil
         exploreFailCount = 0
-        // Note: don't clear exploredChunks — we remember what we've seen across respawns
+        // Keep failedExploreChunks: a place that the tank could not reach
+        // stays so after a respawn.
     }
 
     // MARK: - Decision Making
