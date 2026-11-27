@@ -1,0 +1,502 @@
+{
+ "date": "2026-11-28 00:03:35",
+ "results": [
+  {
+   "scenario": "island-01",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-01.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 4,
+    "neutral": 2,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 1528,
+     "base": 0
+    },
+    {
+     "tick": 5490,
+     "base": 3
+    },
+    {
+     "tick": 8845,
+     "base": 1
+    },
+    {
+     "tick": 14463,
+     "base": 5
+    }
+   ],
+   "firstCaptureTick": 1528,
+   "deaths": 3,
+   "kills": 0,
+   "distance": 585.63,
+   "aliveTicks": 14643,
+   "obstructedTicks": 293,
+   "stalledTicks": 129,
+   "traceHash": "2f1b7d67073c747f"
+  },
+  {
+   "scenario": "island-02",
+   "passed": false,
+   "failures": [
+    "captured 0 of 2 bases",
+    "73 deaths, more than 3"
+   ],
+   "map": "Simulator/Islands/island-02.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 0,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 73,
+   "kills": 0,
+   "distance": 38.32,
+   "aliveTicks": 7408,
+   "obstructedTicks": 1314,
+   "stalledTicks": 880,
+   "traceHash": "ceff0f655db3d5b7"
+  },
+  {
+   "scenario": "island-03",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-03.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 5,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 99,
+     "base": 0
+    },
+    {
+     "tick": 860,
+     "base": 5
+    },
+    {
+     "tick": 1161,
+     "base": 3
+    },
+    {
+     "tick": 2373,
+     "base": 7
+    },
+    {
+     "tick": 3709,
+     "base": 4
+    }
+   ],
+   "firstCaptureTick": 99,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 662.96,
+   "aliveTicks": 15000,
+   "obstructedTicks": 162,
+   "stalledTicks": 66,
+   "traceHash": "347cb76e1d4f4e51"
+  },
+  {
+   "scenario": "island-04",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-04.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 5,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 559,
+     "base": 2
+    },
+    {
+     "tick": 1064,
+     "base": 0
+    },
+    {
+     "tick": 2870,
+     "base": 1
+    },
+    {
+     "tick": 3165,
+     "base": 4
+    },
+    {
+     "tick": 10684,
+     "base": 7
+    }
+   ],
+   "firstCaptureTick": 559,
+   "deaths": 3,
+   "kills": 0,
+   "distance": 583.07,
+   "aliveTicks": 14643,
+   "obstructedTicks": 563,
+   "stalledTicks": 156,
+   "traceHash": "988ece836dc7bcb2"
+  },
+  {
+   "scenario": "island-05",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-05.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 4,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 280,
+     "base": 2
+    },
+    {
+     "tick": 1563,
+     "base": 3
+    },
+    {
+     "tick": 2066,
+     "base": 5
+    },
+    {
+     "tick": 5334,
+     "base": 4
+    }
+   ],
+   "firstCaptureTick": 280,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 549.26,
+   "aliveTicks": 14896,
+   "obstructedTicks": 46,
+   "stalledTicks": 107,
+   "traceHash": "45f9aad0a8219501"
+  },
+  {
+   "scenario": "island-06",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-06.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 3,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 397,
+     "base": 4
+    },
+    {
+     "tick": 1082,
+     "base": 2
+    },
+    {
+     "tick": 3114,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 397,
+   "deaths": 3,
+   "kills": 0,
+   "distance": 463.64,
+   "aliveTicks": 14643,
+   "obstructedTicks": 362,
+   "stalledTicks": 131,
+   "traceHash": "7ca20f9a7f0a4083"
+  },
+  {
+   "scenario": "island-07",
+   "passed": false,
+   "failures": [
+    "4 deaths, more than 3"
+   ],
+   "map": "Simulator/Islands/island-07.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 5,
+    "friendly": 4,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 3220,
+     "base": 1
+    },
+    {
+     "tick": 5116,
+     "base": 2
+    },
+    {
+     "tick": 6904,
+     "base": 3
+    },
+    {
+     "tick": 13363,
+     "base": 4
+    }
+   ],
+   "firstCaptureTick": 3220,
+   "deaths": 4,
+   "kills": 0,
+   "distance": 491.58,
+   "aliveTicks": 14494,
+   "obstructedTicks": 804,
+   "stalledTicks": 250,
+   "traceHash": "fa23af75a2b4201a"
+  },
+  {
+   "scenario": "island-08",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-08.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 4,
+    "neutral": 2,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 200,
+     "base": 0
+    },
+    {
+     "tick": 2087,
+     "base": 5
+    },
+    {
+     "tick": 3673,
+     "base": 3
+    },
+    {
+     "tick": 9983,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 200,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 640.58,
+   "aliveTicks": 14851,
+   "obstructedTicks": 202,
+   "stalledTicks": 59,
+   "traceHash": "a5d4e7a6140c2498"
+  },
+  {
+   "scenario": "island-09",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-09.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 5,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 242,
+     "base": 0
+    },
+    {
+     "tick": 1624,
+     "base": 6
+    },
+    {
+     "tick": 3601,
+     "base": 5
+    },
+    {
+     "tick": 9565,
+     "base": 7
+    },
+    {
+     "tick": 11444,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 242,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 636.22,
+   "aliveTicks": 15000,
+   "obstructedTicks": 108,
+   "stalledTicks": 102,
+   "traceHash": "d864f95380834924"
+  },
+  {
+   "scenario": "island-10",
+   "passed": false,
+   "failures": [
+    "captured 3 of 4 bases",
+    "8 deaths, more than 3"
+   ],
+   "map": "Simulator/Islands/island-10.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 3,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 308,
+     "base": 3
+    },
+    {
+     "tick": 524,
+     "base": 4
+    },
+    {
+     "tick": 14154,
+     "base": 5
+    }
+   ],
+   "firstCaptureTick": 308,
+   "deaths": 8,
+   "kills": 0,
+   "distance": 580.97,
+   "aliveTicks": 14123,
+   "obstructedTicks": 271,
+   "stalledTicks": 107,
+   "traceHash": "84795272d464c535"
+  },
+  {
+   "scenario": "island-11",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-11.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 5,
+    "neutral": 2,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 299,
+     "base": 0
+    },
+    {
+     "tick": 528,
+     "base": 1
+    },
+    {
+     "tick": 915,
+     "base": 3
+    },
+    {
+     "tick": 1683,
+     "base": 4
+    },
+    {
+     "tick": 2002,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 299,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 138.1,
+   "aliveTicks": 15000,
+   "obstructedTicks": 61,
+   "stalledTicks": 184,
+   "traceHash": "c5604b4d7a094d5a"
+  },
+  {
+   "scenario": "island-12",
+   "passed": false,
+   "failures": [
+    "captured 2 of 3 bases"
+   ],
+   "map": "Simulator/Islands/island-12.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 5,
+    "friendly": 2,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 567,
+     "base": 2
+    },
+    {
+     "tick": 2361,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 567,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 659.95,
+   "aliveTicks": 14896,
+   "obstructedTicks": 50,
+   "stalledTicks": 90,
+   "traceHash": "28d213e1b6b378f1"
+  }
+ ]
+}

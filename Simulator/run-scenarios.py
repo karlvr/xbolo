@@ -65,6 +65,8 @@ def main():
     p.add_argument("--sim", help="the xbolo-sim tool (default: build it with build.sh)")
     p.add_argument("--robot", help="the robot bundle (default: the Standard Autopilot next to the tool)")
     p.add_argument("--out", help="the folder for the runs (default: a new temporary folder)")
+    p.add_argument("--dir", default=os.path.join(HERE, "Scenarios"),
+                   help="the folder of scenarios (default: Scenarios; Islands has generated islands)")
     p.add_argument("--only", nargs="*", help="run only these scenarios")
     p.add_argument("--save", help="save the results to this JSON file")
     p.add_argument("--compare", help="compare with the results in this JSON file")
@@ -75,7 +77,7 @@ def main():
     out_dir = args.out or tempfile.mkdtemp(prefix="xbolo-scenarios-")
     os.makedirs(out_dir, exist_ok=True)
 
-    scenarios = sorted(glob.glob(os.path.join(HERE, "Scenarios", "*.json")))
+    scenarios = sorted(glob.glob(os.path.join(args.dir, "*.json")))
     if args.only:
         scenarios = [s for s in scenarios if os.path.splitext(os.path.basename(s))[0] in args.only]
     jobs = []
