@@ -23,13 +23,13 @@ This report covers the work on the robot brain on the branch
 | Test | Original brain | Now |
 |---|---|---|
 | Small scenarios | 0 of 12 pass | 16 of 16 pass (4 of them new) |
-| Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 7 deaths |
-| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 38 pillboxes, 15 deaths |
+| Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 5 deaths |
+| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 40 pillboxes, 13 deaths |
 | 12 islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, all 12 pass |
-| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 28 of 75 pillboxes, 7 deaths |
-| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 26 of 91 pillboxes, 11 deaths |
+| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 30 of 75 pillboxes, 5 deaths |
+| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 37 of 91 pillboxes, 11 deaths |
 
-The robot captures all 11 bases of Everard Island in a median of 5.1
+The robot captures all 11 bases of Everard Island in a median of 4.3
 minutes.
 
 Duels on Everard Island, 64 games of 10 minutes, 32 seeds in each
@@ -91,7 +91,7 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   through rivers to keep the boat, and the builder builds a boat on a river
   when the tank needs one.
 - **Exploration.** The brain explores only while bases or pillboxes are
-  unseen.
+  unseen, and it goes where the most unknown map is near.
 - **Safety.** No attacks on pillboxes near spawn points, a careful approach
   to bases on the coast, no refuelling on an empty base, more danger near
   the places where the tank died, and a hostile base that stops the tank
@@ -138,12 +138,13 @@ status panel. This report does not change that.
 - **Rejected changes.** These did not help and are not in the brain: base
   order with a look at the next base, a cover rule for pillbox approaches,
   attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
-  fighting on to 5 armour, other fight distances, and other sizes of
-  exploration chunks.
-- **Alone against duels.** A stricter rule for explored chunks made Everard
-  Island 13% faster alone but lost about 25 bases in 64 duels. The brain
-  keeps the rule that is better in duels, because a real game has
-  opponents.
+  fighting on to 5 armour, other fight distances, other sizes of
+  exploration chunks, and a stricter rule for explored chunks, which made
+  Everard Island 13% faster alone but lost about 25 bases in 64 duels.
+- **Alone against duels.** A change must not lose in duels, because a real
+  game has opponents. The explorer that goes where the most unknown map is
+  near made Everard Island 21% faster alone and made no clear difference in
+  duels, so it is in the brain.
 
 ## Open problems
 
@@ -153,12 +154,10 @@ status panel. This report does not change that.
   the enemy tank during a retreat. A tank cannot see the armour of the
   enemy, so it cannot tell when to fight on. Fighting on to 5 armour was
   worse.
-- **Exploration.** On Everard Island, exploration still takes about a
-  quarter of the time to the last base capture.
 - **Resupply in duels.** A robot spends about 40% of a duel on the way to a
   base and on it.
-- **Open sea.** The brain explores open sea chunk by chunk, nearest first.
-  An island far out of view takes minutes to find.
+- **Open sea.** The brain ranks open sea low when it explores. An island
+  far out of view takes minutes to find.
 - **Builder.** The builder does not build roads or lay mines. No test
   damages a friendly pillbox yet, so its repairs are not tested.
 - **Older fields.** `tankdirection` and `Tank.direction` round down, and
@@ -171,7 +170,5 @@ status panel. This report does not change that.
 2. Improve tank fights: dodge across the enemy's line of fire, and choose
    when to fight from the damage done.
 3. Use the builder for roads and bridges on routes that the tank uses often.
-4. Explore open sea by the unknown area that each trip can show, not chunk
-   by chunk.
-5. Consider a learned part for tank fights, trained in duels in the
+4. Consider a learned part for tank fights, trained in duels in the
    simulator.

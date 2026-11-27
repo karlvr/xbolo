@@ -40,7 +40,7 @@ state machine, its goals and refuelling, and these files add the rest:
 
 | File | Purpose |
 |---|---|
-| `BaseCollectorBrain+Exploration.swift` | Explores the map in chunks of 16 × 16 tiles. |
+| `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. |
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them and gets trees. |
@@ -56,7 +56,7 @@ Its states are:
 | `attackingBase` | Shoot a hostile base until the brain can capture it. |
 | `retreatingToRefuel` | Go to the nearest safe friendly base when armour or shells are low. |
 | `refueling` | Stay on a friendly base until the stocks are full. |
-| `exploring` | Go to the nearest area that the player has not seen, when the brain knows no target. |
+| `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
 | `escaping` | Leave the range of hostile pillboxes. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
 | `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
