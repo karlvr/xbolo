@@ -29,6 +29,18 @@ let kGrassMaxSpeed: Float = 2.34375
 let kForestMaxSpeed: Float = 1.171875
 let kRubbleMaxSpeed: Float = 0.5859375
 
+/// The change in speed per second when the tank accelerates or brakes, in
+/// tiles per second per second. This is ACCEL in bolo.h: the tank stops from
+/// boat speed in 64 ticks.
+let kTankAcceleration: Float = kBoatMaxSpeed * Float(kTicksPerSec) / 64.0
+
+/// Returns the distance in tiles that the tank needs to stop from `speed`
+/// (tiles per second) when it brakes. When the tank holds neither accelerate
+/// nor brake, it keeps its speed.
+func stoppingDistance(speed: Float) -> Float {
+    return speed * speed / (2.0 * kTankAcceleration)
+}
+
 // MARK: - Shells
 
 let kShellVelocity: Float = 7.0
@@ -43,19 +55,11 @@ let kCriticalArmorThreshold = 5
 
 // MARK: - Direction helpers
 
-/// Convert a 0-15 tank direction to radians.
+/// Returns the angle in radians of a tank heading from
+/// `GSRobotGameState.tankheading` (0 to 15).
 /// The game's angle convention: 0=East, PI/2=North(-Y), PI=West, 3PI/2=South.
-/// GSRobot.m quantizes: dir = (int)(angle * 8/PI - 0.5), giving bin k the range
-/// [(k+0.5)*PI/8, (k+1.5)*PI/8) centered at (k+1)*PI/8.
-func directionToRadians(_ dir: Int) -> Float {
-    return (Float(dir) + 1.0) * .pi / 8.0
-}
-
-/// Convert radians to 0-15 direction
-func radiansToDirection(_ radians: Float) -> Int {
-    var dir = Int(radians * 8.0 / .pi - 0.5)
-    dir = ((dir % 16) + 16) % 16
-    return dir
+func headingToRadians(_ heading: Int) -> Float {
+    return Float(heading) * .pi / 8.0
 }
 
 // MARK: - Vec2f helpers

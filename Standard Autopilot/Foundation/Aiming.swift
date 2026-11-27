@@ -20,12 +20,17 @@ struct AimingOutput {
 
 class AimingController {
 
+    /// Returns the largest angle in radians between the gun and the direction
+    /// to a target `distance` tiles away for which a shell still hits the
+    /// target's tile. It leaves a margin of 0.1 tiles inside the tile edge.
+    func hitTolerance(distance: Float) -> Float {
+        return atanf(0.4 / max(distance, 0.4))
+    }
+
     /// Aim and fire at a stationary target position (e.g., a base or pillbox tile).
-    /// The gun range is the distance from tank to gunsight.
     func aimAtStationary(target: Vec2f, gameState: GSRobotGameState) -> AimingOutput {
         var output = AimingOutput()
         let tankPos = gameState.tankposition
-        let gunsight = gameState.gunsightposition
 
         let targetDist = distance(tankPos, target)
 
@@ -34,8 +39,7 @@ class AimingController {
             return output // Out of range, don't fire
         }
 
-        // Current gunsight distance from tank
-        let currentRange = distance(tankPos, gunsight)
+        let currentRange = gameState.gunrange
 
         // Adjust range to match target distance
         let rangeDiff = targetDist - currentRange
@@ -47,14 +51,12 @@ class AimingController {
             output.gundown = true
         }
 
-        // Check if we're aimed roughly at the target
+        // Shells fire along the exact gun angle, not the rounded heading.
         let desiredAngle = angleTo(from: tankPos, to: target)
-        let currentAngle = directionToRadians(Int(gameState.tankdirection))
-        let angleDiff = abs(normalizeAngle(desiredAngle - currentAngle))
+        let angleDiff = abs(normalizeAngle(desiredAngle - gameState.tankangle))
 
-        // Fire if aimed within ~22 degrees and range is close
-        let aimThreshold: Float = .pi / 8
-        if angleDiff < aimThreshold && abs(rangeDiff) < 1.0 {
+        // Fire when a shell hits the target's tile and the range is close
+        if angleDiff < hitTolerance(distance: targetDist) && abs(rangeDiff) < 1.0 {
             output.fire = true
         }
 
@@ -71,8 +73,7 @@ class AimingController {
     /// Check if a target position is roughly in our line of fire.
     func isTargetInFiringArc(target: Vec2f, gameState: GSRobotGameState, arcRadians: Float = .pi / 6) -> Bool {
         let desiredAngle = angleTo(from: gameState.tankposition, to: target)
-        let currentAngle = directionToRadians(Int(gameState.tankdirection))
-        let angleDiff = abs(normalizeAngle(desiredAngle - currentAngle))
+        let angleDiff = abs(normalizeAngle(desiredAngle - gameState.tankangle))
         return angleDiff < arcRadians
     }
 

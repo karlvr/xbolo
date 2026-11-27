@@ -21,14 +21,20 @@ struct SteeringOutput {
 
 class SteeringController {
 
+    /// The distance in tiles at which the tank counts as arrived at a target.
+    private let arrivalRadius: Float = 0.3
+
     /// Steer the tank toward a target position.
     /// Returns steering commands (accelerate/brake/turn).
-    func steerToward(target: Vec2f, gameState: GSRobotGameState) -> SteeringOutput {
+    /// - Parameter stopAtTarget: True when the tank must stop at the target,
+    ///   so it brakes when it needs the rest of the distance to stop. False
+    ///   when the target is a point to drive through.
+    func steerToward(target: Vec2f, gameState: GSRobotGameState, stopAtTarget: Bool = false) -> SteeringOutput {
         var output = SteeringOutput()
         let tankPos = gameState.tankposition
 
         let dist = distance(tankPos, target)
-        if dist < 0.3 {
+        if dist < arrivalRadius {
             // Close enough, just brake
             output.decelerate = true
             return output
@@ -37,8 +43,8 @@ class SteeringController {
         // Calculate desired angle to target
         let desiredAngle = angleTo(from: tankPos, to: target)
 
-        // Current tank angle from direction (0-15)
-        let currentAngle = directionToRadians(Int(gameState.tankdirection))
+        // The direction that the tank moves in (0-15)
+        let currentAngle = headingToRadians(Int(gameState.tankheading))
 
         // Calculate angular difference
         let angleDiff = normalizeAngle(desiredAngle - currentAngle)
@@ -64,6 +70,14 @@ class SteeringController {
             }
         } else if abs(angleDiff) > .pi / 2 {
             // Facing away from target - brake and turn
+            output.decelerate = true
+        }
+
+        // The tank keeps its speed until it brakes, so start to brake when
+        // the stopping distance reaches the target.
+        if stopAtTarget && output.accelerate
+            && dist - arrivalRadius <= stoppingDistance(speed: gameState.tankspeed) {
+            output.accelerate = false
             output.decelerate = true
         }
 
@@ -161,7 +175,7 @@ class SteeringController {
         // gives the steering a clear correction vector away from the wall.
         var steerTarget = waypoints[lookAheadIdx].vec2f
 		NSLog("[Steer] tank=(%.1f,%.1f) dir=%d startIdx=%d lookAhead=%d target=(%.1f,%.1f) prec=%d",
-			tankPos.x, tankPos.y, gameState.tankdirection, startIdx, lookAheadIdx,
+			tankPos.x, tankPos.y, gameState.tankheading, startIdx, lookAheadIdx,
 			steerTarget.x, steerTarget.y, needsPrecision ? 1 : 0)
 
         if needsPrecision, let w = world {
@@ -193,7 +207,8 @@ class SteeringController {
             steerTarget.y += nudgeY
         }
 
-        var output = steerToward(target: steerTarget, gameState: gameState)
+        let isPathEnd = lookAheadIdx == waypoints.count - 1
+        var output = steerToward(target: steerTarget, gameState: gameState, stopAtTarget: isPathEnd)
 
         // In precision mode (corridors, boat near land): slow down before
         // corners. Measure distance from the LOOKAHEAD WAYPOINT to the corner,

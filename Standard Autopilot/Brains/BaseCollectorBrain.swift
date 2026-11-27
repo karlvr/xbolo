@@ -256,7 +256,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             } else {
                 // Neutral base — drive directly onto it to capture.
                 // Stay here until it turns friendly.
-                let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState)
+                let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState, stopAtTarget: true)
                 applySteeringToCmd(steer, cmd: cmd)
                 return
             }
@@ -311,7 +311,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         if currentTile == .friendlyBaseTile || currentTile == .neutralBaseTile {
             // Base is no longer hostile - drive onto it to claim
             if currentTile == .neutralBaseTile {
-                let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState)
+                let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState, stopAtTarget: true)
                 applySteeringToCmd(steer, cmd: cmd)
             } else {
                 state = .scanning
@@ -331,12 +331,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState)
             applySteeringToCmd(steer, cmd: cmd)
         } else {
-            // Good range - face the target and hold position
+            // Good range - turn the gun to the target and hold position.
+            // Turn to within half the hit tolerance, so that a small overshoot
+            // still lets the aiming controller fire.
             let desiredAngle = angleTo(from: gameState.tankposition, to: target.pos.vec2f)
-            let currentAngle = directionToRadians(Int(gameState.tankdirection))
-            let diff = normalizeAngle(desiredAngle - currentAngle)
+            let diff = normalizeAngle(desiredAngle - gameState.tankangle)
 
-            let turnThreshold: Float = .pi / 16 // Half a direction step
+            let turnThreshold = aiming.hitTolerance(distance: distToTarget) / 2
             if diff > turnThreshold {
                 cmd.left = true
             } else if diff < -turnThreshold {
@@ -404,7 +405,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             let dist = distance(gameState.tankposition, base.pos.vec2f)
             if dist > 1.0 {
                 // Drifted off the base, steer back
-                let steer = steering.steerToward(target: base.pos.vec2f, gameState: gameState)
+                let steer = steering.steerToward(target: base.pos.vec2f, gameState: gameState, stopAtTarget: true)
                 applySteeringToCmd(steer, cmd: cmd)
                 return
             }
