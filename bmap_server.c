@@ -93,7 +93,8 @@ TRY
   for (i = 0; i < preamble->nbases; i++) {
     server.bases[i].x = baseInfos[i].x;
     server.bases[i].y = baseInfos[i].y;
-    server.bases[i].owner = NEUTRAL;  /* ignore base owner */
+    /* A base keeps its owner from the map, as a pillbox does. */
+    server.bases[i].owner = baseInfos[i].owner < MAX_PLAYERS ? baseInfos[i].owner : NEUTRAL;
     server.bases[i].armour = baseInfos[i].armour;
     server.bases[i].shells = baseInfos[i].shells;
     server.bases[i].mines = baseInfos[i].mines;

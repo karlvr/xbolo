@@ -1165,7 +1165,9 @@ TRY
   /* game type logic */
   switch (server.gametype) {
   case kDominationGameType:
-    if (server.nbases > 0 && server.bases[0].armour >= MINBASEARMOUR && server.bases[0].owner != NEUTRAL) {
+    /* A base that a map gives to a slot without a player does not count
+     * for that slot. */
+    if (server.nbases > 0 && server.bases[0].armour >= MINBASEARMOUR && server.bases[0].owner != NEUTRAL && server.players[server.bases[0].owner].used) {
       for (i = 1; i < server.nbases && server.bases[i].armour >= MINBASEARMOUR && ((server.players[server.bases[i].owner].alliance & (1 << server.bases[0].owner)) && (server.players[server.bases[0].owner].alliance & (1 << server.bases[i].owner))); i++) ;
 
       if (i == server.nbases) {
