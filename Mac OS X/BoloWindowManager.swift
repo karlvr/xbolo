@@ -283,7 +283,7 @@ class BoloWindowManager {
 
         boloMenu.addItem(item("Main Window", action: #selector(GSXBoloController.boloWindow(_:)), key: "0", target: controller))
         boloMenu.addItem(item("Allegiance", action: #selector(GSXBoloController.allegiancePanel(_:)), key: "l", target: controller))
-        boloMenu.addItem(item("Messages", action: #selector(GSXBoloController.messagesPanel(_:)), key: "m", target: controller))
+        boloMenu.addItem(item("Messages", action: #selector(GSXBoloController.messagesPanel(_:)), target: controller))
         boloMenu.addItem(.separator())
 
         boloMenu.addItem(item("Tank Center", action: #selector(GSXBoloController.tankCenter(_:)), target: controller))
