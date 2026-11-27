@@ -198,6 +198,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         lastHadBoat = currentHasBoat
 
         let tankTile = tilePosFromVec2f(gameState.tankposition)
+        traffic.record(tankTile, onFoot: !currentHasBoat)
 
         // Detect respawn: tank teleported far away (spawned at a new location).
         let teleported = lastTankTile.x >= 0
@@ -337,11 +338,15 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var fightClearTick: Int32 = 0
     /// The tick before which the brain does not start a new fight.
     var fightCooldownUntil: Int32 = 0
-    /// The last pillbox placement that the builder went out for, and the
-    /// pillboxes that the tank carried then.
-    var lastPlacement: (spot: TilePos, pillCount: Int32)?
+    /// The work that the builder went out for last, or nil when the builder
+    /// went out for nothing that the brain checks.
+    var builderJob: BuilderJob?
     /// The tiles where the builder could not put a pillbox down.
     var failedPlacements: Set<TilePos> = []
+    /// The tiles where the builder could not build a road or get trees.
+    var failedRoads: Set<TilePos> = []
+    /// How often the tank drove onto each tile on foot in this game.
+    var traffic = TileTraffic()
     /// The tiles where the tank spawned. The game spawns the tank at the
     /// starts of the map, in a boat.
     var spawnPoints: Set<TilePos> = []

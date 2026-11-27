@@ -629,10 +629,10 @@ class WorldModel {
     /// Returns a tile next to `base` on which the builder can put a carried
     /// pillbox down, or nil when `base` already has `maxPills` friendly
     /// pillboxes within 4 tiles or there is no such tile. The tile is 2 to 3
-    /// tiles from the base, on clear land, and as far as possible from the
-    /// other friendly pillboxes, so that the pillboxes cover the base from
-    /// different sides.
-    /// The tiles in `excluding` do not count.
+    /// tiles from the base, on clear land off roads, and as far as possible
+    /// from the other friendly pillboxes, so that the pillboxes cover the
+    /// base from different sides. A pillbox stops tanks, so give the tiles
+    /// that the tank drives over in `excluding`: they do not count.
     func pillPlacementSpot(around base: BaseInfo, maxPills: Int, excluding: Set<TilePos> = []) -> TilePos? {
         let friendly = pills.filter { $0.ownership == .friendly && $0.pos.floatDistance(to: base.pos) <= 4 }
         guard friendly.count < maxPills else { return nil }
@@ -644,7 +644,7 @@ class WorldModel {
                 let d = spot.floatDistance(to: base.pos)
                 guard d >= 2 && d <= 3 else { continue }
                 switch tile(at: spot) {
-                case .grassTile, .roadTile, .swampTile, .craterTile, .rubbleTile:
+                case .grassTile, .swampTile, .craterTile, .rubbleTile:
                     break
                 default:
                     continue
@@ -679,6 +679,27 @@ class WorldModel {
             }
         }
         return best
+    }
+
+    /// Returns the seconds that the tank saves each time it crosses `pos` on
+    /// foot after the builder works on the tile with `BUILDERROAD`, or nil
+    /// when the builder cannot build a road there. On forest the builder gets
+    /// trees, and the tile becomes grass. A river also takes shells and mines
+    /// from a tank that crosses it on foot, so a bridge counts double.
+    func roadSaving(at pos: TilePos) -> Float? {
+        let roadTime = 1 / kRoadMaxSpeed
+        switch tile(at: pos) {
+        case .riverTile:
+            return 2 * (1 / kRubbleMaxSpeed - roadTime)
+        case .swampTile, .craterTile, .rubbleTile:
+            return 1 / kRubbleMaxSpeed - roadTime
+        case .forestTile:
+            return 1 / kForestMaxSpeed - 1 / kGrassMaxSpeed
+        case .grassTile:
+            return 1 / kGrassMaxSpeed - roadTime
+        default:
+            return nil
+        }
     }
 
     /// Returns true when the builder can walk in a straight line from `from`

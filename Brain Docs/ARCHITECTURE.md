@@ -32,6 +32,7 @@ The brain has two layers:
 | `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
 | `Aiming.swift` | Chooses the gun range and the fire key for a target. |
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
+| `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
 
 ### Base Collector brain
 
@@ -43,7 +44,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. |
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
-| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them and gets trees. |
+| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees and builds roads. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
 | `BaseCollectorBrain+Boats.swift` | Builds a boat on a river, to reach other islands. |
 
@@ -119,13 +120,31 @@ with opponents), and most for a boat, which one hit sinks. Tiles near the
 last 8 places where the tank died count as dangerous too, so that a respawn
 does not take a fatal path again.
 
-### Builder and walls
+### Builder
 
-While the tank waits on a safe friendly base, the builder puts carried
-pillboxes down 2 to 3 tiles from the base, and gets trees from forest
-nearby. Paths to bases, exploration and pillbox attacks can go through
-walls: the tank stops 3 tiles from the next wall on its path and shoots it to
-rubble.
+The brain counts how often the tank drives onto each tile on foot. While the
+tank waits on a safe friendly base, the builder does the first of these
+jobs that it can:
+
+1. It puts a carried pillbox down 2 to 3 tiles from the base, off roads and
+   off the tiles that the tank drives over, because a pillbox stops tanks.
+2. It repairs a damaged friendly pillbox near the base.
+3. It gets trees from forest within 8 tiles when the tank has fewer than
+   20, from the forest that the tank crosses most first.
+4. It builds a road on the tile within 8 tiles where a road saves the most
+   time over the crossings so far. A road on river, swamp, crater or rubble
+   saves 1.4 seconds for each crossing, and a bridge also keeps the river
+   from taking shells and mines. The builder keeps 6 trees for a pillbox.
+
+While the tank drives on foot with fewer than 20 trees, the builder gets
+trees from forest within 3 tiles. In a tournament game the tank spawns
+without trees, so most trees come from these. The builder does not work in
+the range of hostile pillboxes or within 10 tiles of an enemy tank.
+
+### Walls
+
+Paths to bases, exploration and pillbox attacks can go through walls: the
+tank stops 3 tiles from the next wall on its path and shoots it to rubble.
 
 ## Simulator
 

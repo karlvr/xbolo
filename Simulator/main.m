@@ -518,6 +518,10 @@ typedef struct {
     int lastPathVersion;
     int lastArmour;         // the armour of the tank on the last tick
     int movingTicks[4];     // the ticks of movement on each SimSpeedClass
+    // The ticks of movement on each tile of forest or slow terrain, by y
+    // and x, and the class of the tile at the last of them.
+    int slowTileTicks[WIDTH][WIDTH];
+    uint8_t slowTileClass[WIDTH][WIDTH];
 } SimMetrics;
 
 // The robot's last planned path, for pictures. The metrics struct cannot own it.
@@ -675,7 +679,14 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
             float step = sqrtf(dx * dx + dy * dy);
             if (step < 1.0f) m->distance += step;
             if (cmd && cmd.accelerate && !cmd.decelerate && step < 0.005f) m->stalledTicks++;
-            if (step >= 0.005f) m->movingTicks[speedClass]++;
+            if (step >= 0.005f) {
+                m->movingTicks[speedClass]++;
+                int x = (int)p.x, y = (int)p.y;
+                if ((speedClass == SimSpeedSlow || speedClass == SimSpeedForest) && x >= 0 && y >= 0 && x < WIDTH && y < WIDTH) {
+                    m->slowTileTicks[y][x]++;
+                    m->slowTileClass[y][x] = (uint8_t)speedClass;
+                }
+            }
         }
     }
     if (m->trail) m->trail[m->trailCount++] = p;
@@ -753,6 +764,29 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
         fprintf(f, "%s\"%s\": %d", i ? ", " : "", SimSpeedClassNames[i], m->movingTicks[i]);
     }
     fprintf(f, "},\n");
+    // The 20 tiles of forest or slow terrain with the most ticks of movement.
+    fprintf(f, "  \"slowTiles\": [");
+    int shown[20][2];
+    int shownCount = 0;
+    for (int n = 0; n < 20; n++) {
+        int bestX = -1, bestY = -1, best = 0;
+        for (int y = 0; y < WIDTH; y++) {
+            for (int x = 0; x < WIDTH; x++) {
+                int ticks = m->slowTileTicks[y][x];
+                if (ticks <= best) continue;
+                BOOL done = NO;
+                for (int k = 0; k < shownCount; k++) done = done || (shown[k][0] == x && shown[k][1] == y);
+                if (!done) { best = ticks; bestX = x; bestY = y; }
+            }
+        }
+        if (bestX < 0) break;
+        shown[shownCount][0] = bestX;
+        shown[shownCount][1] = bestY;
+        shownCount++;
+        fprintf(f, "%s{\"x\": %d, \"y\": %d, \"class\": \"%s\", \"ticks\": %d}", n ? ", " : "", bestX, bestY,
+                SimSpeedClassNames[m->slowTileClass[bestY][bestX]], best);
+    }
+    fprintf(f, "],\n");
     fprintf(f, "  \"traceHash\": \"%016llx\"\n}\n", (unsigned long long)m->traceHash);
 }
 

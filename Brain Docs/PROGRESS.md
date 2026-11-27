@@ -1,15 +1,16 @@
 # Robot progress report
 
 This report covers the work on the robot brain on the branch
-`claude/brain-on-develop`, from the simulator to duels between robots.
+`claude/brain-on-develop`, from the simulator to duels between robots and
+robot players in games against people.
 
 ## Summary
 
 - **Simulator.** `xbolo-sim` plays a robot on a map, alone or against
   opponent robots, more than 100 times faster than real time, and gives the
-  same game for the same seed. 19 scenarios, 48 random islands, a scenario
-  runner and a duel runner test each change. See
-  [Simulator/README.md](../Simulator/README.md).
+  same game for the same seed. It plays open, tournament and strict games.
+  20 scenarios, 48 random islands, a scenario runner and a duel runner test
+  each change. See [Simulator/README.md](../Simulator/README.md).
 - **Interface version 3.** A robot gets what a player sees, as exact numbers:
   the exact angle, speed and heading of the tank, the gun, the builder, the
   lists of pillboxes, bases and players, chat, and the tick. It can send chat
@@ -18,18 +19,24 @@ This report covers the work on the robot brain on the branch
 - **Brain.** The robot captures every base on Everard Island and on 48
   random islands, attacks and captures pillboxes, puts them down to defend
   its bases, shoots through walls on its way, fights enemy tanks, takes a
-  boat to other islands, and builds a boat when it needs one. In duels it
-  now holds clearly more bases than the three earlier robots that the
-  duels test.
+  boat to other islands, and builds a boat when it needs one. The builder
+  gets trees on the way and builds roads and bridges on the slow tiles that
+  the tank crosses most. In open duels the robot holds clearly more bases
+  than the three earlier robots that the duels test.
+- **Robot players.** `xbolo-brain` joins a game over the network as a robot
+  player and records the game. The Robots menu of the app adds robot
+  players to the current game. See
+  [Brain Client/README.md](../Brain%20Client/README.md).
 
 | Test | Original brain | Now |
 |---|---|---|
-| Small scenarios | 0 of 12 pass | 32 of 32 runs pass, in 19 scenarios |
+| Small scenarios | 0 of 12 pass | 40 of 40 runs pass, in 20 scenarios |
 | Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 6 deaths |
-| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 59 pillboxes, 18 deaths |
+| Everard Island, 30 minutes, 24 seeds, open | — | 264 of 264 bases, 183 pillboxes, 87 deaths |
+| Everard Island, 30 minutes, 24 seeds, tournament | — | 264 of 264 bases, 187 pillboxes, 72 deaths |
 | 12 islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, all 12 pass |
-| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 47 of 75 pillboxes, 6 deaths |
-| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 47 of 91 pillboxes, 13 deaths |
+| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 48 of 75 pillboxes, 6 deaths |
+| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 46 of 91 pillboxes, 13 deaths |
 
 The robot captures all 11 bases of Everard Island in a median of 4.3
 minutes.
@@ -55,7 +62,25 @@ clear.
 
 On 128 other seeds, the robot now holds +0.83 ± 0.18 bases per game more
 than the robot with boats and repairs, against +0.16 ± 0.18 before the
-risk changes.
+risk changes. These duels were open games.
+
+### Tournament duels
+
+Most people play tournament games, so the duels are tournament games now.
+In a tournament game a tank spawns with 2 shells for each neutral base, and
+without mines or trees. A death costs more: after the neutral bases are
+gone, the tank spawns without shells and must refuel before it can attack.
+
+| Robot | Opponent | Deaths | Opponent deaths | Bases at the end | Bases held, difference per game |
+|---|---|---|---|---|---|
+| Before roads | With boats and repairs | 506 | 408 | 1453 against 1354 | +0.24 ± 0.17 |
+| Before roads, careful profile with opponents | Before roads | 408 | 415 | 1364 against 1442 | −0.28 ± 0.17 |
+| Now, with roads | Before roads | 453 | 420 | 1427 against 1381 | +0.08 ± 0.15 |
+
+The lead over the robot with boats and repairs is smaller than in open
+games. The fast risk profile still holds more bases than the careful one,
+with almost the same deaths, so it stays. Roads make no clear difference in
+duels.
 
 ## What changed
 
@@ -78,6 +103,25 @@ risk changes.
 - A `hit` event records each hit on the tank, with the distances to the
   nearest enemy tank and to the nearest live pillbox that is not the
   player's. They show what likely fired.
+- `--game-type` and the `gameType` of a scenario play open, tournament or
+  strict games. `everard-tournament` plays Everard Island alone in a
+  tournament game, and `everard-duel` is a tournament game now.
+- The summary counts the ticks of movement on fast, grass, forest and slow
+  terrain, and lists the slow tiles with the most movement.
+- `duel.py` deletes the trace of each duel, because 256 traces take about
+  1.6 GB.
+
+### Robot players
+
+`xbolo-brain` runs the engine's network client in real time, as the app
+does, and steps a robot on each tick. Each robot player is one process,
+because the engine keeps one client in each process. The Robots menu of the
+app has **Add Robot Player**: the app starts `xbolo-brain` from its bundle
+with the address and the password of the current game. The running robot
+players show at the end of the menu with a check mark, and choosing one
+takes it out of the game. Each robot player records its game, with the true
+positions of all tanks, under `~/Library/Application Support/XBolo/Robot
+Games`.
 
 ### Robot interface
 
@@ -96,8 +140,11 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   an estimate of each pillbox's fire interval. See
   [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Walls.** Paths can go through walls, which the tank shoots to rubble.
-- **Builder.** The builder puts captured pillboxes around friendly bases and
-  gets trees.
+- **Builder.** The builder puts captured pillboxes around friendly bases,
+  off roads and off the tiles that the tank uses. It gets trees from forest
+  next to the tank while the tank drives, because a tank spawns without
+  trees in a tournament game. While the tank waits on a base, it builds
+  roads and bridges on the slow tiles nearby that the tank crossed most.
 - **Tank fights.** The brain aims where its shell meets an enemy tank, keeps
   3.5 to 5.5 tiles away, and attacks a hostile base only when no pillbox
   covers it.
@@ -190,6 +237,15 @@ near pillboxes, because the danger cost of a path is low at full armour.
   who is not an ally is in the game. The retreat at 10 armour alone made no
   clear difference: 59 deaths against 57 over all the sets without
   opponents.
+- **Tournament games for duels.** People mostly play tournament games, so
+  duels test tournament games. The scenarios stay open games, because some
+  of them have no trees or no base to refuel on.
+- **Roads for time, not for duels.** In 24 tournament games of 30 minutes
+  alone on Everard Island, roads and trees on the way captured all bases 8%
+  sooner, 187 pillboxes against 177, and put 143 pillboxes down against 124,
+  with 72 deaths against 81. In open games they made no difference to the
+  captures, with 87 deaths against 75, about one standard error. In duels
+  they made no clear difference.
 - **Alone against duels.** A change must not lose in duels, because a real
   game has opponents. The explorer that goes where the most unknown map is
   near made Everard Island 21% faster alone and made no clear difference in
@@ -233,6 +289,17 @@ to 228 and +0.83 ± 0.18 on seeds 229 to 356:
 | Danger weight 1 for paths, not 2 | +0.47, +0.66 | 669, 729 |
 | Retreat at 5 armour, not 10 | +0.73, +0.92 | 692, 717 |
 
+In tournament duels, against the robot with roads before each change:
+
+| Change | Bases held, difference per game | Deaths |
+|---|---|---|
+| Attack a hostile base only with 12 shells, when there is a base to refuel on | −0.05 | 460 |
+| The same with 18 shells | +0.04 | 479 |
+| Leave a base without waiting for mines | −0.02 | 454 |
+
+Without the wait for mines, 24 tournament games of 30 minutes alone had 87
+deaths against 72, so the brain still waits for 20 mines.
+
 The turns to dodge shells removed some tank hits during retreats, but more
 pillbox hits came instead. The retreat at 5 armour is not clearly better
 than at 10 in both tests, it dies more, and one more hit kills the tank. Earlier rejected changes: base
@@ -251,17 +318,16 @@ rule for explored chunks.
   clear difference.
 - **Open sea.** The brain ranks open sea low when it explores. An island
   far out of view takes minutes to find.
-- **Builder.** The builder does not build roads or lay mines. No test
-  damages a friendly pillbox yet, so its repairs are not tested.
+- **Builder.** The builder does not lay mines, build walls or build forts.
+  No test damages a friendly pillbox yet, so its repairs are not tested. In
+  256 duels each robot lost its builder in about 1 game of 10.
+- **Tournament scenarios.** `boat-building` and `pill-open` have no forest,
+  and `walled-base-closed` has no base to refuel on, so they cannot pass in
+  a tournament game.
 - **Older fields.** `tankdirection` and `Tank.direction` round down, and
   `Tank.friendly` is one-sided. Version 3 keeps them for version 2 robots.
 
 ## Next steps
 
-1. Cut the time of retreats, for example with a better choice of the base
-   to refuel on.
-2. Defend bases and pillboxes: come back to a base that an enemy attacks,
-   and test the repairs.
-3. Use the builder for roads and bridges on routes that the tank uses often.
-4. Consider a learned part for tank fights, trained in duels in the
-   simulator.
+[PLAN.md](PLAN.md) lists the next steps: first, learning from games
+against people, forts, and the builders of both sides.

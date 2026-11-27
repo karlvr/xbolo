@@ -151,7 +151,8 @@ traces take about 1.6 GB. `--keep-traces` keeps them.
   runs with the same seed give the same hash. `movingTicks` gives the ticks
   in which the tank moved on each class of terrain: `fast` (road, base, or
   water in a boat), `grass`, `forest` and `slow` (river, swamp, crater and
-  rubble).
+  rubble). `slowTiles` gives the 20 tiles of forest or slow terrain with the
+  most ticks of movement, where roads save the most time.
 - `trace.jsonl`: one line per tick with the position, angle (`a`), heading
   (`h`), speed (`v`), turn rate (`w`), stocks, boat, obstruction, life and the
   keys of the robot (`A`ccelerate, `B`rake, `L`eft, `R`ight, gun `U`p and
