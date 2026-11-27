@@ -106,7 +106,13 @@
 
 #define BUILDERBUILDTIME	(20)
 
-#define CHAINTICKS          (6)
+/* A mine explosion sets off the mines next to it this many ticks later, as
+ * in Mac Bolo, where a chain moves one square each 7 to 9 ticks. */
+#define CHAINTICKS          (8)
+/* A mine takes MINEDAMAGE armour from a tank, or MINEDAMAGENEAR when
+ * MINEDAMAGE would kill it, as in Mac Bolo (3 or 2 armour units of 5). */
+#define MINEDAMAGE          (15)
+#define MINEDAMAGENEAR      (10)
 #define FLOODTICKS          (12)
 #define RESPAWN_TICKS       (300)
 /* A dead tank with more than this many shells and mines together leaves a

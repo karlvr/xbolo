@@ -2757,7 +2757,7 @@ TRY
 
   /* check for damage to tank */
   if (!client.players[client.player].dead && mag2f(sub2f(client.players[client.player].tank, point)) <= 1.0) {
-    client.armour -= 10;
+    client.armour -= client.armour >= MINEDAMAGE ? MINEDAMAGE : MINEDAMAGENEAR;
     client.players[client.player].boat = 0;
 
     /* The tank explodes EXPLODETICKS after its death, as after a shell. */
