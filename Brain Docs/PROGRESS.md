@@ -123,6 +123,28 @@ builds forts only in a game with opponents. Alone, the robot now passes 24 of
 187 and 72 for the racer, and 20 of 24 open games with 197 pillboxes and 91
 deaths, against 183 and 87.
 
+### The wall take
+
+The classic guides take a pillbox from behind walls. In xbolo a wall stops 5
+shells, a friendly pillbox 15, and after 4 hits a pillbox fires every 6
+ticks while a tank fires every 13. So the robot puts one block next to the
+pillbox, on its line of fire to the tank, and fires past it.
+
+| Robot | Alone, tournament: pillboxes, deaths | Alone, open: pillboxes, deaths | Duels against the robot without walls, 10 and 30 minutes |
+|---|---|---|---|
+| Without walls | 197, 76 | 197, 91 | — |
+| Two walls | 157, 72 | 159, 71 | — |
+| One wall | 174, 66 | 192, 65 | −0.00 ± 0.16, +0.06 ± 0.22 |
+| Now: one block on the tank's side, a carried pillbox when there is one | 180, 72 | 195, 69 | −0.01 ± 0.16, +0.03 ± 0.22 |
+
+The games alone are 24 games of 30 minutes on Everard Island. Two walls cost
+a second trip of the builder, and the second wall rarely fits a line that
+the tank's own shells can pass. In small scenarios with one pillbox, the
+block made the take 14% faster on open grass, and in one forest case the
+first sortie killed the pillbox. A firing spot on the far side of the
+pillbox made the tank drive past it, so the plan uses only spots on the
+tank's side.
+
 ### Games against a person
 
 Three games against a person with two or three robot players showed:
@@ -389,8 +411,9 @@ rule for explored chunks.
 - **Builder.** The builder does not lay mines, build walls or build forts.
   No test damages a friendly pillbox yet, so its repairs are not tested. In
   256 duels each robot lost its builder in about 1 game of 10.
-- **Sieges.** A sortie against a pillbox costs much armour. The two-wall
-  take of the classic guides is in progress.
+- **Sieges.** A sortie against a pillbox costs much armour. A block next to
+  the pillbox helps, but an angry pillbox fires about twice as fast as a
+  tank, so even two walls do not give a one-pass take of a full pillbox.
 - **A tank without bases.** In a tournament game such a tank spawns without
   shells and has nowhere to refuel.
 - **Tournament scenarios.** `boat-building` and `pill-open` have no forest,

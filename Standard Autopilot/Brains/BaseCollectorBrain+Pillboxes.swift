@@ -12,6 +12,9 @@ import BoloKit
 /// phase of the attack.
 struct PillAttack {
     enum Phase {
+        /// The tank waits out of range while the builder builds the walls of
+        /// `take`.
+        case buildingWalls(startTick: Int)
         /// The tank drives to `spot`.
         case approaching
         /// The tank stands in range and fires.
@@ -42,10 +45,17 @@ struct PillAttack {
     /// The tile that the tank drives to, to shoot the pillbox.
     var spot: TilePos?
     var phase = Phase.approaching
+    /// The walls that stop the pillbox's shells, when the attack uses them.
+    var take: WallTake?
+    /// True after the brain planned walls for this attack, with or without
+    /// a plan. A plan costs time, so it is made once.
+    var wallsPlanned = false
     /// True while the tank stands in the pillbox's fire.
     var underFire: Bool {
-        if case .approaching = phase { return false }
-        return true
+        switch phase {
+        case .approaching, .buildingWalls: return false
+        case .firing, .ceasing: return true
+        }
     }
 }
 
@@ -129,6 +139,11 @@ extension BaseCollectorBrain {
             return
         }
 
+        if case .buildingWalls(let startTick) = attack.phase {
+            buildWalls(&attack, pill: pill, startTick: startTick, cmd: cmd, gameState: gameState, tankTile: tankTile)
+            return
+        }
+
         let dist = distance(gameState.tankposition, pill.pos.vec2f)
         let otherPillFires = !world.pillsThreatening(tankTile).allSatisfy({ $0.number == pill.number })
         let inPillRange = dist <= WorldModel.pillRange + 0.2
@@ -171,9 +186,12 @@ extension BaseCollectorBrain {
 
         // A shell from a boat explodes on land, so the tank fires from land.
         let onLand = gameState.tankhasboat == 0 && !world.isWaterTile(at: tankTile)
+        // Behind walls, the tank aims past them at a part of the pillbox
+        // tile, not at its centre.
+        let window = attack.take == nil ? nil : world.aimWindow(at: pill.pos, from: gameState.tankposition)
         let canFire = onLand && !otherPillFires
-            && aiming.canReach(tile: pill.pos, from: gameState.tankposition)
-            && world.shellPathIsClear(from: gameState.tankposition, to: pill.pos)
+            && (window != nil || (aiming.canReach(tile: pill.pos, from: gameState.tankposition)
+                                  && world.shellPathIsClear(from: gameState.tankposition, to: pill.pos)))
         let firing: Bool
         if case .firing = attack.phase { firing = true } else { firing = false }
         if !firing && gameState.tankarmor <= Int32(pillAttackMinArmour) - 10 {
@@ -190,17 +208,25 @@ extension BaseCollectorBrain {
             // Stand, turn the gun to the pillbox and fire.
             attack.phase = .firing
             cmd.decelerate = true
-            let diff = normalizeAngle(angleTo(from: gameState.tankposition, to: pill.pos.vec2f) - gameState.tankangle)
-            let turnThreshold = aiming.hitTolerance(distance: dist) / 2
-            if diff > turnThreshold {
-                cmd.left = true
-            } else if diff < -turnThreshold {
-                cmd.right = true
+            if let window = window {
+                if !firing {
+                    NSLog("[Brain] Firing at pillbox %d behind walls: %@, window %.3f", pill.number,
+                          world.wallsProtect(from: gameState.tankposition, pill: pill.pos) ? "protected" : "open", window.halfWidth)
+                }
+                aimThrough(window, cmd: cmd, gameState: gameState)
+            } else {
+                let diff = normalizeAngle(angleTo(from: gameState.tankposition, to: pill.pos.vec2f) - gameState.tankangle)
+                let turnThreshold = aiming.hitTolerance(distance: dist) / 2
+                if diff > turnThreshold {
+                    cmd.left = true
+                } else if diff < -turnThreshold {
+                    cmd.right = true
+                }
+                let aim = aiming.aimAtSolid(tile: pill.pos, gameState: gameState)
+                cmd.gunup = aim.gunup
+                cmd.gundown = aim.gundown
+                cmd.fire = aim.fire
             }
-            let aim = aiming.aimAtSolid(tile: pill.pos, gameState: gameState)
-            cmd.gunup = aim.gunup
-            cmd.gundown = aim.gundown
-            cmd.fire = aim.fire
             // Stop firing while the armour still covers the hits that push
             // the tank out of the reach of the pillbox's shells.
             // Deeper in the range, the tank drives out (see endPillSortie), so
@@ -220,10 +246,25 @@ extension BaseCollectorBrain {
             return
         }
 
+        // Plan walls when one sortie without them cannot kill the pillbox.
+        if !attack.wallsPlanned, attack.spot == nil, wantsWallTake(pill: pill, gameState: gameState) {
+            attack.wallsPlanned = true
+            attack.take = world.wallTake(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
+                                         maxDistance: pillSpotMaxDistance, wallCount: wallTakeWalls)
+        }
+        if let take = attack.take, attack.spot == nil {
+            NSLog("[Brain] Walls for pillbox %d: %d, firing from (%d, %d)", pill.number, take.walls.count, take.spot.x, take.spot.y)
+            attack.spot = take.spot
+            attack.phase = .buildingWalls(startTick: tickCount)
+            currentPath = nil
+            replanCounter = replanInterval
+            return
+        }
+
         // Drive to a firing spot.
         attack.phase = .approaching
         if attack.spot == nil || replanCounter >= replanInterval || currentPath == nil {
-            guard let spot = world.firingSpot(at: pill, near: tankTile,
+            guard let spot = attack.take?.spot ?? world.firingSpot(at: pill, near: tankTile,
                                               minDistance: pillSpotMinDistance, maxDistance: pillSpotMaxDistance),
                   planPathToTarget(from: tankTile, to: spot, breakWalls: true) else {
                 abandonPillAttack(pill)
@@ -254,6 +295,110 @@ extension BaseCollectorBrain {
         } else {
             attack.phase = .ceasing(PillAttack.Cease(tick: gameState.tick, distance: dist, armour: gameState.tankarmor))
         }
+    }
+
+    // MARK: - Walls
+
+    /// The walls that the builder builds for one attack. Each wall stops 5
+    /// shells and costs 2 trees. One wall next to the pillbox is the most
+    /// robust, and a second wall costs another trip of the builder: in 24
+    /// games of 30 minutes alone, two walls captured 157 pillboxes and one
+    /// wall 174.
+    var wallTakeWalls: Int { 1 }
+    /// The steps after which the brain gives up building walls.
+    var wallBuildTimeout: Int { 1500 }
+
+    /// Returns true when the attack on `pill` should use walls: one sortie
+    /// without them cannot kill it, and the tank has a builder and the trees
+    /// for a wall.
+    func wantsWallTake(pill: PillInfo, gameState: GSRobotGameState) -> Bool {
+        return gameState.builderstate != 0 && gameState.tanktrees >= Int32(2 * wallTakeWalls)
+            && pill.armorLevel > expectedSortieHits(interval: pillHeat.fireInterval(of: pill.number))
+    }
+
+    /// Waits out of the range of `pill` while the builder builds the walls of
+    /// the attack, one at a time. When they stand, or when the builder cannot
+    /// build more, the tank drives to its firing spot.
+    func buildWalls(_ attack: inout PillAttack, pill: PillInfo, startTick: Int, cmd: GSRobotCommandState,
+                    gameState: GSRobotGameState, tankTile: TilePos) {
+        guard let take = attack.take else {
+            attack.phase = .approaching
+            return
+        }
+        let missing = take.walls.filter { !world.isShellBlock(at: $0) }
+        let built = take.walls.count - missing.count
+        let outOfTrees = gameState.tanktrees < 2 && gameState.builderstate == 1
+        if missing.isEmpty || tickCount - startTick > wallBuildTimeout || outOfTrees {
+            NSLog("[Brain] %d of %d walls for pillbox %d", built, take.walls.count, pill.number)
+            if built == 0 {
+                attack.take = nil
+                attack.spot = nil
+            }
+            attack.phase = .approaching
+            currentPath = nil
+            replanCounter = replanInterval
+            return
+        }
+        // Wait out of range, on the line from the pillbox through the firing
+        // spot.
+        let staging = take.staging
+        if tankTile.distance(to: staging) > 1 || distance(gameState.tankposition, pill.pos.vec2f) < WorldModel.pillRange + 0.5 {
+            if replanCounter >= replanInterval || currentPath == nil {
+                if !planPathToTarget(from: tankTile, to: staging, breakWalls: false) {
+                    attack.take = nil
+                    attack.spot = nil
+                    attack.phase = .approaching
+                    return
+                }
+            }
+            if let path = currentPath, !path.isEmpty {
+                applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
+            }
+            return
+        }
+        cmd.decelerate = true
+        // A pillbox fires only at tanks, and the tank waits out of its range,
+        // so only an enemy tank endangers the builder.
+        guard gameState.builderstate == 1, cmd.buildercommand == .BUILDERNILL, let wall = missing.first,
+              !world.enemyTanks.contains(where: { distance($0.position, wall.vec2f) < builderEnemyDistance }) else { return }
+        guard world.builderCanWalk(from: gameState.tankposition, to: wall) else {
+            NSLog("[Brain] The builder cannot reach the wall at (%d, %d)", wall.x, wall.y)
+            attack.take = built == 0 ? nil : WallTake(spot: take.spot, walls: take.walls.filter { world.isShellBlock(at: $0) },
+                                                      staging: staging)
+            if built == 0 { attack.spot = nil }
+            attack.phase = .approaching
+            return
+        }
+        // A carried pillbox stops 15 shells, a wall 5.
+        if gameState.tankpillcount > 0 && gameState.tanktrees >= pillTrees && world.canPlacePill(at: wall) {
+            NSLog("[Brain] Builder: blocker pillbox at (%d, %d) for pillbox %d", wall.x, wall.y, pill.number)
+            cmd.buildercommand = .BUILDERPILL
+        } else {
+            NSLog("[Brain] Builder: wall at (%d, %d) for pillbox %d", wall.x, wall.y, pill.number)
+            cmd.buildercommand = .BUILDERWALL
+        }
+        cmd.builderx = Int32(wall.x)
+        cmd.buildery = Int32(wall.y)
+    }
+
+    /// Turns the tank into the middle of `window`, sets the gun range to
+    /// reach the pillbox tile, and fires when the tank points inside the
+    /// window.
+    func aimThrough(_ window: AimWindow, cmd: GSRobotCommandState, gameState: GSRobotGameState) {
+        let diff = normalizeAngle(window.centre - gameState.tankangle)
+        let threshold = max(window.halfWidth / 3, 0.004)
+        if diff > threshold {
+            cmd.left = true
+        } else if diff < -threshold {
+            cmd.right = true
+        }
+        let wantedRange = min(window.entryDistance + 1.0, kMaxRange)
+        if gameState.gunrange < wantedRange - 0.25 {
+            cmd.gunup = true
+        } else if gameState.gunrange > wantedRange + 0.75 {
+            cmd.gundown = true
+        }
+        cmd.fire = abs(diff) < window.halfWidth - 0.003 && gameState.gunrange >= window.entryDistance + 0.15
     }
 
     /// Gives up the attack on `pill` for a while, because the tank cannot

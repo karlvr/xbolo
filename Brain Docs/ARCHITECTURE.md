@@ -30,6 +30,7 @@ The brain has two layers:
 | `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. |
 | `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
 | `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
+| `WallTake.swift` | Plans a wall or a pillbox that stops a pillbox's shells while the tank shoots it, and finds the directions in which the tank's shells pass it. |
 | `Aiming.swift` | Chooses the gun range and the fire key for a target. |
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
@@ -119,6 +120,18 @@ than the fight. So the brain attacks in sorties:
 3. It fires until its armour only just covers the hits that push it out of
    the pillbox's reach. Then it stands still, and the hits push it out.
 4. It refuels and attacks again.
+
+When one sortie cannot kill the pillbox, the brain first puts a block on
+the pillbox's line of fire, next to the pillbox, on the side that faces the
+tank. A pillbox aims at the centre of the tank, so the block stops its
+shells. The tank aims at a part of the pillbox tile where its own shells
+pass the block (`WallTake.swift`). The block is a carried pillbox when the
+tank has one, because it stops 15 shells, or else a wall, which stops 5.
+The tank waits out of range while the builder builds it. After 4 hits a
+pillbox fires about twice as fast as a tank, so one block does not give a
+one-pass take of a full pillbox, but it adds about 4 hits to the sortie.
+The brain plans a block only for a firing spot on its own side of the
+pillbox.
 
 ### Boats
 

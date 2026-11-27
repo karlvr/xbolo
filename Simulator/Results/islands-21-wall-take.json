@@ -1,0 +1,4022 @@
+{
+ "date": "2026-11-28 12:14:05",
+ "results": [
+  {
+   "scenario": "island-01",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-01.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 767,
+     "base": 3
+    },
+    {
+     "tick": 1431,
+     "base": 1
+    },
+    {
+     "tick": 1889,
+     "base": 0
+    },
+    {
+     "tick": 2960,
+     "base": 5
+    },
+    {
+     "tick": 5403,
+     "base": 2
+    },
+    {
+     "tick": 6054,
+     "base": 4
+    }
+   ],
+   "firstCaptureTick": 767,
+   "pills": {
+    "total": 5,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 2,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 10293,
+     "pill": 0
+    },
+    {
+     "tick": 10974,
+     "pill": 2
+    },
+    {
+     "tick": 14155,
+     "pill": 1
+    }
+   ],
+   "deaths": 2,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 516.51,
+   "aliveTicks": 14793,
+   "obstructedTicks": 188,
+   "stalledTicks": 174,
+   "movingTicks": {
+    "fast": 3935,
+    "grass": 7208,
+    "forest": 360,
+    "slow": 193
+   },
+   "slowTiles": [
+    {
+     "x": 112,
+     "y": 129,
+     "class": "slow",
+     "ticks": 104
+    },
+    {
+     "x": 108,
+     "y": 124,
+     "class": "forest",
+     "ticks": 83
+    },
+    {
+     "x": 106,
+     "y": 125,
+     "class": "forest",
+     "ticks": 49
+    },
+    {
+     "x": 107,
+     "y": 124,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 105,
+     "y": 125,
+     "class": "forest",
+     "ticks": 42
+    },
+    {
+     "x": 116,
+     "y": 126,
+     "class": "slow",
+     "ticks": 37
+    },
+    {
+     "x": 104,
+     "y": 125,
+     "class": "forest",
+     "ticks": 31
+    },
+    {
+     "x": 121,
+     "y": 150,
+     "class": "forest",
+     "ticks": 28
+    },
+    {
+     "x": 120,
+     "y": 150,
+     "class": "forest",
+     "ticks": 20
+    },
+    {
+     "x": 108,
+     "y": 123,
+     "class": "forest",
+     "ticks": 19
+    },
+    {
+     "x": 116,
+     "y": 132,
+     "class": "slow",
+     "ticks": 19
+    },
+    {
+     "x": 125,
+     "y": 123,
+     "class": "slow",
+     "ticks": 14
+    },
+    {
+     "x": 117,
+     "y": 148,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 121,
+     "y": 133,
+     "class": "forest",
+     "ticks": 13
+    },
+    {
+     "x": 113,
+     "y": 119,
+     "class": "slow",
+     "ticks": 10
+    },
+    {
+     "x": 126,
+     "y": 131,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 127,
+     "y": 132,
+     "class": "forest",
+     "ticks": 9
+    },
+    {
+     "x": 103,
+     "y": 124,
+     "class": "forest",
+     "ticks": 2
+    },
+    {
+     "x": 106,
+     "y": 124,
+     "class": "forest",
+     "ticks": 2
+    },
+    {
+     "x": 119,
+     "y": 150,
+     "class": "forest",
+     "ticks": 2
+    }
+   ],
+   "traceHash": "67fc66ca6a21bd01"
+  },
+  {
+   "scenario": "island-02",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-02.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 755,
+     "base": 1
+    },
+    {
+     "tick": 1177,
+     "base": 3
+    },
+    {
+     "tick": 2618,
+     "base": 0
+    },
+    {
+     "tick": 3143,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 755,
+   "pills": {
+    "total": 4,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 144.3,
+   "aliveTicks": 15000,
+   "obstructedTicks": 322,
+   "stalledTicks": 206,
+   "movingTicks": {
+    "fast": 1585,
+    "grass": 1192,
+    "forest": 832,
+    "slow": 69
+   },
+   "slowTiles": [
+    {
+     "x": 123,
+     "y": 127,
+     "class": "forest",
+     "ticks": 88
+    },
+    {
+     "x": 123,
+     "y": 128,
+     "class": "forest",
+     "ticks": 82
+    },
+    {
+     "x": 140,
+     "y": 137,
+     "class": "slow",
+     "ticks": 69
+    },
+    {
+     "x": 121,
+     "y": 123,
+     "class": "forest",
+     "ticks": 63
+    },
+    {
+     "x": 122,
+     "y": 124,
+     "class": "forest",
+     "ticks": 59
+    },
+    {
+     "x": 122,
+     "y": 126,
+     "class": "forest",
+     "ticks": 58
+    },
+    {
+     "x": 121,
+     "y": 124,
+     "class": "forest",
+     "ticks": 47
+    },
+    {
+     "x": 123,
+     "y": 125,
+     "class": "forest",
+     "ticks": 47
+    },
+    {
+     "x": 121,
+     "y": 125,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 123,
+     "y": 126,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 122,
+     "y": 134,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 121,
+     "y": 122,
+     "class": "forest",
+     "ticks": 41
+    },
+    {
+     "x": 119,
+     "y": 130,
+     "class": "forest",
+     "ticks": 40
+    },
+    {
+     "x": 147,
+     "y": 136,
+     "class": "forest",
+     "ticks": 34
+    },
+    {
+     "x": 120,
+     "y": 122,
+     "class": "forest",
+     "ticks": 33
+    },
+    {
+     "x": 119,
+     "y": 131,
+     "class": "forest",
+     "ticks": 22
+    },
+    {
+     "x": 122,
+     "y": 128,
+     "class": "forest",
+     "ticks": 20
+    },
+    {
+     "x": 120,
+     "y": 123,
+     "class": "forest",
+     "ticks": 17
+    },
+    {
+     "x": 120,
+     "y": 130,
+     "class": "forest",
+     "ticks": 9
+    },
+    {
+     "x": 120,
+     "y": 132,
+     "class": "forest",
+     "ticks": 9
+    }
+   ],
+   "traceHash": "16675eccce75111e"
+  },
+  {
+   "scenario": "island-03",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-03.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 111,
+     "base": 0
+    },
+    {
+     "tick": 915,
+     "base": 1
+    },
+    {
+     "tick": 1262,
+     "base": 3
+    },
+    {
+     "tick": 1525,
+     "base": 6
+    },
+    {
+     "tick": 1735,
+     "base": 5
+    },
+    {
+     "tick": 1960,
+     "base": 4
+    },
+    {
+     "tick": 2667,
+     "base": 2
+    },
+    {
+     "tick": 3208,
+     "base": 7
+    }
+   ],
+   "firstCaptureTick": 111,
+   "pills": {
+    "total": 2,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 6619,
+     "pill": 1
+    },
+    {
+     "tick": 7692,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 269.58,
+   "aliveTicks": 15000,
+   "obstructedTicks": 136,
+   "stalledTicks": 103,
+   "movingTicks": {
+    "fast": 2554,
+    "grass": 3333,
+    "forest": 65,
+    "slow": 355
+   },
+   "slowTiles": [
+    {
+     "x": 120,
+     "y": 140,
+     "class": "slow",
+     "ticks": 76
+    },
+    {
+     "x": 136,
+     "y": 117,
+     "class": "slow",
+     "ticks": 75
+    },
+    {
+     "x": 143,
+     "y": 115,
+     "class": "slow",
+     "ticks": 74
+    },
+    {
+     "x": 120,
+     "y": 141,
+     "class": "slow",
+     "ticks": 68
+    },
+    {
+     "x": 139,
+     "y": 116,
+     "class": "slow",
+     "ticks": 31
+    },
+    {
+     "x": 119,
+     "y": 130,
+     "class": "forest",
+     "ticks": 24
+    },
+    {
+     "x": 110,
+     "y": 130,
+     "class": "forest",
+     "ticks": 19
+    },
+    {
+     "x": 111,
+     "y": 130,
+     "class": "forest",
+     "ticks": 15
+    },
+    {
+     "x": 121,
+     "y": 142,
+     "class": "slow",
+     "ticks": 14
+    },
+    {
+     "x": 139,
+     "y": 122,
+     "class": "slow",
+     "ticks": 10
+    },
+    {
+     "x": 113,
+     "y": 149,
+     "class": "slow",
+     "ticks": 7
+    },
+    {
+     "x": 112,
+     "y": 131,
+     "class": "forest",
+     "ticks": 3
+    },
+    {
+     "x": 109,
+     "y": 128,
+     "class": "forest",
+     "ticks": 2
+    },
+    {
+     "x": 113,
+     "y": 132,
+     "class": "forest",
+     "ticks": 2
+    }
+   ],
+   "traceHash": "dcff98fc5fde0916"
+  },
+  {
+   "scenario": "island-04",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-04.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 296,
+     "base": 0
+    },
+    {
+     "tick": 606,
+     "base": 2
+    },
+    {
+     "tick": 1005,
+     "base": 5
+    },
+    {
+     "tick": 1584,
+     "base": 7
+    },
+    {
+     "tick": 2502,
+     "base": 3
+    },
+    {
+     "tick": 2786,
+     "base": 1
+    },
+    {
+     "tick": 3065,
+     "base": 4
+    },
+    {
+     "tick": 3391,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 296,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 7469,
+     "pill": 1
+    },
+    {
+     "tick": 8275,
+     "pill": 0
+    },
+    {
+     "tick": 10753,
+     "pill": 2
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 364.42,
+   "aliveTicks": 14851,
+   "obstructedTicks": 145,
+   "stalledTicks": 128,
+   "movingTicks": {
+    "fast": 3459,
+    "grass": 4604,
+    "forest": 220,
+    "slow": 119
+   },
+   "slowTiles": [
+    {
+     "x": 140,
+     "y": 130,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 141,
+     "y": 130,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 143,
+     "y": 130,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 144,
+     "y": 130,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 142,
+     "y": 130,
+     "class": "forest",
+     "ticks": 42
+    },
+    {
+     "x": 138,
+     "y": 127,
+     "class": "slow",
+     "ticks": 40
+    },
+    {
+     "x": 122,
+     "y": 126,
+     "class": "slow",
+     "ticks": 29
+    },
+    {
+     "x": 142,
+     "y": 121,
+     "class": "slow",
+     "ticks": 18
+    },
+    {
+     "x": 120,
+     "y": 135,
+     "class": "slow",
+     "ticks": 15
+    },
+    {
+     "x": 142,
+     "y": 123,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 138,
+     "y": 130,
+     "class": "forest",
+     "ticks": 5
+    },
+    {
+     "x": 144,
+     "y": 122,
+     "class": "slow",
+     "ticks": 4
+    },
+    {
+     "x": 143,
+     "y": 124,
+     "class": "slow",
+     "ticks": 4
+    }
+   ],
+   "traceHash": "fde72d1c72a0bc44"
+  },
+  {
+   "scenario": "island-05",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-05.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 295,
+     "base": 2
+    },
+    {
+     "tick": 635,
+     "base": 3
+    },
+    {
+     "tick": 1105,
+     "base": 4
+    },
+    {
+     "tick": 1812,
+     "base": 1
+    },
+    {
+     "tick": 2180,
+     "base": 0
+    },
+    {
+     "tick": 3071,
+     "base": 5
+    },
+    {
+     "tick": 3991,
+     "base": 7
+    },
+    {
+     "tick": 4392,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 295,
+   "pills": {
+    "total": 2,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 8582,
+     "pill": 0
+    },
+    {
+     "tick": 9740,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 324.05,
+   "aliveTicks": 15000,
+   "obstructedTicks": 58,
+   "stalledTicks": 120,
+   "movingTicks": {
+    "fast": 2704,
+    "grass": 4375,
+    "forest": 391,
+    "slow": 380
+   },
+   "slowTiles": [
+    {
+     "x": 124,
+     "y": 144,
+     "class": "slow",
+     "ticks": 124
+    },
+    {
+     "x": 131,
+     "y": 150,
+     "class": "forest",
+     "ticks": 93
+    },
+    {
+     "x": 131,
+     "y": 148,
+     "class": "forest",
+     "ticks": 92
+    },
+    {
+     "x": 130,
+     "y": 108,
+     "class": "slow",
+     "ticks": 74
+    },
+    {
+     "x": 111,
+     "y": 141,
+     "class": "slow",
+     "ticks": 65
+    },
+    {
+     "x": 130,
+     "y": 146,
+     "class": "forest",
+     "ticks": 65
+    },
+    {
+     "x": 110,
+     "y": 141,
+     "class": "slow",
+     "ticks": 46
+    },
+    {
+     "x": 131,
+     "y": 149,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 124,
+     "y": 134,
+     "class": "slow",
+     "ticks": 38
+    },
+    {
+     "x": 130,
+     "y": 149,
+     "class": "forest",
+     "ticks": 38
+    },
+    {
+     "x": 132,
+     "y": 150,
+     "class": "forest",
+     "ticks": 35
+    },
+    {
+     "x": 113,
+     "y": 139,
+     "class": "slow",
+     "ticks": 15
+    },
+    {
+     "x": 130,
+     "y": 148,
+     "class": "forest",
+     "ticks": 15
+    },
+    {
+     "x": 111,
+     "y": 137,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 133,
+     "y": 151,
+     "class": "forest",
+     "ticks": 8
+    },
+    {
+     "x": 126,
+     "y": 107,
+     "class": "slow",
+     "ticks": 5
+    },
+    {
+     "x": 109,
+     "y": 141,
+     "class": "slow",
+     "ticks": 2
+    },
+    {
+     "x": 112,
+     "y": 141,
+     "class": "slow",
+     "ticks": 2
+    },
+    {
+     "x": 131,
+     "y": 147,
+     "class": "forest",
+     "ticks": 2
+    }
+   ],
+   "traceHash": "2015e4e8b56a0fc9"
+  },
+  {
+   "scenario": "island-06",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-06.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 495,
+     "base": 1
+    },
+    {
+     "tick": 1026,
+     "base": 4
+    },
+    {
+     "tick": 1645,
+     "base": 2
+    },
+    {
+     "tick": 1972,
+     "base": 3
+    },
+    {
+     "tick": 2390,
+     "base": 5
+    },
+    {
+     "tick": 3246,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 495,
+   "pills": {
+    "total": 3,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 8634,
+     "pill": 1
+    },
+    {
+     "tick": 10180,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 320.31,
+   "aliveTicks": 15000,
+   "obstructedTicks": 114,
+   "stalledTicks": 94,
+   "movingTicks": {
+    "fast": 2148,
+    "grass": 4837,
+    "forest": 511,
+    "slow": 269
+   },
+   "slowTiles": [
+    {
+     "x": 123,
+     "y": 125,
+     "class": "slow",
+     "ticks": 101
+    },
+    {
+     "x": 124,
+     "y": 125,
+     "class": "slow",
+     "ticks": 84
+    },
+    {
+     "x": 114,
+     "y": 129,
+     "class": "forest",
+     "ticks": 77
+    },
+    {
+     "x": 114,
+     "y": 130,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 127,
+     "y": 134,
+     "class": "forest",
+     "ticks": 47
+    },
+    {
+     "x": 131,
+     "y": 126,
+     "class": "slow",
+     "ticks": 46
+    },
+    {
+     "x": 125,
+     "y": 135,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 128,
+     "y": 133,
+     "class": "forest",
+     "ticks": 41
+    },
+    {
+     "x": 129,
+     "y": 133,
+     "class": "forest",
+     "ticks": 41
+    },
+    {
+     "x": 126,
+     "y": 134,
+     "class": "forest",
+     "ticks": 41
+    },
+    {
+     "x": 124,
+     "y": 135,
+     "class": "forest",
+     "ticks": 41
+    },
+    {
+     "x": 130,
+     "y": 132,
+     "class": "forest",
+     "ticks": 36
+    },
+    {
+     "x": 105,
+     "y": 133,
+     "class": "forest",
+     "ticks": 29
+    },
+    {
+     "x": 122,
+     "y": 127,
+     "class": "slow",
+     "ticks": 20
+    },
+    {
+     "x": 108,
+     "y": 130,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 129,
+     "y": 132,
+     "class": "forest",
+     "ticks": 12
+    },
+    {
+     "x": 140,
+     "y": 134,
+     "class": "slow",
+     "ticks": 11
+    },
+    {
+     "x": 128,
+     "y": 134,
+     "class": "forest",
+     "ticks": 9
+    },
+    {
+     "x": 126,
+     "y": 135,
+     "class": "forest",
+     "ticks": 9
+    },
+    {
+     "x": 124,
+     "y": 136,
+     "class": "forest",
+     "ticks": 9
+    }
+   ],
+   "traceHash": "0128b163586e4b9f"
+  },
+  {
+   "scenario": "island-07",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-07.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 5,
+    "friendly": 5,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 344,
+     "base": 1
+    },
+    {
+     "tick": 1438,
+     "base": 4
+    },
+    {
+     "tick": 1706,
+     "base": 3
+    },
+    {
+     "tick": 2351,
+     "base": 2
+    },
+    {
+     "tick": 3183,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 344,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 7713,
+     "pill": 0
+    },
+    {
+     "tick": 11981,
+     "pill": 2
+    },
+    {
+     "tick": 12375,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 370.2,
+   "aliveTicks": 15000,
+   "obstructedTicks": 249,
+   "stalledTicks": 158,
+   "movingTicks": {
+    "fast": 1951,
+    "grass": 6246,
+    "forest": 696,
+    "slow": 414
+   },
+   "slowTiles": [
+    {
+     "x": 126,
+     "y": 140,
+     "class": "slow",
+     "ticks": 105
+    },
+    {
+     "x": 136,
+     "y": 125,
+     "class": "forest",
+     "ticks": 95
+    },
+    {
+     "x": 136,
+     "y": 124,
+     "class": "slow",
+     "ticks": 74
+    },
+    {
+     "x": 118,
+     "y": 130,
+     "class": "slow",
+     "ticks": 69
+    },
+    {
+     "x": 120,
+     "y": 131,
+     "class": "slow",
+     "ticks": 61
+    },
+    {
+     "x": 127,
+     "y": 137,
+     "class": "forest",
+     "ticks": 57
+    },
+    {
+     "x": 126,
+     "y": 135,
+     "class": "forest",
+     "ticks": 51
+    },
+    {
+     "x": 137,
+     "y": 126,
+     "class": "forest",
+     "ticks": 50
+    },
+    {
+     "x": 126,
+     "y": 131,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 128,
+     "y": 133,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 135,
+     "y": 125,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 127,
+     "y": 132,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 127,
+     "y": 136,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 125,
+     "y": 134,
+     "class": "forest",
+     "ticks": 37
+    },
+    {
+     "x": 129,
+     "y": 134,
+     "class": "forest",
+     "ticks": 33
+    },
+    {
+     "x": 115,
+     "y": 114,
+     "class": "slow",
+     "ticks": 29
+    },
+    {
+     "x": 120,
+     "y": 122,
+     "class": "slow",
+     "ticks": 20
+    },
+    {
+     "x": 125,
+     "y": 131,
+     "class": "forest",
+     "ticks": 18
+    },
+    {
+     "x": 126,
+     "y": 132,
+     "class": "forest",
+     "ticks": 16
+    },
+    {
+     "x": 127,
+     "y": 133,
+     "class": "forest",
+     "ticks": 16
+    }
+   ],
+   "traceHash": "15a7d1ae5fb6139c"
+  },
+  {
+   "scenario": "island-08",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-08.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 631,
+     "base": 3
+    },
+    {
+     "tick": 1029,
+     "base": 1
+    },
+    {
+     "tick": 1652,
+     "base": 5
+    },
+    {
+     "tick": 2032,
+     "base": 2
+    },
+    {
+     "tick": 2471,
+     "base": 4
+    },
+    {
+     "tick": 3403,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 631,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 7522,
+     "pill": 0
+    },
+    {
+     "tick": 11657,
+     "pill": 1
+    },
+    {
+     "tick": 13028,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 436.64,
+   "aliveTicks": 15000,
+   "obstructedTicks": 40,
+   "stalledTicks": 93,
+   "movingTicks": {
+    "fast": 3187,
+    "grass": 5619,
+    "forest": 1137,
+    "slow": 214
+   },
+   "slowTiles": [
+    {
+     "x": 120,
+     "y": 109,
+     "class": "slow",
+     "ticks": 117
+    },
+    {
+     "x": 112,
+     "y": 120,
+     "class": "forest",
+     "ticks": 75
+    },
+    {
+     "x": 114,
+     "y": 118,
+     "class": "forest",
+     "ticks": 72
+    },
+    {
+     "x": 113,
+     "y": 119,
+     "class": "forest",
+     "ticks": 72
+    },
+    {
+     "x": 115,
+     "y": 117,
+     "class": "forest",
+     "ticks": 71
+    },
+    {
+     "x": 141,
+     "y": 131,
+     "class": "slow",
+     "ticks": 67
+    },
+    {
+     "x": 117,
+     "y": 115,
+     "class": "forest",
+     "ticks": 64
+    },
+    {
+     "x": 117,
+     "y": 117,
+     "class": "forest",
+     "ticks": 59
+    },
+    {
+     "x": 116,
+     "y": 118,
+     "class": "forest",
+     "ticks": 58
+    },
+    {
+     "x": 116,
+     "y": 116,
+     "class": "forest",
+     "ticks": 57
+    },
+    {
+     "x": 115,
+     "y": 119,
+     "class": "forest",
+     "ticks": 57
+    },
+    {
+     "x": 114,
+     "y": 120,
+     "class": "forest",
+     "ticks": 57
+    },
+    {
+     "x": 117,
+     "y": 116,
+     "class": "forest",
+     "ticks": 56
+    },
+    {
+     "x": 116,
+     "y": 117,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 115,
+     "y": 118,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 114,
+     "y": 119,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 113,
+     "y": 120,
+     "class": "forest",
+     "ticks": 51
+    },
+    {
+     "x": 112,
+     "y": 121,
+     "class": "forest",
+     "ticks": 51
+    },
+    {
+     "x": 113,
+     "y": 121,
+     "class": "forest",
+     "ticks": 51
+    },
+    {
+     "x": 141,
+     "y": 130,
+     "class": "slow",
+     "ticks": 30
+    }
+   ],
+   "traceHash": "76afa40834e3a030"
+  },
+  {
+   "scenario": "island-09",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-09.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 257,
+     "base": 0
+    },
+    {
+     "tick": 683,
+     "base": 4
+    },
+    {
+     "tick": 970,
+     "base": 6
+    },
+    {
+     "tick": 1403,
+     "base": 5
+    },
+    {
+     "tick": 2158,
+     "base": 1
+    },
+    {
+     "tick": 3317,
+     "base": 3
+    },
+    {
+     "tick": 3772,
+     "base": 7
+    },
+    {
+     "tick": 4475,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 257,
+   "pills": {
+    "total": 4,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 7806,
+     "pill": 1
+    },
+    {
+     "tick": 9529,
+     "pill": 3
+    },
+    {
+     "tick": 12103,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 407.75,
+   "aliveTicks": 15000,
+   "obstructedTicks": 179,
+   "stalledTicks": 106,
+   "movingTicks": {
+    "fast": 4273,
+    "grass": 4076,
+    "forest": 647,
+    "slow": 148
+   },
+   "slowTiles": [
+    {
+     "x": 115,
+     "y": 125,
+     "class": "forest",
+     "ticks": 118
+    },
+    {
+     "x": 146,
+     "y": 127,
+     "class": "slow",
+     "ticks": 106
+    },
+    {
+     "x": 115,
+     "y": 126,
+     "class": "forest",
+     "ticks": 84
+    },
+    {
+     "x": 109,
+     "y": 117,
+     "class": "forest",
+     "ticks": 63
+    },
+    {
+     "x": 110,
+     "y": 117,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 108,
+     "y": 117,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 109,
+     "y": 118,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 109,
+     "y": 119,
+     "class": "forest",
+     "ticks": 42
+    },
+    {
+     "x": 109,
+     "y": 116,
+     "class": "forest",
+     "ticks": 34
+    },
+    {
+     "x": 116,
+     "y": 122,
+     "class": "slow",
+     "ticks": 32
+    },
+    {
+     "x": 107,
+     "y": 118,
+     "class": "forest",
+     "ticks": 27
+    },
+    {
+     "x": 116,
+     "y": 126,
+     "class": "forest",
+     "ticks": 24
+    },
+    {
+     "x": 108,
+     "y": 118,
+     "class": "forest",
+     "ticks": 19
+    },
+    {
+     "x": 123,
+     "y": 125,
+     "class": "forest",
+     "ticks": 19
+    },
+    {
+     "x": 123,
+     "y": 126,
+     "class": "forest",
+     "ticks": 18
+    },
+    {
+     "x": 114,
+     "y": 139,
+     "class": "forest",
+     "ticks": 16
+    },
+    {
+     "x": 122,
+     "y": 126,
+     "class": "forest",
+     "ticks": 12
+    },
+    {
+     "x": 156,
+     "y": 122,
+     "class": "slow",
+     "ticks": 10
+    },
+    {
+     "x": 111,
+     "y": 130,
+     "class": "forest",
+     "ticks": 8
+    },
+    {
+     "x": 112,
+     "y": 131,
+     "class": "forest",
+     "ticks": 8
+    }
+   ],
+   "traceHash": "62e3c4d85aba27c8"
+  },
+  {
+   "scenario": "island-10",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-10.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 7,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 311,
+     "base": 3
+    },
+    {
+     "tick": 542,
+     "base": 4
+    },
+    {
+     "tick": 805,
+     "base": 1
+    },
+    {
+     "tick": 1103,
+     "base": 0
+    },
+    {
+     "tick": 2270,
+     "base": 6
+    },
+    {
+     "tick": 2664,
+     "base": 5
+    },
+    {
+     "tick": 3792,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 311,
+   "pills": {
+    "total": 5,
+    "friendly": 4,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 9010,
+     "pill": 1
+    },
+    {
+     "tick": 10039,
+     "pill": 4
+    },
+    {
+     "tick": 12706,
+     "pill": 0
+    },
+    {
+     "tick": 14420,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 472.76,
+   "aliveTicks": 15000,
+   "obstructedTicks": 36,
+   "stalledTicks": 166,
+   "movingTicks": {
+    "fast": 4484,
+    "grass": 5726,
+    "forest": 474,
+    "slow": 297
+   },
+   "slowTiles": [
+    {
+     "x": 124,
+     "y": 110,
+     "class": "slow",
+     "ticks": 131
+    },
+    {
+     "x": 125,
+     "y": 128,
+     "class": "forest",
+     "ticks": 68
+    },
+    {
+     "x": 134,
+     "y": 129,
+     "class": "forest",
+     "ticks": 56
+    },
+    {
+     "x": 135,
+     "y": 130,
+     "class": "forest",
+     "ticks": 56
+    },
+    {
+     "x": 128,
+     "y": 110,
+     "class": "slow",
+     "ticks": 55
+    },
+    {
+     "x": 130,
+     "y": 125,
+     "class": "forest",
+     "ticks": 54
+    },
+    {
+     "x": 136,
+     "y": 131,
+     "class": "forest",
+     "ticks": 40
+    },
+    {
+     "x": 125,
+     "y": 135,
+     "class": "forest",
+     "ticks": 33
+    },
+    {
+     "x": 122,
+     "y": 142,
+     "class": "slow",
+     "ticks": 32
+    },
+    {
+     "x": 123,
+     "y": 142,
+     "class": "slow",
+     "ticks": 31
+    },
+    {
+     "x": 130,
+     "y": 123,
+     "class": "forest",
+     "ticks": 28
+    },
+    {
+     "x": 129,
+     "y": 138,
+     "class": "slow",
+     "ticks": 25
+    },
+    {
+     "x": 133,
+     "y": 128,
+     "class": "forest",
+     "ticks": 22
+    },
+    {
+     "x": 125,
+     "y": 129,
+     "class": "forest",
+     "ticks": 19
+    },
+    {
+     "x": 133,
+     "y": 129,
+     "class": "forest",
+     "ticks": 17
+    },
+    {
+     "x": 132,
+     "y": 133,
+     "class": "forest",
+     "ticks": 17
+    },
+    {
+     "x": 104,
+     "y": 134,
+     "class": "slow",
+     "ticks": 15
+    },
+    {
+     "x": 132,
+     "y": 129,
+     "class": "forest",
+     "ticks": 13
+    },
+    {
+     "x": 130,
+     "y": 120,
+     "class": "forest",
+     "ticks": 11
+    },
+    {
+     "x": 138,
+     "y": 128,
+     "class": "forest",
+     "ticks": 11
+    }
+   ],
+   "traceHash": "6ff46dcf8112f744"
+  },
+  {
+   "scenario": "island-11",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-11.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 7,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 359,
+     "base": 0
+    },
+    {
+     "tick": 1080,
+     "base": 6
+    },
+    {
+     "tick": 1385,
+     "base": 4
+    },
+    {
+     "tick": 1903,
+     "base": 5
+    },
+    {
+     "tick": 2244,
+     "base": 3
+    },
+    {
+     "tick": 2494,
+     "base": 1
+    },
+    {
+     "tick": 4456,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 359,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 7950,
+     "pill": 1
+    },
+    {
+     "tick": 8747,
+     "pill": 0
+    },
+    {
+     "tick": 11532,
+     "pill": 2
+    }
+   ],
+   "deaths": 2,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 373.63,
+   "aliveTicks": 14747,
+   "obstructedTicks": 152,
+   "stalledTicks": 135,
+   "movingTicks": {
+    "fast": 3003,
+    "grass": 4943,
+    "forest": 1139,
+    "slow": 40
+   },
+   "slowTiles": [
+    {
+     "x": 134,
+     "y": 116,
+     "class": "forest",
+     "ticks": 58
+    },
+    {
+     "x": 109,
+     "y": 140,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 108,
+     "y": 141,
+     "class": "forest",
+     "ticks": 50
+    },
+    {
+     "x": 136,
+     "y": 120,
+     "class": "forest",
+     "ticks": 48
+    },
+    {
+     "x": 135,
+     "y": 117,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 137,
+     "y": 118,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 138,
+     "y": 119,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 134,
+     "y": 120,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 139,
+     "y": 120,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 133,
+     "y": 115,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 138,
+     "y": 121,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 133,
+     "y": 121,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 131,
+     "y": 115,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 132,
+     "y": 115,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 107,
+     "y": 142,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 130,
+     "y": 115,
+     "class": "forest",
+     "ticks": 42
+    },
+    {
+     "x": 136,
+     "y": 117,
+     "class": "forest",
+     "ticks": 41
+    },
+    {
+     "x": 129,
+     "y": 115,
+     "class": "forest",
+     "ticks": 32
+    },
+    {
+     "x": 132,
+     "y": 120,
+     "class": "forest",
+     "ticks": 32
+    },
+    {
+     "x": 135,
+     "y": 120,
+     "class": "slow",
+     "ticks": 32
+    }
+   ],
+   "traceHash": "c25690d8f6f8c46f"
+  },
+  {
+   "scenario": "island-12",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-12.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 5,
+    "friendly": 5,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 316,
+     "base": 4
+    },
+    {
+     "tick": 566,
+     "base": 2
+    },
+    {
+     "tick": 1080,
+     "base": 0
+    },
+    {
+     "tick": 1901,
+     "base": 1
+    },
+    {
+     "tick": 2179,
+     "base": 3
+    }
+   ],
+   "firstCaptureTick": 316,
+   "pills": {
+    "total": 2,
+    "friendly": 1,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 5460,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 196.99,
+   "aliveTicks": 15000,
+   "obstructedTicks": 71,
+   "stalledTicks": 57,
+   "movingTicks": {
+    "fast": 1019,
+    "grass": 3413,
+    "forest": 12,
+    "slow": 295
+   },
+   "slowTiles": [
+    {
+     "x": 139,
+     "y": 120,
+     "class": "slow",
+     "ticks": 200
+    },
+    {
+     "x": 137,
+     "y": 115,
+     "class": "slow",
+     "ticks": 89
+    },
+    {
+     "x": 113,
+     "y": 134,
+     "class": "forest",
+     "ticks": 12
+    },
+    {
+     "x": 113,
+     "y": 129,
+     "class": "slow",
+     "ticks": 6
+    }
+   ],
+   "traceHash": "d2e025b16ac1eb40"
+  },
+  {
+   "scenario": "island-13",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-13.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 743,
+     "base": 0
+    },
+    {
+     "tick": 1413,
+     "base": 1
+    },
+    {
+     "tick": 2191,
+     "base": 3
+    },
+    {
+     "tick": 3401,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 743,
+   "pills": {
+    "total": 4,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 206.95,
+   "aliveTicks": 15000,
+   "obstructedTicks": 112,
+   "stalledTicks": 106,
+   "movingTicks": {
+    "fast": 1216,
+    "grass": 3341,
+    "forest": 0,
+    "slow": 252
+   },
+   "slowTiles": [
+    {
+     "x": 136,
+     "y": 115,
+     "class": "slow",
+     "ticks": 147
+    },
+    {
+     "x": 124,
+     "y": 144,
+     "class": "slow",
+     "ticks": 29
+    },
+    {
+     "x": 124,
+     "y": 143,
+     "class": "slow",
+     "ticks": 28
+    },
+    {
+     "x": 124,
+     "y": 140,
+     "class": "slow",
+     "ticks": 25
+    },
+    {
+     "x": 124,
+     "y": 139,
+     "class": "slow",
+     "ticks": 12
+    },
+    {
+     "x": 125,
+     "y": 140,
+     "class": "slow",
+     "ticks": 11
+    }
+   ],
+   "traceHash": "44c27e93a3bee16d"
+  },
+  {
+   "scenario": "island-14",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-14.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 401,
+     "base": 1
+    },
+    {
+     "tick": 760,
+     "base": 0
+    },
+    {
+     "tick": 1193,
+     "base": 2
+    },
+    {
+     "tick": 2240,
+     "base": 5
+    },
+    {
+     "tick": 2620,
+     "base": 7
+    },
+    {
+     "tick": 2914,
+     "base": 4
+    },
+    {
+     "tick": 3469,
+     "base": 3
+    },
+    {
+     "tick": 4148,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 401,
+   "pills": {
+    "total": 2,
+    "friendly": 1,
+    "carried": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 5934,
+     "pill": 1
+    },
+    {
+     "tick": 8252,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 261.12,
+   "aliveTicks": 15000,
+   "obstructedTicks": 211,
+   "stalledTicks": 129,
+   "movingTicks": {
+    "fast": 2166,
+    "grass": 3492,
+    "forest": 551,
+    "slow": 359
+   },
+   "slowTiles": [
+    {
+     "x": 127,
+     "y": 134,
+     "class": "slow",
+     "ticks": 154
+    },
+    {
+     "x": 124,
+     "y": 124,
+     "class": "slow",
+     "ticks": 79
+    },
+    {
+     "x": 122,
+     "y": 124,
+     "class": "forest",
+     "ticks": 74
+    },
+    {
+     "x": 133,
+     "y": 137,
+     "class": "slow",
+     "ticks": 69
+    },
+    {
+     "x": 120,
+     "y": 121,
+     "class": "forest",
+     "ticks": 58
+    },
+    {
+     "x": 118,
+     "y": 117,
+     "class": "forest",
+     "ticks": 50
+    },
+    {
+     "x": 117,
+     "y": 118,
+     "class": "forest",
+     "ticks": 49
+    },
+    {
+     "x": 119,
+     "y": 120,
+     "class": "forest",
+     "ticks": 48
+    },
+    {
+     "x": 123,
+     "y": 124,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 117,
+     "y": 120,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 118,
+     "y": 120,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 119,
+     "y": 116,
+     "class": "forest",
+     "ticks": 42
+    },
+    {
+     "x": 116,
+     "y": 120,
+     "class": "forest",
+     "ticks": 30
+    },
+    {
+     "x": 134,
+     "y": 142,
+     "class": "slow",
+     "ticks": 26
+    },
+    {
+     "x": 135,
+     "y": 125,
+     "class": "slow",
+     "ticks": 22
+    },
+    {
+     "x": 120,
+     "y": 114,
+     "class": "forest",
+     "ticks": 21
+    },
+    {
+     "x": 118,
+     "y": 116,
+     "class": "forest",
+     "ticks": 11
+    },
+    {
+     "x": 117,
+     "y": 117,
+     "class": "forest",
+     "ticks": 11
+    },
+    {
+     "x": 116,
+     "y": 118,
+     "class": "forest",
+     "ticks": 11
+    },
+    {
+     "x": 120,
+     "y": 130,
+     "class": "slow",
+     "ticks": 9
+    }
+   ],
+   "traceHash": "9dbca6f2816bd6a3"
+  },
+  {
+   "scenario": "island-15",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-15.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 378,
+     "base": 1
+    },
+    {
+     "tick": 744,
+     "base": 2
+    },
+    {
+     "tick": 1443,
+     "base": 3
+    },
+    {
+     "tick": 2434,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 378,
+   "pills": {
+    "total": 2,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 6708,
+     "pill": 0
+    },
+    {
+     "tick": 9459,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 322.77,
+   "aliveTicks": 15000,
+   "obstructedTicks": 34,
+   "stalledTicks": 77,
+   "movingTicks": {
+    "fast": 2000,
+    "grass": 4596,
+    "forest": 873,
+    "slow": 130
+   },
+   "slowTiles": [
+    {
+     "x": 137,
+     "y": 128,
+     "class": "forest",
+     "ticks": 123
+    },
+    {
+     "x": 136,
+     "y": 127,
+     "class": "forest",
+     "ticks": 109
+    },
+    {
+     "x": 135,
+     "y": 126,
+     "class": "forest",
+     "ticks": 106
+    },
+    {
+     "x": 134,
+     "y": 125,
+     "class": "forest",
+     "ticks": 95
+    },
+    {
+     "x": 137,
+     "y": 129,
+     "class": "forest",
+     "ticks": 77
+    },
+    {
+     "x": 137,
+     "y": 125,
+     "class": "slow",
+     "ticks": 75
+    },
+    {
+     "x": 137,
+     "y": 127,
+     "class": "forest",
+     "ticks": 61
+    },
+    {
+     "x": 137,
+     "y": 126,
+     "class": "forest",
+     "ticks": 56
+    },
+    {
+     "x": 135,
+     "y": 127,
+     "class": "forest",
+     "ticks": 55
+    },
+    {
+     "x": 136,
+     "y": 128,
+     "class": "forest",
+     "ticks": 55
+    },
+    {
+     "x": 134,
+     "y": 126,
+     "class": "forest",
+     "ticks": 54
+    },
+    {
+     "x": 119,
+     "y": 130,
+     "class": "slow",
+     "ticks": 32
+    },
+    {
+     "x": 135,
+     "y": 125,
+     "class": "forest",
+     "ticks": 30
+    },
+    {
+     "x": 124,
+     "y": 130,
+     "class": "forest",
+     "ticks": 28
+    },
+    {
+     "x": 136,
+     "y": 126,
+     "class": "forest",
+     "ticks": 17
+    },
+    {
+     "x": 137,
+     "y": 117,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 126,
+     "y": 128,
+     "class": "slow",
+     "ticks": 7
+    },
+    {
+     "x": 124,
+     "y": 129,
+     "class": "slow",
+     "ticks": 6
+    },
+    {
+     "x": 149,
+     "y": 140,
+     "class": "forest",
+     "ticks": 6
+    },
+    {
+     "x": 141,
+     "y": 133,
+     "class": "slow",
+     "ticks": 1
+    }
+   ],
+   "traceHash": "a06ed6657c3b2667"
+  },
+  {
+   "scenario": "island-16",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-16.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 125,
+     "base": 1
+    },
+    {
+     "tick": 623,
+     "base": 0
+    },
+    {
+     "tick": 1406,
+     "base": 2
+    },
+    {
+     "tick": 2486,
+     "base": 3
+    }
+   ],
+   "firstCaptureTick": 125,
+   "pills": {
+    "total": 2,
+    "friendly": 1,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 6550,
+     "pill": 1
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 267.92,
+   "aliveTicks": 14896,
+   "obstructedTicks": 58,
+   "stalledTicks": 53,
+   "movingTicks": {
+    "fast": 2098,
+    "grass": 3555,
+    "forest": 12,
+    "slow": 70
+   },
+   "slowTiles": [
+    {
+     "x": 130,
+     "y": 138,
+     "class": "slow",
+     "ticks": 33
+    },
+    {
+     "x": 131,
+     "y": 119,
+     "class": "slow",
+     "ticks": 30
+    },
+    {
+     "x": 143,
+     "y": 119,
+     "class": "forest",
+     "ticks": 12
+    },
+    {
+     "x": 130,
+     "y": 139,
+     "class": "slow",
+     "ticks": 7
+    }
+   ],
+   "traceHash": "ee4ef93f91c285f6"
+  },
+  {
+   "scenario": "island-17",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-17.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 405,
+     "base": 1
+    },
+    {
+     "tick": 773,
+     "base": 3
+    },
+    {
+     "tick": 1260,
+     "base": 5
+    },
+    {
+     "tick": 2037,
+     "base": 2
+    },
+    {
+     "tick": 2332,
+     "base": 4
+    },
+    {
+     "tick": 2808,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 405,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 5608,
+     "pill": 0
+    },
+    {
+     "tick": 6566,
+     "pill": 1
+    },
+    {
+     "tick": 8360,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 255.77,
+   "aliveTicks": 15000,
+   "obstructedTicks": 76,
+   "stalledTicks": 143,
+   "movingTicks": {
+    "fast": 2326,
+    "grass": 3631,
+    "forest": 0,
+    "slow": 42
+   },
+   "slowTiles": [
+    {
+     "x": 127,
+     "y": 113,
+     "class": "slow",
+     "ticks": 13
+    },
+    {
+     "x": 128,
+     "y": 134,
+     "class": "slow",
+     "ticks": 11
+    },
+    {
+     "x": 126,
+     "y": 114,
+     "class": "slow",
+     "ticks": 10
+    },
+    {
+     "x": 121,
+     "y": 144,
+     "class": "slow",
+     "ticks": 8
+    }
+   ],
+   "traceHash": "ce2dbde137d12b95"
+  },
+  {
+   "scenario": "island-18",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-18.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 7,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 338,
+     "base": 6
+    },
+    {
+     "tick": 602,
+     "base": 3
+    },
+    {
+     "tick": 1019,
+     "base": 4
+    },
+    {
+     "tick": 1369,
+     "base": 5
+    },
+    {
+     "tick": 2020,
+     "base": 2
+    },
+    {
+     "tick": 2330,
+     "base": 0
+    },
+    {
+     "tick": 3020,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 338,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 5646,
+     "pill": 0
+    },
+    {
+     "tick": 6939,
+     "pill": 1
+    },
+    {
+     "tick": 8320,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 252.76,
+   "aliveTicks": 15000,
+   "obstructedTicks": 22,
+   "stalledTicks": 86,
+   "movingTicks": {
+    "fast": 2498,
+    "grass": 3233,
+    "forest": 107,
+    "slow": 39
+   },
+   "slowTiles": [
+    {
+     "x": 131,
+     "y": 128,
+     "class": "forest",
+     "ticks": 52
+    },
+    {
+     "x": 105,
+     "y": 135,
+     "class": "slow",
+     "ticks": 32
+    },
+    {
+     "x": 128,
+     "y": 122,
+     "class": "forest",
+     "ticks": 28
+    },
+    {
+     "x": 139,
+     "y": 148,
+     "class": "forest",
+     "ticks": 20
+    },
+    {
+     "x": 125,
+     "y": 115,
+     "class": "slow",
+     "ticks": 7
+    },
+    {
+     "x": 138,
+     "y": 149,
+     "class": "forest",
+     "ticks": 4
+    },
+    {
+     "x": 132,
+     "y": 128,
+     "class": "forest",
+     "ticks": 3
+    }
+   ],
+   "traceHash": "ac689a56516bd5f7"
+  },
+  {
+   "scenario": "island-19",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-19.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 459,
+     "base": 0
+    },
+    {
+     "tick": 761,
+     "base": 1
+    },
+    {
+     "tick": 1442,
+     "base": 6
+    },
+    {
+     "tick": 2032,
+     "base": 2
+    },
+    {
+     "tick": 2342,
+     "base": 3
+    },
+    {
+     "tick": 2793,
+     "base": 7
+    },
+    {
+     "tick": 3442,
+     "base": 4
+    },
+    {
+     "tick": 4854,
+     "base": 5
+    }
+   ],
+   "firstCaptureTick": 459,
+   "pills": {
+    "total": 5,
+    "friendly": 2,
+    "carried": 2,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 8958,
+     "pill": 3
+    },
+    {
+     "tick": 9521,
+     "pill": 2
+    },
+    {
+     "tick": 12343,
+     "pill": 4
+    },
+    {
+     "tick": 14790,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 477.55,
+   "aliveTicks": 15000,
+   "obstructedTicks": 25,
+   "stalledTicks": 157,
+   "movingTicks": {
+    "fast": 5115,
+    "grass": 5230,
+    "forest": 270,
+    "slow": 335
+   },
+   "slowTiles": [
+    {
+     "x": 122,
+     "y": 141,
+     "class": "slow",
+     "ticks": 111
+    },
+    {
+     "x": 123,
+     "y": 145,
+     "class": "slow",
+     "ticks": 62
+    },
+    {
+     "x": 135,
+     "y": 119,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 134,
+     "y": 117,
+     "class": "forest",
+     "ticks": 43
+    },
+    {
+     "x": 135,
+     "y": 117,
+     "class": "forest",
+     "ticks": 36
+    },
+    {
+     "x": 111,
+     "y": 146,
+     "class": "slow",
+     "ticks": 36
+    },
+    {
+     "x": 136,
+     "y": 117,
+     "class": "forest",
+     "ticks": 35
+    },
+    {
+     "x": 108,
+     "y": 130,
+     "class": "forest",
+     "ticks": 34
+    },
+    {
+     "x": 135,
+     "y": 118,
+     "class": "forest",
+     "ticks": 31
+    },
+    {
+     "x": 106,
+     "y": 119,
+     "class": "slow",
+     "ticks": 25
+    },
+    {
+     "x": 123,
+     "y": 141,
+     "class": "slow",
+     "ticks": 19
+    },
+    {
+     "x": 123,
+     "y": 142,
+     "class": "slow",
+     "ticks": 19
+    },
+    {
+     "x": 123,
+     "y": 144,
+     "class": "slow",
+     "ticks": 19
+    },
+    {
+     "x": 109,
+     "y": 130,
+     "class": "forest",
+     "ticks": 18
+    },
+    {
+     "x": 136,
+     "y": 118,
+     "class": "forest",
+     "ticks": 15
+    },
+    {
+     "x": 137,
+     "y": 117,
+     "class": "slow",
+     "ticks": 12
+    },
+    {
+     "x": 141,
+     "y": 133,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 107,
+     "y": 127,
+     "class": "slow",
+     "ticks": 8
+    },
+    {
+     "x": 112,
+     "y": 132,
+     "class": "forest",
+     "ticks": 7
+    },
+    {
+     "x": 103,
+     "y": 125,
+     "class": "forest",
+     "ticks": 6
+    }
+   ],
+   "traceHash": "04b112c7b1b3f49b"
+  },
+  {
+   "scenario": "island-20",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-20.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 260,
+     "base": 1
+    },
+    {
+     "tick": 795,
+     "base": 0
+    },
+    {
+     "tick": 1596,
+     "base": 3
+    },
+    {
+     "tick": 1970,
+     "base": 6
+    },
+    {
+     "tick": 2259,
+     "base": 7
+    },
+    {
+     "tick": 3132,
+     "base": 4
+    },
+    {
+     "tick": 3414,
+     "base": 5
+    },
+    {
+     "tick": 5370,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 260,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 8941,
+     "pill": 1
+    },
+    {
+     "tick": 9979,
+     "pill": 0
+    },
+    {
+     "tick": 13111,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 441.55,
+   "aliveTicks": 15000,
+   "obstructedTicks": 24,
+   "stalledTicks": 136,
+   "movingTicks": {
+    "fast": 4051,
+    "grass": 5459,
+    "forest": 262,
+    "slow": 288
+   },
+   "slowTiles": [
+    {
+     "x": 143,
+     "y": 120,
+     "class": "slow",
+     "ticks": 66
+    },
+    {
+     "x": 121,
+     "y": 134,
+     "class": "forest",
+     "ticks": 57
+    },
+    {
+     "x": 120,
+     "y": 133,
+     "class": "forest",
+     "ticks": 47
+    },
+    {
+     "x": 120,
+     "y": 132,
+     "class": "forest",
+     "ticks": 45
+    },
+    {
+     "x": 122,
+     "y": 135,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 110,
+     "y": 126,
+     "class": "slow",
+     "ticks": 41
+    },
+    {
+     "x": 115,
+     "y": 125,
+     "class": "slow",
+     "ticks": 38
+    },
+    {
+     "x": 127,
+     "y": 110,
+     "class": "slow",
+     "ticks": 33
+    },
+    {
+     "x": 123,
+     "y": 135,
+     "class": "forest",
+     "ticks": 32
+    },
+    {
+     "x": 142,
+     "y": 118,
+     "class": "slow",
+     "ticks": 28
+    },
+    {
+     "x": 115,
+     "y": 123,
+     "class": "slow",
+     "ticks": 26
+    },
+    {
+     "x": 134,
+     "y": 116,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 140,
+     "y": 121,
+     "class": "slow",
+     "ticks": 14
+    },
+    {
+     "x": 117,
+     "y": 121,
+     "class": "slow",
+     "ticks": 12
+    },
+    {
+     "x": 116,
+     "y": 123,
+     "class": "slow",
+     "ticks": 11
+    },
+    {
+     "x": 109,
+     "y": 130,
+     "class": "slow",
+     "ticks": 10
+    },
+    {
+     "x": 124,
+     "y": 127,
+     "class": "slow",
+     "ticks": 8
+    },
+    {
+     "x": 125,
+     "y": 136,
+     "class": "forest",
+     "ticks": 7
+    },
+    {
+     "x": 135,
+     "y": 114,
+     "class": "forest",
+     "ticks": 6
+    },
+    {
+     "x": 121,
+     "y": 133,
+     "class": "forest",
+     "ticks": 4
+    }
+   ],
+   "traceHash": "895771066142a36e"
+  },
+  {
+   "scenario": "island-21",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-21.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 166,
+     "base": 3
+    },
+    {
+     "tick": 594,
+     "base": 6
+    },
+    {
+     "tick": 1261,
+     "base": 7
+    },
+    {
+     "tick": 1573,
+     "base": 5
+    },
+    {
+     "tick": 2325,
+     "base": 4
+    },
+    {
+     "tick": 2875,
+     "base": 0
+    },
+    {
+     "tick": 3160,
+     "base": 1
+    },
+    {
+     "tick": 4306,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 166,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 8212,
+     "pill": 0
+    },
+    {
+     "tick": 9626,
+     "pill": 1
+    },
+    {
+     "tick": 11062,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 348.79,
+   "aliveTicks": 15000,
+   "obstructedTicks": 43,
+   "stalledTicks": 142,
+   "movingTicks": {
+    "fast": 4188,
+    "grass": 3495,
+    "forest": 457,
+    "slow": 231
+   },
+   "slowTiles": [
+    {
+     "x": 145,
+     "y": 133,
+     "class": "slow",
+     "ticks": 99
+    },
+    {
+     "x": 121,
+     "y": 120,
+     "class": "forest",
+     "ticks": 74
+    },
+    {
+     "x": 137,
+     "y": 116,
+     "class": "slow",
+     "ticks": 54
+    },
+    {
+     "x": 125,
+     "y": 114,
+     "class": "forest",
+     "ticks": 53
+    },
+    {
+     "x": 123,
+     "y": 117,
+     "class": "forest",
+     "ticks": 47
+    },
+    {
+     "x": 122,
+     "y": 118,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 121,
+     "y": 119,
+     "class": "forest",
+     "ticks": 46
+    },
+    {
+     "x": 124,
+     "y": 115,
+     "class": "forest",
+     "ticks": 44
+    },
+    {
+     "x": 124,
+     "y": 116,
+     "class": "forest",
+     "ticks": 39
+    },
+    {
+     "x": 138,
+     "y": 118,
+     "class": "slow",
+     "ticks": 37
+    },
+    {
+     "x": 126,
+     "y": 113,
+     "class": "forest",
+     "ticks": 29
+    },
+    {
+     "x": 136,
+     "y": 130,
+     "class": "slow",
+     "ticks": 15
+    },
+    {
+     "x": 123,
+     "y": 116,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 122,
+     "y": 117,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 121,
+     "y": 118,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 120,
+     "y": 119,
+     "class": "forest",
+     "ticks": 14
+    },
+    {
+     "x": 138,
+     "y": 115,
+     "class": "slow",
+     "ticks": 12
+    },
+    {
+     "x": 130,
+     "y": 121,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 125,
+     "y": 115,
+     "class": "forest",
+     "ticks": 8
+    },
+    {
+     "x": 119,
+     "y": 120,
+     "class": "forest",
+     "ticks": 8
+    }
+   ],
+   "traceHash": "62689335538e4da7"
+  },
+  {
+   "scenario": "island-22",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-22.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 1274,
+     "base": 0
+    },
+    {
+     "tick": 2185,
+     "base": 2
+    },
+    {
+     "tick": 2499,
+     "base": 3
+    },
+    {
+     "tick": 2856,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 1274,
+   "pills": {
+    "total": 2,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 5231,
+     "pill": 1
+    },
+    {
+     "tick": 7214,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 248.7,
+   "aliveTicks": 15000,
+   "obstructedTicks": 26,
+   "stalledTicks": 82,
+   "movingTicks": {
+    "fast": 2608,
+    "grass": 2691,
+    "forest": 155,
+    "slow": 20
+   },
+   "slowTiles": [
+    {
+     "x": 128,
+     "y": 124,
+     "class": "forest",
+     "ticks": 40
+    },
+    {
+     "x": 133,
+     "y": 126,
+     "class": "forest",
+     "ticks": 37
+    },
+    {
+     "x": 133,
+     "y": 125,
+     "class": "forest",
+     "ticks": 34
+    },
+    {
+     "x": 123,
+     "y": 113,
+     "class": "forest",
+     "ticks": 15
+    },
+    {
+     "x": 124,
+     "y": 116,
+     "class": "slow",
+     "ticks": 11
+    },
+    {
+     "x": 134,
+     "y": 126,
+     "class": "forest",
+     "ticks": 9
+    },
+    {
+     "x": 124,
+     "y": 128,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 121,
+     "y": 113,
+     "class": "forest",
+     "ticks": 8
+    },
+    {
+     "x": 121,
+     "y": 114,
+     "class": "forest",
+     "ticks": 5
+    },
+    {
+     "x": 132,
+     "y": 124,
+     "class": "forest",
+     "ticks": 5
+    },
+    {
+     "x": 135,
+     "y": 127,
+     "class": "forest",
+     "ticks": 2
+    }
+   ],
+   "traceHash": "cd62e072db866162"
+  },
+  {
+   "scenario": "island-23",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-23.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 305,
+     "base": 2
+    },
+    {
+     "tick": 801,
+     "base": 4
+    },
+    {
+     "tick": 1565,
+     "base": 3
+    },
+    {
+     "tick": 2131,
+     "base": 5
+    },
+    {
+     "tick": 3042,
+     "base": 1
+    },
+    {
+     "tick": 3285,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 305,
+   "pills": {
+    "total": 3,
+    "friendly": 3,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 7981,
+     "pill": 1
+    },
+    {
+     "tick": 8935,
+     "pill": 0
+    },
+    {
+     "tick": 12160,
+     "pill": 2
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 374.0,
+   "aliveTicks": 15000,
+   "obstructedTicks": 93,
+   "stalledTicks": 126,
+   "movingTicks": {
+    "fast": 2571,
+    "grass": 5951,
+    "forest": 24,
+    "slow": 183
+   },
+   "slowTiles": [
+    {
+     "x": 112,
+     "y": 138,
+     "class": "slow",
+     "ticks": 121
+    },
+    {
+     "x": 116,
+     "y": 137,
+     "class": "slow",
+     "ticks": 43
+    },
+    {
+     "x": 132,
+     "y": 138,
+     "class": "forest",
+     "ticks": 19
+    },
+    {
+     "x": 114,
+     "y": 145,
+     "class": "slow",
+     "ticks": 10
+    },
+    {
+     "x": 128,
+     "y": 140,
+     "class": "slow",
+     "ticks": 9
+    },
+    {
+     "x": 129,
+     "y": 141,
+     "class": "forest",
+     "ticks": 4
+    },
+    {
+     "x": 132,
+     "y": 142,
+     "class": "forest",
+     "ticks": 1
+    }
+   ],
+   "traceHash": "46084ef909adc5c6"
+  },
+  {
+   "scenario": "island-24",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-24.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 549,
+     "base": 2
+    },
+    {
+     "tick": 854,
+     "base": 3
+    },
+    {
+     "tick": 2009,
+     "base": 0
+    },
+    {
+     "tick": 2291,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 549,
+   "pills": {
+    "total": 4,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "gameType": "open",
+   "distance": 130.14,
+   "aliveTicks": 14896,
+   "obstructedTicks": 339,
+   "stalledTicks": 77,
+   "movingTicks": {
+    "fast": 776,
+    "grass": 2188,
+    "forest": 0,
+    "slow": 280
+   },
+   "slowTiles": [
+    {
+     "x": 137,
+     "y": 119,
+     "class": "slow",
+     "ticks": 174
+    },
+    {
+     "x": 132,
+     "y": 137,
+     "class": "slow",
+     "ticks": 75
+    },
+    {
+     "x": 133,
+     "y": 139,
+     "class": "slow",
+     "ticks": 21
+    },
+    {
+     "x": 133,
+     "y": 137,
+     "class": "slow",
+     "ticks": 6
+    },
+    {
+     "x": 131,
+     "y": 138,
+     "class": "slow",
+     "ticks": 4
+    }
+   ],
+   "traceHash": "3470c96b8aa7b07a"
+  }
+ ]
+}

@@ -564,7 +564,7 @@ class WorldModel {
     }
 
     /// Returns true when a shell from a tank on land explodes on `tile`.
-    private func stopsLandShell(_ tile: GSTileType) -> Bool {
+    func stopsLandShell(_ tile: GSTileType) -> Bool {
         switch tile {
         case .wallTile, .damagedWallTile, .forestTile, .minedForestTile, .boatTile, .hostileBaseTile:
             return true
