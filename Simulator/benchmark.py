@@ -11,6 +11,9 @@ The benchmark has these parts:
             the deaths.
   robust    The scenarios in Scenarios/ and the islands in Islands/: the runs
             that pass their expectations.
+  barrage   Training Barrage in Maps/ alone, 4 seeds, in open games of 30
+            minutes: the neutral pillboxes held at 10, 20 and 30 minutes,
+            and the deaths.
   opponents With --opponent, tournament duels of 10 and 30 minutes and
             four-player games against each opponent robot: the mean
             difference per game of the bases held. This part takes about
@@ -20,7 +23,7 @@ The tool saves the results to Results/benchmark-<date>-<commit>.json, so
 that later runs can be compared with them.
 
 Usage:
-  Simulator/benchmark.py [--robot PATH] [--opponent PATH ...] [--parts speed,takes,robust]
+  Simulator/benchmark.py [--robot PATH] [--opponent PATH ...] [--parts speed,takes,robust,barrage]
 """
 import argparse
 import concurrent.futures
@@ -35,6 +38,11 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 EVERARD = os.path.join(ROOT, "Shared", "Resources", "Everard Island.bmap")
+BARRAGE = os.path.join(HERE, "Maps", "Training Barrage.map")
+# The positions of the 4 pillboxes of the first player on Training Barrage.
+# They are the given protection and do not count as targets.
+BARRAGE_PROTECTION = {(125, 72), (142, 73), (144, 103), (126, 105)}
+BARRAGE_MINUTES = (10, 20, 30)
 TICKS_PER_MINUTE = 3000
 
 
@@ -160,6 +168,48 @@ def robust(sim, robot, out_dir, jobs):
     return report
 
 
+def barrage_held(run_dir):
+    """Returns the neutral pillboxes held at each of BARRAGE_MINUTES, from the
+    events of a run. The pillboxes of BARRAGE_PROTECTION do not count. A
+    carried pillbox counts as held."""
+    targets, owners, held = {}, {}, {}
+    pending = list(BARRAGE_MINUTES)
+    with open(os.path.join(run_dir, "events.jsonl")) as f:
+        for line in f:
+            e = json.loads(line)
+            if e["event"] != "pill":
+                continue
+            while pending and e["tick"] > pending[0] * TICKS_PER_MINUTE:
+                held[pending[0]] = sum(o in ("friendly", "carried") for o in owners.values())
+                pending.pop(0)
+            if e.get("initial") and (e["x"], e["y"]) not in BARRAGE_PROTECTION:
+                targets[e["pill"]] = True
+            if e["pill"] in targets:
+                owners[e["pill"]] = e["owner"]
+    for minute in pending:
+        held[minute] = sum(o in ("friendly", "carried") for o in owners.values())
+    return {minute: held[minute] for minute in BARRAGE_MINUTES}, len(targets)
+
+
+def barrage(sim, robot, out_dir, jobs, seeds=(1, 2, 3, 4)):
+    """Training Barrage alone: the neutral pillboxes held at 10, 20 and 30 minutes, and the deaths."""
+
+    def play(seed):
+        run_dir = os.path.join(out_dir, f"barrage-{seed}")
+        args = ["--map", BARRAGE, "--game-type", "open", "--ticks", str(30 * TICKS_PER_MINUTE), "--seed", str(seed)]
+        if robot:
+            args += ["--robot", robot]
+        summary = run_sim(sim, args, run_dir)
+        held, count = barrage_held(run_dir)
+        return {"seed": seed, "held": {str(m): n for m, n in held.items()}, "deaths": summary["deaths"], "pillCount": count}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        runs = list(pool.map(play, seeds))
+    total = {str(m): sum(r["held"][str(m)] for r in runs) for m in BARRAGE_MINUTES}
+    return {"runs": runs, "total": total, "deaths": sum(r["deaths"] for r in runs),
+            "pillCount": runs[0]["pillCount"] if runs else 0}
+
+
 def opponents(sim, robot, opponent_paths, out_dir, jobs):
     """Duels and four-player games against each opponent: the held difference per game."""
     report = {}
@@ -216,6 +266,13 @@ def print_report(report):
         print("\nRobustness:")
         for name, r in report["robust"].items():
             print(f"  {name:<10} {r['passed']}/{r['runs']} pass, {r['deaths']} deaths")
+    if "barrage" in report:
+        b = report["barrage"]
+        print(f"\nTraining Barrage alone, open games, neutral pillboxes held (of {b['pillCount']}):")
+        print(f"  {'seed':<6} " + " ".join(f"{f'at {m} min':>9}" for m in BARRAGE_MINUTES) + f" {'deaths':>7}")
+        for r in b["runs"]:
+            print(f"  {r['seed']:<6} " + " ".join(f"{r['held'][str(m)]:>9}" for m in BARRAGE_MINUTES) + f" {r['deaths']:>7}")
+        print(f"  {'total':<6} " + " ".join(f"{b['total'][str(m)]:>9}" for m in BARRAGE_MINUTES) + f" {b['deaths']:>7}")
     if "opponents" in report:
         print("\nAgainst opponents, bases held, difference per game:")
         for name, o in report["opponents"].items():
@@ -227,7 +284,7 @@ def main():
     p.add_argument("--sim", help="the xbolo-sim tool (default: build it with build.sh)")
     p.add_argument("--robot", help="the robot bundle (default: the Standard Autopilot next to the tool)")
     p.add_argument("--opponent", action="append", default=[], help="an opponent robot bundle; repeat for more")
-    p.add_argument("--parts", default="speed,takes,robust", help="the parts to run (default: speed,takes,robust)")
+    p.add_argument("--parts", default="speed,takes,robust,barrage", help="the parts to run (default: speed,takes,robust,barrage)")
     p.add_argument("--seeds", type=int, default=24, help="the seeds of the speed part (default 24)")
     p.add_argument("--out", help="the folder for the runs (default: a new temporary folder)")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="the number of runs at the same time")
@@ -249,6 +306,8 @@ def main():
         report["takes"] = takes(sim, args.robot, out_dir, args.jobs)
     if "robust" in parts:
         report["robust"] = robust(sim, args.robot, out_dir, args.jobs)
+    if "barrage" in parts:
+        report["barrage"] = barrage(sim, args.robot, out_dir, args.jobs)
     if "opponents" in parts:
         report["opponents"] = opponents(sim, args.robot, args.opponent, out_dir, args.jobs)
     print_report(report)

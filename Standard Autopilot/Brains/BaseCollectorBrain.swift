@@ -208,6 +208,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Update world model
         world.update(from: gameState)
         threatWatch.update(world: world, tank: gameState.tankposition, step: tickCount)
+        posture = Posture.choose(hasOpponents: world.hasOpponents, threats: threatWatch, at: tickCount)
+        world.risk = posture.risk
         pillHeat.update(pills: world.pills, tick: gameState.tick)
         world.hotPills = pillHeat.pills(firingFasterThan: hotPillInterval)
 
@@ -376,17 +378,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var failedRoads: Set<TilePos> = []
     /// How often the tank drove onto each tile on foot in this game.
     var traffic = TileTraffic()
-    /// The time of the last threat from other players.
+    /// The times of the last threats from other players.
     var threatWatch = ThreatWatch()
+    /// The stance that the brain chose at the last step.
+    var posture = Posture.alone
     /// The tiles of pillboxes that the brain could not attack, and the step
     /// count before which it does not try again.
     var pillRetryAfter: [TilePos: Int] = [:]
 
-    /// True when the brain plays only to prove its speed: no other player has
-    /// been a threat for a while, or there is none. Then it builds no forts
-    /// and keeps a carried pillbox to block the shells of the next pillbox
-    /// that it attacks.
-    var provingMode: Bool { threatWatch.isQuiet(at: tickCount) }
     /// The tiles where the tank spawned. The game spawns the tank at the
     /// starts of the map, in a boat.
     var spawnPoints: Set<TilePos> = []

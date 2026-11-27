@@ -22,7 +22,7 @@ extension BaseCollectorBrain {
     // MARK: - Builder
 
     /// The friendly pillboxes that the builder puts around each base.
-    var pillsPerBase: Int { 2 }
+    var pillsPerBase: Int { posture.pillsPerBase }
     /// The trees below which the builder gets more from forest nearby.
     var treeReserve: Int32 { 20 }
     /// The trees for one pillbox.
@@ -104,9 +104,12 @@ extension BaseCollectorBrain {
     private func useBuilderOnBase(_ base: BaseInfo, cmd: GSRobotCommandState, gameState: GSRobotGameState,
                                   tankTile: TilePos) {
         let position = gameState.tankposition
-        // In the proving mode, the tank keeps one pillbox to block the
+        // In quick expansion, the tank keeps one pillbox to block the
         // shells of the next pillbox that it attacks.
-        if gameState.tankpillcount > (provingMode ? 1 : 0) && gameState.tanktrees >= pillTrees,
+        // A blocker helps only while a live hostile pillbox is left to take.
+        let keepsBlocker = posture.keepsBlocker
+            && world.pills.contains { $0.ownership == .hostile && $0.armorLevel > 0 }
+        if gameState.tankpillcount > (keepsBlocker ? 1 : 0) && gameState.tanktrees >= pillTrees,
            let spot = pillSpot(around: base, fort: fortBase(near: tankTile)) {
             NSLog("[Brain] Builder: pillbox at (%d, %d)", spot.x, spot.y)
             builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)

@@ -34,6 +34,8 @@ The brain has two layers:
 | `Aiming.swift` | Chooses the gun range and the fire key for a target. |
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
+| `ThreatWatch.swift` | Keeps the steps of the last enemy tank within 30 tiles and the last loss of a friendly base. |
+| `Posture.swift` | Chooses the strategy (quick expansion or attrition) and the care (careful or fast) from the threats. |
 
 ### Base Collector brain
 
@@ -73,12 +75,30 @@ tank fires at an enemy tank in its line of fire. The brain attacks a hostile
 base only when no live hostile pillbox covers it, because a hit on a base
 heats its owner's pillboxes near it.
 
-The brain takes more risk in a game with opponents. A respawn gives full
-stocks after 3 seconds, so in a race for bases a long trip to a base or a
-long detour costs more than the risk of a death. With opponents, the brain
-retreats at 10 armour, which still takes two hits, and a damaged tank fears
-pillboxes at most twice as much as an undamaged one. Alone, it retreats at
-15 armour, and a damaged tank fears pillboxes up to 8 times as much.
+The brain chooses a posture in each step, on two axes (`Posture`). The
+strategy is quick expansion or attrition. The care is careful or fast.
+
+- With no opponent in the game, the posture is quick expansion and careful.
+  An opponent is a connected player who is not an ally.
+- With opponents, the care is always fast.
+- With opponents, the strategy is quick expansion when no enemy tank was
+  within 30 tiles for 1 minute and no friendly base was lost for 2 minutes.
+  Otherwise it is attrition. The start of a game with opponents counts as a
+  threat, so the brain plays attrition until it has been quiet.
+
+Quick expansion takes pillboxes fast. The tank keeps one carried pillbox to
+block shells, and it puts 1 pillbox at each friendly base. It builds no fort.
+Attrition builds forts (4 pillboxes at each base of the fort group, delivery
+of carried pillboxes to the fort, angry pillboxes) and puts 2 pillboxes at
+the other bases.
+
+The care sets the risk profile. A respawn gives full stocks after 3 seconds,
+so in a race for bases a long trip to a base or a long detour costs more than
+the risk of a death. With fast care, the brain retreats at 10 armour, which
+still takes two hits, and a damaged tank fears pillboxes at most twice as much
+as an undamaged one. With careful care, it retreats at 15 armour, and a
+damaged tank fears pillboxes up to 8 times as much. Alone, the fast profile
+doubles the deaths, so the careful profile stays.
 
 When the tank stops moving while it drives, the brain gives up its goal and
 closes the tile that stopped it to paths: a hostile base for a minute, or
@@ -175,7 +195,7 @@ the range of hostile pillboxes or within 10 tiles of an enemy tank.
 
 ### Forts
 
-In a game with opponents, the brain builds a fort: the friendly base with
+In attrition, the brain builds a fort: the friendly base with
 the most friendly bases within 10 tiles, and those bases. The builder puts
 up to 4 pillboxes around each base of the fort, and 2 around other bases.
 Each pillbox is 2 to 3 tiles from its base, so the pillboxes of one base
@@ -189,8 +209,8 @@ its fire interval, also a hit by its owner. So when an enemy tank is in the
 range of a friendly pillbox that fires slowly, the brain shoots that pillbox
 until it fires each 12 ticks, and the builder repairs it later.
 
-Without opponents, the brain does not build forts: they cost time and
-defend against nobody.
+In quick expansion, the brain does not build forts: they cost time and
+defend against nobody who is near.
 
 ### Walls
 

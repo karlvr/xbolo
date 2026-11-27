@@ -129,6 +129,9 @@ only 2 shells and no base to refuel on.
 - The pillbox takes in `Takes/`: one or two neutral pillboxes on open grass,
   near forest and beside a river, and the time of each capture.
 - The scenarios and the islands: the runs that pass.
+- Training Barrage in `Maps/`, alone, 4 seeds, in open games of 30
+  minutes: the neutral pillboxes held at 10, 20 and 30 minutes, and the
+  deaths. The 4 pillboxes of the first player do not count.
 - With `--opponent PATH`, tournament duels of 10 and 30 minutes and
   four-player games against each opponent. This part takes about 25
   minutes for each opponent.
@@ -138,8 +141,11 @@ Simulator/benchmark.py
 Simulator/benchmark.py --opponent "path/to/old.xbolorobot"
 ```
 
-The first three parts take about 2 minutes. The tool saves the results to
+The first four parts take about 2 minutes. The tool saves the results to
 `Results/benchmark-<date>-<commit>.json`.
+
+`Maps/` holds maps from outside this project. `Maps/README.md` gives the
+source and the license of each map.
 
 ## Duels
 

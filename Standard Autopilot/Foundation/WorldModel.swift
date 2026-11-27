@@ -216,15 +216,19 @@ class WorldModel {
     /// seen. A pillbox that a tank carries does not count. While this is
     /// more than 0, exploration can find more targets.
     private(set) var unseenTargets = 0
-    /// The risk that the brain takes: more when a player who is not an ally
-    /// is in the game.
-    private(set) var risk = RiskProfile.alone
+    /// The risk that the brain takes. The owner of the world model sets it,
+    /// and `armourFactor` follows it.
+    var risk = RiskProfile.alone
     /// True when a player who is not an ally is in the game.
     private(set) var hasOpponents = false
     /// How much more the brain fears pillbox fire than at full armour: 1 at
     /// full armour (40), 4 at 10 armour, and at most the highest factor of
     /// `risk`.
-    private(set) var armourFactor: Float = 1
+    var armourFactor: Float {
+        min(Float(kMaxArmor) / Float(max(tankArmour, 5)), risk.maxArmourFactor)
+    }
+    /// The armour of the tank at the last update.
+    private var tankArmour: Int32 = Int32(kMaxArmor)
 
     private var tiles: UnsafeMutablePointer<GSTileType>?
 
@@ -251,8 +255,7 @@ class WorldModel {
         hasBoat = gameState.tankhasboat != 0
         let playerList = UnsafeBufferPointer(start: gameState.players, count: Int(gameState.playerscount))
         hasOpponents = playerList.contains { $0.connected && !$0.allied }
-        risk = hasOpponents ? .withOpponents : .alone
-        armourFactor = min(Float(kMaxArmor) / Float(max(gameState.tankarmor, 5)), risk.maxArmourFactor)
+        tankArmour = gameState.tankarmor
 
         bases.removeAll()
         pills.removeAll()

@@ -2,27 +2,31 @@
 //  ThreatWatch.swift
 //  Standard Autopilot
 //
-//  Keeps the time of the last threat from other players.
+//  Keeps the times of the last threats from other players.
 //
 
 import Foundation
 
-/// Keeps the time of the last threat from other players: a tank of a player
-/// who is not an ally near the tank, or a friendly base that changed owner.
+/// Keeps the steps of the last two kinds of threat from other players: an
+/// enemy tank within `sightDistance` of the tank, and a friendly base that
+/// changed owner. An enemy tank is a tank of a player who is not an ally.
 ///
-/// Use `isQuiet(at:)` to choose between competitive play and play that only
-/// proves the robot's speed: without opponents the game is always quiet. In a
-/// game with opponents, the start counts as a threat, so the robot plays
-/// competitively until it has seen `quietSteps` steps without a threat. Call
-/// `update` once for each game state.
+/// Call `update` once for each game state. Read the time since each kind of
+/// threat with `stepsSinceEnemy(at:)` and `stepsSinceBaseLoss(at:)`. In a game
+/// without opponents there is no threat, so both readings are nil. In a game
+/// with opponents, the first update counts as both kinds of threat, because
+/// the positions of the opponents are not known yet.
 struct ThreatWatch {
-    /// The distance from the tank within which an enemy tank is a threat.
-    static let nearDistance: Float = 20
-    /// The steps without a threat after which the game is quiet: 2 minutes.
-    static let quietSteps = 6000
+    /// The distance in tiles from the tank within which an enemy tank counts
+    /// as a threat.
+    static let sightDistance: Float = 30
 
-    /// The step of the last threat, or nil when there was none.
-    private var lastThreatStep: Int?
+    /// The step of the last enemy tank within `sightDistance`, or nil when
+    /// there was none.
+    private var lastEnemyStep: Int?
+    /// The step of the last loss of a friendly base, or nil when there was
+    /// none.
+    private var lastBaseLossStep: Int?
     /// The friendly bases at the last update, by number.
     private var friendlyBases: Set<Int> = []
     /// True after the first update in a game with opponents.
@@ -36,19 +40,26 @@ struct ThreatWatch {
         guard world.hasOpponents else { return }
         if !sawOpponents {
             sawOpponents = true
-            lastThreatStep = step
+            lastEnemyStep = step
+            lastBaseLossStep = step
         }
-        let enemyNear = world.enemyTanks.contains { distance($0.position, tank) <= Self.nearDistance }
-        let baseLost = !friendlyBases.subtracting(bases).isEmpty
-        if enemyNear || baseLost {
-            lastThreatStep = step
+        if world.enemyTanks.contains(where: { distance($0.position, tank) <= Self.sightDistance }) {
+            lastEnemyStep = step
+        }
+        if !friendlyBases.subtracting(bases).isEmpty {
+            lastBaseLossStep = step
         }
     }
 
-    /// Returns true when no other player has been a threat for
-    /// `quietSteps` steps before `step`.
-    func isQuiet(at step: Int) -> Bool {
-        guard let last = lastThreatStep else { return true }
-        return step - last >= Self.quietSteps
+    /// Returns the steps from the last enemy tank within `sightDistance` to
+    /// `step`, or nil when there was none.
+    func stepsSinceEnemy(at step: Int) -> Int? {
+        return lastEnemyStep.map { step - $0 }
+    }
+
+    /// Returns the steps from the last loss of a friendly base to `step`, or
+    /// nil when there was none.
+    func stepsSinceBaseLoss(at step: Int) -> Int? {
+        return lastBaseLossStep.map { step - $0 }
     }
 }
