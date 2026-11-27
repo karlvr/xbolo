@@ -1,0 +1,11 @@
+{
+  "description": "Play Everard Island against one opponent robot for 10 minutes: capture at least 3 bases with at most 5 deaths.",
+  "mapFile": "../../Shared/Resources/Everard Island.bmap",
+  "ticks": 30000,
+  "opponents": 1,
+  "seeds": [1, 2, 3, 4],
+  "expect": {
+    "captures": 3,
+    "maxDeaths": 5
+  }
+}

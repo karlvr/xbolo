@@ -3,9 +3,12 @@
 //  XBolo Sim
 //
 //  Runs one XBolo game without a window and faster than real time. One robot
-//  plays alone on a map. The server, the client and the robot run on one
-//  thread, one tick at a time, so a seed gives the same game every time.
-//  The tool writes a trace of each tick, a list of events and a summary.
+//  plays on a map, alone or against opponent robots. The server, the client
+//  and the robot run on one thread, one tick at a time, so a seed gives the
+//  same game every time. Each opponent runs in its own process, because the
+//  engine keeps the client in a global structure, and steps when this
+//  process tells it to. The tool writes a trace of each tick, a list of
+//  events and a summary for the first robot.
 //
 
 #import <Foundation/Foundation.h>
@@ -25,6 +28,8 @@
 
 #include <mach-o/dyld.h>
 #include <poll.h>
+#include <spawn.h>
+#include <sys/wait.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <sys/socket.h>
@@ -46,6 +51,16 @@ typedef struct {
     // The centre and radius of the tiles to print at the end, or a radius
     // of -1 for none.
     int dumpX, dumpY, dumpRadius;
+    // The number of opponent robots, or -1 for the scenario's number, and
+    // their bundle, or NULL for the robot of the first player.
+    int opponents;
+    const char *opponentRobotPath;
+    // In client mode, the process runs one opponent on the file
+    // descriptors of its control socket, datagram socket, tick pipe and done
+    // pipe, and logs to logPath.
+    BOOL clientMode;
+    int clientFds[4];
+    const char *logPath;
 } SimOptions;
 
 static void SimUsage(void)
@@ -63,12 +78,15 @@ static void SimUsage(void)
             "  --frames N        write a picture around the tank every N ticks to DIR/frames\n"
             "  --name NAME       the player name (default Robot)\n"
             "  --dump-tiles X,Y,R  print the tiles that the player saw within R tiles of\n"
-            "                    (X, Y) at the end, in the characters of text maps\n");
+            "                    (X, Y) at the end, in the characters of text maps\n"
+            "  --opponents N     play against N opponent robots (default: the scenario's\n"
+            "                    number, or 0)\n"
+            "  --opponent-robot PATH  the opponents' robot bundle (default: the robot)\n");
 }
 
 static SimOptions SimParseOptions(int argc, const char *argv[])
 {
-    SimOptions o = { NULL, NULL, NULL, NULL, "Robot", 1, 0, 1, 0, 0, 0, -1 };
+    SimOptions o = { NULL, NULL, NULL, NULL, "Robot", 1, 0, 1, 0, 0, 0, -1, -1, NULL, NO, { -1, -1, -1, -1 }, NULL };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -82,8 +100,16 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
         else if (strcmp(a, "--name") == 0 && v) { o.playerName = v; i++; }
         else if (strcmp(a, "--frames") == 0 && v) { o.framesEvery = MAX(0, atoi(v)); i++; }
         else if (strcmp(a, "--dump-tiles") == 0 && v && sscanf(v, "%d,%d,%d", &o.dumpX, &o.dumpY, &o.dumpRadius) == 3) { i++; }
+        else if (strcmp(a, "--opponents") == 0 && v) { o.opponents = MAX(0, MIN(MAX_PLAYERS - 1, atoi(v))); i++; }
+        else if (strcmp(a, "--opponent-robot") == 0 && v) { o.opponentRobotPath = v; i++; }
+        else if (strcmp(a, "--client-mode") == 0 && v &&
+                 sscanf(v, "%d,%d,%d,%d", &o.clientFds[0], &o.clientFds[1], &o.clientFds[2], &o.clientFds[3]) == 4) {
+            o.clientMode = YES; i++;
+        }
+        else if (strcmp(a, "--log") == 0 && v) { o.logPath = v; i++; }
         else { SimUsage(); exit(2); }
     }
+    if (o.clientMode) return o;
     if (!o.mapPath == !o.scenarioPath) { SimUsage(); exit(2); }
     return o;
 }
@@ -251,14 +277,71 @@ static void *SimJoinThread(void *arg)
 
 // MARK: - Lockstep
 
-static int gServerFds[2];
+// The server's ends of the control sockets of all players and of its
+// datagram socket.
+static int gServerFds[MAX_PLAYERS + 1];
+static int gServerFdCount;
+// The client's control and datagram sockets.
 static int gClientFds[2];
 
-// Returns true when one of two sockets has data to read.
-static BOOL SimReadable(const int fds[2])
+// Returns true when one of `count` sockets has data to read.
+static BOOL SimReadable(const int *fds, int count)
 {
-    struct pollfd p[2] = { { fds[0], POLLIN, 0 }, { fds[1], POLLIN, 0 } };
-    return poll(p, 2, 0) > 0 && ((p[0].revents | p[1].revents) & POLLIN);
+    struct pollfd p[MAX_PLAYERS + 1];
+    for (int i = 0; i < count; i++) p[i] = (struct pollfd){ fds[i], POLLIN, 0 };
+    if (poll(p, count, 0) <= 0) return NO;
+    for (int i = 0; i < count; i++) if (p[i].revents & POLLIN) return YES;
+    return NO;
+}
+
+// MARK: - Opponents and datagrams
+
+// The local datagram socket of the server serves no relay, so this process
+// relays the tank updates: it gives each client's datagrams to the server and
+// to every other client.
+static int gServerFeed = -1;                 // this process's end of the server's datagram socket
+static int gRelayFds[MAX_PLAYERS];           // this process's end of each client's datagram socket
+static int gRelayCount;
+
+// An opponent robot in its own process.
+typedef struct {
+    pid_t pid;
+    int tick;   // the pipe that tells the opponent to step
+    int done;   // the pipe on which the opponent reports a finished step
+} SimOpponent;
+static SimOpponent gOpponents[MAX_PLAYERS];
+static int gOpponentCount;
+
+// Relays the datagrams that client `from` sent since the last call.
+static void SimRelay(int from)
+{
+    uint8_t packet[8192];
+    for (;;) {
+        ssize_t n = recv(gRelayFds[from], packet, sizeof(packet), MSG_DONTWAIT);
+        if (n <= 0) break;
+        send(gServerFeed, packet, (size_t)n, 0);
+        for (int i = 0; i < gRelayCount; i++) {
+            if (i != from) send(gRelayFds[i], packet, (size_t)n, MSG_DONTWAIT);
+        }
+    }
+}
+
+// Writes one byte to `fd` and fails when it cannot.
+static void SimSignal(int fd, char c)
+{
+    if (write(fd, &c, 1) != 1) {
+        fprintf(stderr, "xbolo-sim: an opponent stopped\n");
+        exit(1);
+    }
+}
+
+// Returns the next byte from `fd`, or 0 at the end of the pipe.
+static char SimAwait(int fd)
+{
+    char c = 0;
+    ssize_t n;
+    do { n = read(fd, &c, 1); } while (n == -1 && errno == EINTR);
+    return n == 1 ? c : 0;
 }
 
 // Handles all the I/O that waits for the server: reads until its sockets are
@@ -269,7 +352,7 @@ static void SimPollServer(void)
     int passes = 0;
     do {
         if (serverpollio(&zero) == -1) SimFail("serverpollio");
-    } while (SimReadable(gServerFds) && ++passes < 64);
+    } while (SimReadable(gServerFds, gServerFdCount) && ++passes < 64);
 }
 
 static void SimPollClient(void)
@@ -283,7 +366,7 @@ static void SimPollClient(void)
             fprintf(gErrors ?: stderr, "xbolo-sim: the client stopped (%d)\n", status);
             exit(1);
         }
-    } while (SimReadable(gClientFds) && ++passes < 64);
+    } while (SimReadable(gClientFds, 2) && ++passes < 64);
 }
 
 static void SimSetBuffers(int fd)
@@ -291,6 +374,104 @@ static void SimSetBuffers(int fd)
     int size = 256 * 1024;
     setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
     setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
+}
+
+// Starts opponent number `index` in its own process, adds it to the game
+// and waits until it has joined. The game clock does not move meanwhile.
+static void SimStartOpponent(int index, const SimOptions *o, const char *robotPath)
+{
+    int cntl[2], dgram[2], tickPipe[2], donePipe[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, cntl)) SimFail("socketpair");
+    if (socketpair(AF_UNIX, SOCK_DGRAM, 0, dgram)) SimFail("socketpair");
+    if (pipe(tickPipe) || pipe(donePipe)) SimFail("pipe");
+    for (int i = 0; i < 2; i++) { SimSetBuffers(cntl[i]); SimSetBuffers(dgram[i]); }
+    // The opponent must not get this process's ends, or it keeps its own
+    // tick pipe open.
+    int ours[] = { cntl[0], dgram[0], tickPipe[1], donePipe[0] };
+    for (int i = 0; i < 4; i++) fcntl(ours[i], F_SETFD, FD_CLOEXEC);
+    if (serveraddlocalplayer(cntl[0])) SimFail("serveraddlocalplayer");
+    gServerFds[gServerFdCount++] = cntl[0];
+    gRelayFds[gRelayCount++] = dgram[0];
+
+    char executable[PATH_MAX];
+    uint32_t size = sizeof(executable);
+    if (_NSGetExecutablePath(executable, &size)) SimFail("_NSGetExecutablePath");
+    char fds[64], seed[32], name[MAXNAME], log[PATH_MAX];
+    snprintf(fds, sizeof(fds), "%d,%d,%d,%d", cntl[1], dgram[1], tickPipe[0], donePipe[1]);
+    snprintf(seed, sizeof(seed), "%u", o->seed * 7919u + (uint32_t)index);
+    snprintf(name, sizeof(name), "Robot %d", index + 1);
+    const char *argv[] = { executable, "--client-mode", fds, "--robot", robotPath, "--name", name, "--seed", seed,
+                           o->outDir ? "--log" : NULL, log, NULL };
+    if (o->outDir) snprintf(log, sizeof(log), "%s/opponent-%d.log", o->outDir, index);
+    extern char **environ;
+    pid_t pid;
+    if (posix_spawn(&pid, executable, NULL, NULL, (char *const *)argv, environ)) SimFail("posix_spawn");
+    close(cntl[1]); close(dgram[1]); close(tickPipe[0]); close(donePipe[1]);
+
+    // The join waits for the server, so pump the server until the opponent
+    // reports that it has joined.
+    for (;;) {
+        struct pollfd p = { donePipe[0], POLLIN, 0 };
+        if (poll(&p, 1, 0) > 0) break;
+        struct timeval wait = { 0, 1000 };
+        if (serverpollio(&wait) == -1) SimFail("serverpollio");
+    }
+    if (SimAwait(donePipe[0]) != 'J') SimFail("opponent join");
+    gOpponents[gOpponentCount++] = (SimOpponent){ pid, tickPipe[1], donePipe[0] };
+}
+
+// Lets each opponent take its step of the tick, in order, and relays the
+// datagrams of each.
+static void SimStepOpponents(void)
+{
+    for (int i = 0; i < gOpponentCount; i++) {
+        SimSignal(gOpponents[i].tick, 'T');
+        if (SimAwait(gOpponents[i].done) != 'D') {
+            fprintf(gErrors ?: stderr, "xbolo-sim: opponent %d stopped\n", i + 1);
+            exit(1);
+        }
+        SimRelay(i + 1);
+    }
+}
+
+// Ends the opponent processes.
+static void SimStopOpponents(void)
+{
+    for (int i = 0; i < gOpponentCount; i++) {
+        SimSignal(gOpponents[i].tick, 'Q');
+        close(gOpponents[i].tick);
+    }
+    for (int i = 0; i < gOpponentCount; i++) waitpid(gOpponents[i].pid, NULL, 0);
+}
+
+// Runs one opponent in this process: its client and robot take one step each
+// time the tick pipe gives a byte, and report on the done pipe.
+static int SimRunOpponent(const SimOptions *o)
+{
+    if (!freopen(o->logPath ?: "/dev/null", "w", stderr)) return 1;
+    if (initbolo(SimSetPlayerStatus, SimSetPillStatus, SimSetBaseStatus, SimSetTankStatus,
+                 SimPlaySound, SimPrintMessage, SimJoinProgress, SimLoopUpdate)) SimFail("initbolo");
+    srandom(o->seed);
+    gClientFds[0] = o->clientFds[0];
+    gClientFds[1] = o->clientFds[1];
+    if (startclientlocal(o->clientFds[0], o->clientFds[1], o->playerName, NULL)) SimFail("startclientlocal");
+    if (joinclientlocal()) SimFail("join");
+    if (clientrecvpending()) SimFail("clientrecvpending");
+    gRobot = [GSRobot robotWithURL: [NSURL fileURLWithPath: @(o->robotPath)]];
+    NSError *error = nil;
+    if (!gRobot || ![gRobot loadSynchronousWithError: &error]) SimFail("opponent robot");
+    SimSignal(o->clientFds[3], 'J');
+    while (SimAwait(o->clientFds[2]) == 'T') {
+        @autoreleasepool {
+            SimPollClient();
+            gPendingCommand = nil;
+            if (clienttick()) SimFail("clienttick");
+            if (gPendingCommand) [gRobot applyCommand: gPendingCommand];
+            SimPollClient();
+        }
+        SimSignal(o->clientFds[3], 'D');
+    }
+    return 0;
 }
 
 // MARK: - Metrics
@@ -480,7 +661,7 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
         fprintf(f, "%s{\"tick\": %d, \"pill\": %d}", i ? ", " : "", gPillCaptureTicks[i], gPillCapturePills[i]);
     }
     fprintf(f, "],\n");
-    fprintf(f, "  \"deaths\": %d,\n  \"kills\": %d,\n", deaths, kills);
+    fprintf(f, "  \"deaths\": %d,\n  \"kills\": %d,\n  \"opponents\": %d,\n", deaths, kills, gOpponentCount);
     fprintf(f, "  \"distance\": %.2f,\n  \"aliveTicks\": %d,\n  \"obstructedTicks\": %d,\n  \"stalledTicks\": %d,\n",
             m->distance, m->aliveTicks, m->obstructedTicks, m->stalledTicks);
     fprintf(f, "  \"traceHash\": \"%016llx\"\n}\n", (unsigned long long)m->traceHash);
@@ -610,6 +791,7 @@ int main(int argc, const char *argv[])
 
     @autoreleasepool {
         SimOptions o = SimParseOptions(argc, argv);
+        if (o.clientMode) return SimRunOpponent(&o);
 
         if (o.outDir) {
             mkdir(o.outDir, 0755);
@@ -625,12 +807,20 @@ int main(int argc, const char *argv[])
         // initbolo seeds random() from the system; use the seed of the run.
         srandom(o.seed);
 
-        int cntl[2], dgram[2];
+        // The server's datagram socket is fed by the relay (feed), and the
+        // client's datagram socket leads to the relay (dgram).
+        int cntl[2], dgram[2], feed[2];
         if (socketpair(AF_UNIX, SOCK_STREAM, 0, cntl)) SimFail("socketpair");
         if (socketpair(AF_UNIX, SOCK_DGRAM, 0, dgram)) SimFail("socketpair");
-        for (int i = 0; i < 2; i++) { SimSetBuffers(cntl[i]); SimSetBuffers(dgram[i]); }
-        gServerFds[0] = cntl[0]; gServerFds[1] = dgram[0];
+        if (socketpair(AF_UNIX, SOCK_DGRAM, 0, feed)) SimFail("socketpair");
+        for (int i = 0; i < 2; i++) { SimSetBuffers(cntl[i]); SimSetBuffers(dgram[i]); SimSetBuffers(feed[i]); }
+        gServerFds[0] = cntl[0]; gServerFds[1] = feed[0]; gServerFdCount = 2;
         gClientFds[0] = cntl[1]; gClientFds[1] = dgram[1];
+        gServerFeed = feed[1];
+        gRelayFds[0] = dgram[0]; gRelayCount = 1;
+        // Opponent processes must not get the sockets of this process.
+        int ours[] = { cntl[0], cntl[1], dgram[0], dgram[1], feed[0], feed[1] };
+        for (int i = 0; i < 6; i++) fcntl(ours[i], F_SETFD, FD_CLOEXEC);
 
         SimScenario *scenario = nil;
         NSData *map = nil;
@@ -654,7 +844,7 @@ int main(int argc, const char *argv[])
         // refilling bases. A run must go on after the robot captures every
         // base, so the time is longer than any run: about 11 days.
         struct Domination domination = { kOpenGame, 1000000 };
-        if (setupserverlocal(dgram[0], 0, map.bytes, map.length, NULL, 0, 0, 0, kDominationGameType, &domination)) SimFail("setupserverlocal");
+        if (setupserverlocal(feed[0], 0, map.bytes, map.length, NULL, 0, 0, 0, kDominationGameType, &domination)) SimFail("setupserverlocal");
         if (serveraddlocalplayer(cntl[0])) SimFail("serveraddlocalplayer");
         if (startclientlocal(cntl[1], dgram[1], o.playerName, NULL)) SimFail("startclientlocal");
 
@@ -678,6 +868,11 @@ int main(int argc, const char *argv[])
         if (!gRobot || ![gRobot loadSynchronousWithError: &error]) {
             fprintf(stdout, "xbolo-sim: cannot load the robot %s: %s\n", robotURL.path.UTF8String, error.localizedDescription.UTF8String ?: "");
             return 1;
+        }
+
+        int opponents = o.opponents >= 0 ? o.opponents : (scenario ? scenario.opponents : 0);
+        for (int i = 1; i <= opponents; i++) {
+            SimStartOpponent(i, &o, o.opponentRobotPath ?: robotURL.path.fileSystemRepresentation);
         }
 
         gTrace = SimOpen(&o, "trace.jsonl");
@@ -712,12 +907,15 @@ int main(int argc, const char *argv[])
                 GSRobotCommandState *command = gPendingCommand;
                 if (command) [gRobot applyCommand: command];
                 SimPollClient();
+                SimRelay(0);
+                SimStepOpponents();
                 NSDictionary<NSString *, id> *debug = [gRobot debugInfo];
                 SimRecordTick(&metrics, command, debug, &o);
                 if (o.outDir && o.framesEvery > 0 && gTick % o.framesEvery == 0) SimWriteFrame(&o, &metrics, debug);
             }
         }
         double wallSeconds = -start.timeIntervalSinceNow;
+        SimStopOpponents();
 
         if (gTrace) fclose(gTrace);
         if (gEvents) fclose(gEvents);

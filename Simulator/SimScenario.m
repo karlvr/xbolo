@@ -136,6 +136,7 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     s->_ticks = SimInt(d[@"ticks"], 0);
     NSArray *seeds = [d[@"seeds"] isKindOfClass: [NSArray class]] ? d[@"seeds"] : nil;
     s->_seeds = seeds.count ? seeds : @[ @1 ];
+    s->_opponents = MAX(0, MIN(MAX_PLAYERS - 1, SimInt(d[@"opponents"], 0)));
 
     NSDictionary *expect = [d[@"expect"] isKindOfClass: [NSDictionary class]] ? d[@"expect"] : @{};
     s->_expectedCaptures = SimInt(expect[@"captures"], -1);

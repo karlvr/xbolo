@@ -51,6 +51,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) int ticks;
 /// The seeds to run. The default is 1.
 @property (readonly) NSArray<NSNumber *> *seeds;
+/// The number of opponent robots (`opponents`). The default is 0. The map
+/// needs a start for each robot.
+@property (readonly) int opponents;
 
 /// Returns the expectations that a run did not meet, as text. An empty array
 /// means that the run passed.
