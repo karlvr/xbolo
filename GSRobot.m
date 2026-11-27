@@ -263,6 +263,11 @@ static BOOL GSRobotIsAllied(int owner)
     return RobotNameForBundlePath(_bundle.bundlePath);
 }
 
+- (NSURL *)bundleURL
+{
+    return _bundle.bundleURL;
+}
+
 // Creates the robot instance after a version check. Returns NO with an error
 // when the robot needs a newer interface.
 - (BOOL)_createRobotWithError:(NSError**)error
@@ -741,6 +746,13 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
     return nil;
 }
 
+- (nullable NSDictionary<NSString*, id> *)lastDebugInfo
+{
+    @synchronized(self) {
+        return _lastDebugInfo;
+    }
+}
+
 - (void)receivedMessage: (NSString *)message
 {
     [_messages addObject: message];
@@ -766,6 +778,13 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
         [_condLock unlockWithCondition: NO_NEW_DATA];
         
         GSRobotCommandState *commandState = [_robot stepXBoloRobotWithGameState: gsdata];
+        if(self.recordsDebugInfo)
+        {
+            NSDictionary *debug = [self debugInfo];
+            @synchronized(self) {
+                _lastDebugInfo = debug;
+            }
+        }
         
         [self applyCommand: commandState];
     }

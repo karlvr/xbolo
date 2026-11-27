@@ -310,6 +310,12 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     /// thread changes it, with `setRobot(_:)`. Other threads must have
     /// `robotLock` while they use it.
     private var robot: GSRobot?
+    /// The robot players that this app added to the current game.
+    private let robotPlayers = RobotPlayers()
+    /// The Robots menu, which lists the robot players at its end.
+    private var robotsMenu: NSMenu?
+    /// The tag of the menu items that `updateRobotPlayerItems` makes.
+    private static let robotPlayerItemTag = 7_001
 
     private var muteBool: Bool = false
 
@@ -1302,6 +1308,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - Actions - Menu
 
     @objc func closeGame(_ sender: Any?) {
+        robotPlayers.removeAll()
         boloWindow.orderOut(self)
         allegiancePanel.orderOut(self)
         messagesPanel.orderOut(self)
@@ -1778,6 +1785,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             return validatePlayerMenuItem(menuItem)
         } else if action == #selector(choseRobotMenuItem(_:)) {
             return _validateRobotMenuItem(menuItem)
+        } else if action == #selector(addRobotPlayer(_:)) {
+            return client_running != 0
+        } else if action == #selector(removeRobotPlayer(_:)) {
+            return true
         } else if action == #selector(hostToggleBonjourBroadcast(_:)) {
             let isHosting = hostedGameState() != nil
             menuItem.state = isHosting && broadcastBonjour ? .on : .off
@@ -2687,9 +2698,24 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
             addRobotLoadFailures(failures, to: menu)
 
+            // A robot player joins the current game in its own process, as
+            // another tank.
+            menu.addItem(.separator())
+            let addMenu = NSMenu(title: "Add Robot Player")
+            for r in robots {
+                let item = NSMenuItem(title: r.name, action: #selector(addRobotPlayer(_:)), keyEquivalent: "")
+                item.representedObject = r
+                addMenu.addItem(item)
+            }
+            let addItem = NSMenuItem(title: "Add Robot Player", action: nil, keyEquivalent: "")
+            addItem.submenu = addMenu
+            menu.addItem(addItem)
+
             let robotItem = NSMenuItem(title: "Robots", action: nil, keyEquivalent: "")
             robotItem.submenu = menu
             NSApp.mainMenu?.addItem(robotItem)
+            robotsMenu = menu
+            robotPlayers.playersChanged = { [weak self] in self?.updateRobotPlayerItems() }
         }
 
         if let autoMenu = autoMenu {
@@ -2710,6 +2736,62 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             item.toolTip = failure.explanation
             menu.addItem(item)
         }
+    }
+
+    /// Adds a player with the robot of the sender's menu item to the current
+    /// game.
+    @objc func addRobotPlayer(_ sender: Any?) {
+        guard let robot = (sender as? NSMenuItem)?.representedObject as? GSRobot,
+              let game = currentGameAddress() else {
+            NSSound.beep()
+            return
+        }
+        do {
+            try robotPlayers.add(robotURL: robot.bundleURL, robotName: robot.name, to: game)
+        } catch {
+            NSApp.presentError(error)
+        }
+    }
+
+    /// Takes the robot player of the sender's menu item out of the game.
+    @objc func removeRobotPlayer(_ sender: Any?) {
+        guard let player = (sender as? NSMenuItem)?.representedObject as? RobotPlayers.Player else { return }
+        robotPlayers.remove(player)
+    }
+
+    /// Lists the running robot players at the end of the Robots menu, each
+    /// with a check mark. Choosing one takes it out of the game.
+    private func updateRobotPlayerItems() {
+        guard let menu = robotsMenu else { return }
+        for item in menu.items where item.tag == Self.robotPlayerItemTag {
+            menu.removeItem(item)
+        }
+        guard !robotPlayers.players.isEmpty else { return }
+        let separator = NSMenuItem.separator()
+        separator.tag = Self.robotPlayerItemTag
+        menu.addItem(separator)
+        for player in robotPlayers.players {
+            let item = NSMenuItem(title: player.name, action: #selector(removeRobotPlayer(_:)), keyEquivalent: "")
+            item.representedObject = player
+            item.state = .on
+            item.tag = Self.robotPlayerItemTag
+            item.toolTip = NSLocalizedString("Choose to take this robot player out of the game.", comment: "Robot player menu item tool tip")
+            menu.addItem(item)
+        }
+    }
+
+    /// Returns the network address and the password of the game that this
+    /// app plays, or nil when it does not play a game.
+    private func currentGameAddress() -> RobotPlayers.GameAddress? {
+        guard client_running != 0 else { return nil }
+        boloGuard(lockclient(), "lockclient")
+        defer { boloGuard(unlockclient(), "unlockclient") }
+        guard client.player >= 0, let hostname = client.hostname else { return nil }
+        let password: String? = client.passreq != 0
+            ? withUnsafePointer(to: client.pass) { String(cString: UnsafeRawPointer($0).assumingMemoryBound(to: CChar.self)) }
+            : nil
+        return RobotPlayers.GameAddress(host: String(cString: hostname), port: UInt16(bigEndian: client.srvaddr.sin_port),
+                                        password: password)
     }
 
     @objc func clientLoopUpdate() {

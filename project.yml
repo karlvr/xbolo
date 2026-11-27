@@ -198,6 +198,11 @@ targets:
       - target: Standard Autopilot
         copy:
           destination: plugins
+      # The Robots menu starts xbolo-brain to add robot players to a game.
+      - target: XBolo Brain
+        link: false
+        copy:
+          destination: executables
       - sdk: Carbon.framework
       - sdk: Cocoa.framework
       - sdk: Foundation.framework
@@ -406,6 +411,38 @@ targets:
           - "$(inherited)"
           - "@executable_path"
         PRODUCT_NAME: xbolo-sim
+        SDKROOT: macosx
+
+  # Joins a game over the network as a robot player, one process for each
+  # player. The app starts it from the Robots menu.
+  XBolo Brain:
+    type: tool
+    platform: macOS
+    templates: [GameEngine]
+    sources:
+      - path: Brain Client
+        excludes: [README.md]
+      - { path: Brain Client/README.md, buildPhase: none }
+      - { path: GSRobot.m, group: XBolo }
+      - { path: GSRobot.h, group: XBolo }
+    dependencies:
+      - target: BoloKit
+        embed: false
+      - sdk: Cocoa.framework
+    settings:
+      base:
+        CLANG_ENABLE_OBJC_ARC: YES
+        CODE_SIGN_IDENTITY: "-"
+        # BoloKit renames its Shell struct when the engine headers define one.
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - INTERNAL_GSROBOT_INCLUDE
+          - "$(inherited)"
+        # Next to BoloKit in the build folder, or in the app's MacOS folder.
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path"
+          - "@executable_path/../Frameworks"
+        PRODUCT_NAME: xbolo-brain
         SDKROOT: macosx
 
   XBolo Map Editor:
