@@ -188,13 +188,14 @@ class SteeringController {
 
     /// Returns the speed in tiles per second at which the tank can make a
     /// turn of `angle` radians near walls. At the road turn rate (2.5 rad/s)
-    /// a right angle takes about 0.7 seconds, so 1 tile per second turns it
-    /// within about 0.7 tiles.
+    /// a tank at speed v turns on a radius of v / 2.5 tiles. A corridor one
+    /// tile wide leaves a radius of about 0.6 tiles for a right angle, so
+    /// about 1.5 tiles per second.
     private func speedForTurn(_ angle: Float) -> Float {
         if angle < .pi / 8 { return kRoadMaxSpeed }
-        if angle < .pi / 3 { return 2.0 }
-        if angle < .pi * 2 / 3 { return 1.0 }
-        return 0.6
+        if angle < .pi / 3 { return 2.5 }
+        if angle < .pi * 2 / 3 { return 1.5 }
+        return 0.8
     }
 
     /// Returns the next corner of the path after `segment`: the index of its
