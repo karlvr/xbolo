@@ -333,7 +333,10 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 @property BOOL mine;
 @property BOOL fire;
 
+//! The builder's task, BUILDERNILL by default. The game takes the command
+//! when the builder is in the tank, and ignores it while the builder works.
 @property GSBuilderOperation buildercommand;
+//! The tile for the builder's task.
 @property int builderx, buildery;
 
 //! NSStrings containing player names

@@ -49,6 +49,7 @@
 - (instancetype)init
 {
   if (self = [super init]) {
+    _buildercommand = BUILDERNILL;
     _playersToAllyWith = @[];
     _playersToLeaveAllianceWith = @[];
     _messagestosend = @[];
