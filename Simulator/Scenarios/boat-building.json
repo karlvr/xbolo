@@ -1,0 +1,15 @@
+{
+  "description": "Capture the bases on two islands in view of each other. The tank lands from the sea and loses its boat, so it must build a boat on the river of the first island to reach the second.",
+  "startDir": 0,
+  "ticks": 9000,
+  "expect": {"captures": 2, "maxDeaths": 0},
+  "map": [
+    "------------------------------",
+    "s-.......------------.......--",
+    "--.......------------.......--",
+    "--...B...------------...B...--",
+    "--......~~-----------.......--",
+    "--.......------------.......--",
+    "------------------------------"
+  ]
+}

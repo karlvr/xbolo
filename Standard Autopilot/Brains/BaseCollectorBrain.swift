@@ -31,6 +31,7 @@ enum BrainState {
     case escaping              // Nothing to do — leaving the range of hostile pillboxes
     case attackingPill         // Shooting a pillbox to armour 0, then picking it up
     case fightingTank          // Shooting an enemy tank that is near
+    case buildingBoat          // Building a boat on a river, to reach other islands
 }
 
 // MARK: - Base Collector Brain
@@ -97,6 +98,15 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var pillHeat = PillHeatTracker()
     /// The shells of the tank on this step.
     var tankShells: Int32 = 0
+    /// The river tile on which the builder builds a boat, and the land tile
+    /// where the tank waits, while the brain builds a boat.
+    var boatSite: (river: TilePos, stand: TilePos)?
+    /// The step count at which the brain started to build the boat.
+    var boatBuildStartTick = 0
+    /// The river tiles where the brain could not build a boat.
+    var failedBoatSites: Set<TilePos> = []
+    /// The position of the tank on this step.
+    var lastTankPosition = Vec2f(x: 0, y: 0)
     /// The tick at which each tile in `world.blockedTiles` was blocked.
     var blockedTileTicks: [TilePos: Int] = [:]
     /// The ticks for which a blocked tile stays closed to paths (a minute).
@@ -155,6 +165,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         replanCounter += 1
         tankShells = gameState.tankshells
+        lastTankPosition = gameState.tankposition
         for (tile, tick) in blockedTileTicks where tickCount - tick > blockedTileDuration {
             world.blockedTiles.remove(tile)
             blockedTileTicks[tile] = nil
@@ -272,6 +283,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleAttackingPill(cmd: cmd, gameState: gameState, tankTile: tankTile)
         case .fightingTank:
             handleFightingTank(cmd: cmd, gameState: gameState, tankTile: tankTile)
+        case .buildingBoat:
+            handleBuildingBoat(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
         // Fire at an enemy tank in the line of fire, in any state.
@@ -344,6 +357,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         switch state {
         case .navigatingToBase, .retreatingToRefuel, .exploring, .escaping:
             return true
+        case .buildingBoat:
+            return boatSite.map { tilePosFromVec2f(lastTankPosition) != $0.stand } ?? false
         case .attackingPill:
             return !(pillAttack?.underFire ?? false)
         case .scanning, .attackingBase, .refueling, .fightingTank:
@@ -367,6 +382,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return pill.armorLevel == 0 || attack.underFire ? pill.pos : attack.spot
         case .fightingTank:
             return fightTarget.map { tilePosFromVec2f($0.position) }
+        case .buildingBoat:
+            return boatSite?.stand
         case .scanning:
             return nil
         }
@@ -395,12 +412,24 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: false) {
             // A dead pillbox only needs the tank to drive over it.
             startPillAttack(pill)
+        } else if world.neutralBases.contains(where: { unreachableTargets[$0.pos] != nil }),
+                  needsBoat(gameState: gameState, tankTile: tankTile),
+                  let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites) {
+            // A neutral base that the tank cannot reach on foot may be on
+            // another island.
+            startBuildingBoat(at: site)
         } else if world.unseenTargets > 0
                     && !(explorationExhaustedTick.map({ tickCount - $0 < reexploreInterval }) ?? false) {
             // Explore the map to find the bases and pillboxes that the player
-            // has not seen, before the long fights with live pillboxes.
+            // has not seen, before the long fights with live pillboxes. After
+            // a round on foot, other islands need a boat.
             explorationExhaustedTick = nil
-            transitionToExploring(tankTile: tankTile)
+            if exploreByBoat, needsBoat(gameState: gameState, tankTile: tankTile),
+               let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites) {
+                startBuildingBoat(at: site)
+            } else {
+                transitionToExploring(tankTile: tankTile)
+            }
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) {
             startPillAttack(pill)
         } else {
