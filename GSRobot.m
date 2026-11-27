@@ -226,6 +226,7 @@ static NSString *RobotNameForBundlePath(NSString *path)
         _bundle = bundle;
         _condLock = [[NSConditionLock alloc] initWithCondition: NO_NEW_DATA];
         _messages = [[NSMutableArray alloc] init];
+        _chatMessages = [[NSMutableArray alloc] init];
     }
     return self;
 }
@@ -255,6 +256,9 @@ static NSString *RobotNameForBundlePath(NSString *path)
     
     _robot = [[class alloc] init];
     _halt = NO;
+    // The robot gets only the messages that arrive after it loads.
+    _chatCursor.started = NO;
+    [_chatMessages removeAllObjects];
     // Reset condition lock state so step() doesn't bail on THREAD_EXITED from a previous unload
     [_condLock lock];
     [_condLock unlockWithCondition: NO_NEW_DATA];
@@ -294,6 +298,18 @@ static NSString *RobotNameForBundlePath(NSString *path)
     
     gameState.tankdirection = gunAngle * 8 / M_PI - 0.5;
     if(gameState.tankdirection < 0) gameState.tankdirection += 16;
+    gameState.tick = client.players[client.player].seq;
+    gameState.tankangle = gunAngle;
+    gameState.tankheading = headingfordir(gunAngle);
+    gameState.tankspeed = client.players[client.player].speed;
+    gameState.tankturnspeed = client.players[client.player].turnspeed;
+    gameState.gunrange = client.range;
+    gameState.tankobstructed = client.obstructed ? YES : NO;
+    gameState.tankhidden = foresthidden(gameState.tankposition) ? YES : NO;
+    gameState.gunready = (gunreloaded() && client.shells > 0) ? YES : NO;
+    gameState.tankalive = client.players[client.player].dead ? NO : YES;
+    gameState.kills = client.kills;
+    gameState.deaths = client.deaths;
     gameState.tankarmor = client.armour;
     gameState.tankshells = client.shells;
     gameState.tankmines = client.mines;
@@ -322,6 +338,9 @@ static NSString *RobotNameForBundlePath(NSString *path)
             break;
         }
     }
+    gameState.builderposition = client.players[client.player].builder;
+    gameState.buildertargetx = client.players[client.player].buildertarget.x;
+    gameState.buildertargety = client.players[client.player].buildertarget.y;
     
     struct Tank tanks[MAX_PLAYERS];
     int readi, writei;
@@ -386,6 +405,7 @@ static NSString *RobotNameForBundlePath(NSString *path)
     gameState.builderscount = writei;
     
     int totalLength = (WIDTH * WIDTH * sizeof(*gameState.visibletiles) +
+                       WIDTH * WIDTH * sizeof(*gameState.visiblenow) +
                        gameState.tankscount * sizeof(*gameState.tanks) +
                        gameState.shellscount * sizeof(*gameState.shells) +
                        gameState.builderscount * sizeof(*gameState.builders));
@@ -396,6 +416,13 @@ static NSString *RobotNameForBundlePath(NSString *path)
     memcpy(ptr, client.seentiles, WIDTH * WIDTH * sizeof(*gameState.visibletiles));
     gameState.visibletiles = ptr;
     ptr += WIDTH * WIDTH * sizeof(*gameState.visibletiles);
+    
+    uint8_t *visiblenow = ptr;
+    for(int y = 0; y < WIDTH; y++)
+        for(int x = 0; x < WIDTH; x++)
+            visiblenow[y * WIDTH + x] = client.fog[y][x] > 0 ? 1 : 0;
+    gameState.visiblenow = visiblenow;
+    ptr += WIDTH * WIDTH * sizeof(*gameState.visiblenow);
     
     int size;
     
@@ -414,7 +441,9 @@ static NSString *RobotNameForBundlePath(NSString *path)
     gameState.builders = ptr;
     ptr += size;
     gameState.gamestateData = data;
-    
+
+    NSArray<GSRobotMessage*> *newChatMessages = [self _readChatHistory];
+
     [_condLock lock];
     if(_condLock.condition == THREAD_EXITED)
     {
@@ -423,8 +452,52 @@ static NSString *RobotNameForBundlePath(NSString *path)
     else
     {
         _gamestate = gameState;
+        [_chatMessages addObjectsFromArray: newChatMessages];
         [_condLock unlockWithCondition: NEW_DATA];
     }
+}
+
+static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
+{
+    switch(type)
+    {
+        case MSGALLIES:
+            return GSRobotMessageAllies;
+        case MSGNEARBY:
+            return GSRobotMessageNearby;
+        default:
+            return GSRobotMessageEveryone;
+    }
+}
+
+// Returns the chat messages that arrived since the previous call, and moves
+// the chat cursor past them. Call this with the client locked.
+- (NSArray<GSRobotMessage*> *)_readChatHistory
+{
+    uint32_t count = client.chat.count;
+    if(!_chatCursor.started)
+    {
+        _chatCursor.read = count;
+        _chatCursor.started = YES;
+    }
+    // A new game starts the history again from zero.
+    if(count < _chatCursor.read)
+        _chatCursor.read = 0;
+    // Skip the messages that the history no longer holds.
+    if(count - _chatCursor.read > MAXCHATHISTORY)
+        _chatCursor.read = count - MAXCHATHISTORY;
+
+    NSMutableArray<GSRobotMessage*> *result = [NSMutableArray array];
+    for(; _chatCursor.read != count; _chatCursor.read++)
+    {
+        const struct ChatMessage *chatMessage = &client.chat.messages[_chatCursor.read % MAXCHATHISTORY];
+        GSRobotMessage *message = [GSRobotMessage new];
+        message.sender = chatMessage->player;
+        message.recipients = GSRobotRecipientsForMessageType(chatMessage->to);
+        message.text = [NSString stringWithUTF8String: chatMessage->text] ?: @"";
+        [result addObject: message];
+    }
+    return result;
 }
 
 - (void)receivedMessage: (NSString *)message
@@ -447,6 +520,8 @@ static NSString *RobotNameForBundlePath(NSString *path)
         NSArray *messages = [_messages copy];
         [_messages removeAllObjects];
         gsdata.messages = messages;
+        gsdata.chatmessages = [_chatMessages copy];
+        [_chatMessages removeAllObjects];
         [_condLock unlockWithCondition: NO_NEW_DATA];
         
         GSRobotCommandState *commandState = [_robot stepXBoloRobotWithGameState: gsdata];

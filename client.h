@@ -16,6 +16,28 @@
 #include <stdint.h>
 #include <netinet/in.h>
 
+/** the number of received chat messages that the client keeps */
+#define MAXCHATHISTORY (32)
+
+/** the longest chat message text that the client keeps, with the terminator */
+#define MAXCHATTEXT (256)
+
+/** a chat message that the client received from a player */
+struct ChatMessage {
+  int player;              /**< the player who sent the message */
+  int to;                  /**< MSGEVERYONE, MSGALLIES or MSGNEARBY */
+  char text[MAXCHATTEXT];  /**< UTF-8 text, cut to fit */
+} ;
+
+/**
+ * The last MAXCHATHISTORY chat messages that the client received. Message n,
+ * counted from 0 since the client started, is at messages[n%MAXCHATHISTORY].
+ */
+struct ChatHistory {
+  struct ChatMessage messages[MAXCHATHISTORY];
+  uint32_t count;          /**< the number of messages received */
+} ;
+
 struct Client {
   /** hostname of the server */
   char *hostname;
@@ -97,6 +119,9 @@ struct Client {
   int respawncounter;
   int spawned;
 
+  /** set when terrain or the shore stopped the local tank on the last tick */
+  int obstructed;
+
   /** shell firing counter */
   int shellcounter;
 
@@ -135,6 +160,9 @@ struct Client {
   int pillshotsound;
   int sinksound;
   int builderdeathsound;
+
+  /** chat messages from players, for robots */
+  struct ChatHistory chat;
 
   /** list of explosions */
   struct ListNode explosions;
@@ -396,6 +424,18 @@ void clearchangedtiles(void);
  *  static, or 0 when the view does not show static. Call it with the client
  *  locked. */
 int deathstaticticks(void);
+
+/**
+ * Returns the step, 0 to 15, of the direction that a tank with the angle
+ * dir moves in. Each step is kPif/8 counterclockwise from east.
+ */
+int headingfordir(float dir);
+
+/**
+ * Returns true when the gun of the local tank has reloaded, so the tank can
+ * fire if it has shells. Call this with the client locked.
+ */
+int gunreloaded(void);
 
 /** set when client is running */
 extern int client_running;
