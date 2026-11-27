@@ -1,8 +1,8 @@
 {
-  "description": "Capture a neutral pillbox in open grass. A base 20 tiles away gives armour and shells between attacks.",
+  "description": "Capture a neutral pillbox in open grass, and put it down to defend the base. The base, 20 tiles away, gives armour and shells between attacks.",
   "startDir": 0,
   "ticks": 15000,
-  "expect": {"pillCaptures": 1, "maxDeaths": 2},
+  "expect": {"pillCaptures": 1, "placedPills": 1, "maxDeaths": 2},
   "map": [
     "----------------------------------------",
     "s.......................................",

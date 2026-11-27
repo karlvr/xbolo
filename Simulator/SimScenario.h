@@ -16,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (copy) NSArray<NSNumber *> *captureTicks;
 /// The number of pillbox captures.
 @property int pillCaptures;
+/// The number of friendly pillboxes on the map at the end, not carried.
+@property int placedPills;
 /// The number of deaths.
 @property int deaths;
 @end
@@ -26,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// of a `.bmap` file (`mapFile`, relative to the scenario file). It also gives
 /// the number of ticks to run (`ticks`), the seeds to run (`seeds`) and the
 /// results to expect (`expect`: `captures`, `maxCaptureTick`, `pillCaptures`,
-/// `maxDeaths`). Use `failuresForResult:` after a run to find the
+/// `placedPills`, `maxDeaths`). Use `failuresForResult:` after a run to find the
 /// expectations that the run did not meet.
 ///
 /// In a text map, each character is one tile:

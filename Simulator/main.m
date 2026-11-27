@@ -677,6 +677,11 @@ int main(int argc, const char *argv[])
         SimRunResult *runResult = [SimRunResult new];
         runResult.captureTicks = captureTicks;
         runResult.pillCaptures = gPillCaptureCount;
+        lockclient();
+        for (int i = 0; i < client.npills; i++) {
+            if (strcmp(SimPillRelation(i), "friendly") == 0) runResult.placedPills++;
+        }
+        unlockclient();
         runResult.deaths = deaths;
         NSArray<NSString *> *failures = scenario ? [scenario failuresForResult: runResult] : @[];
 

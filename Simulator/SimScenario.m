@@ -22,6 +22,7 @@
     int _expectedCaptures;
     int _maxCaptureTick;
     int _expectedPillCaptures;
+    int _expectedPlacedPills;
     int _maxDeaths;
 }
 
@@ -140,6 +141,7 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     s->_expectedCaptures = SimInt(expect[@"captures"], -1);
     s->_maxCaptureTick = SimInt(expect[@"maxCaptureTick"], -1);
     s->_expectedPillCaptures = SimInt(expect[@"pillCaptures"], -1);
+    s->_expectedPlacedPills = SimInt(expect[@"placedPills"], -1);
     s->_maxDeaths = SimInt(expect[@"maxDeaths"], -1);
 
     if ([d[@"mapFile"] isKindOfClass: [NSString class]]) {
@@ -176,6 +178,9 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     }
     if (_expectedPillCaptures >= 0 && result.pillCaptures < _expectedPillCaptures) {
         [failures addObject: [NSString stringWithFormat: @"captured %d of %d pillboxes", result.pillCaptures, _expectedPillCaptures]];
+    }
+    if (_expectedPlacedPills >= 0 && result.placedPills < _expectedPlacedPills) {
+        [failures addObject: [NSString stringWithFormat: @"placed %d of %d pillboxes", result.placedPills, _expectedPlacedPills]];
     }
     if (_maxDeaths >= 0 && deaths > _maxDeaths) {
         [failures addObject: [NSString stringWithFormat: @"%d deaths, more than %d", deaths, _maxDeaths]];

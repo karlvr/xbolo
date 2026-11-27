@@ -268,6 +268,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleAttackingPill(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
+        useBuilder(cmd: cmd, gameState: gameState, tankTile: tankTile)
+
         // With no goal, stop: the tank keeps its speed until it brakes, and
         // it can coast into the sea.
         if goalTile == nil && !cmd.accelerate && !cmd.decelerate {
@@ -1155,6 +1157,37 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         } else {
             NSLog("[Brain] Path FAILED: (%d,%d)→(%d,%d)", from.x, from.y, to.x, to.y)
             return false
+        }
+    }
+
+    // MARK: - Builder
+
+    /// The friendly pillboxes that the builder puts around each base.
+    private let pillsPerBase = 2
+    /// The trees below which the builder gets more from forest nearby.
+    private let treeReserve: Int32 = 20
+    /// The trees for one pillbox.
+    private let pillTrees: Int32 = 4
+
+    /// Uses the builder while the tank waits on a friendly base out of the
+    /// range of hostile pillboxes. The builder puts carried pillboxes down
+    /// around the base, where they defend it, and gets trees from forest
+    /// nearby when the tank has few.
+    private func useBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        guard gameState.builderstate == 1, cmd.buildercommand == .BUILDERNILL,
+              let base = world.base(at: tankTile), base.ownership == .friendly,
+              world.pillsThreatening(tankTile).isEmpty else { return }
+        if gameState.tankpillcount > 0 && gameState.tanktrees >= pillTrees,
+           let spot = world.pillPlacementSpot(around: base, maxPills: pillsPerBase) {
+            NSLog("[Brain] Builder: pillbox at (%d, %d)", spot.x, spot.y)
+            cmd.buildercommand = .BUILDERPILL
+            cmd.builderx = Int32(spot.x)
+            cmd.buildery = Int32(spot.y)
+        } else if gameState.tanktrees < treeReserve, let forest = world.nearestForest(to: tankTile, within: 5) {
+            NSLog("[Brain] Builder: trees at (%d, %d)", forest.x, forest.y)
+            cmd.buildercommand = .BUILDERTREE
+            cmd.builderx = Int32(forest.x)
+            cmd.buildery = Int32(forest.y)
         }
     }
 

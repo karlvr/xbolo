@@ -439,6 +439,59 @@ class WorldModel {
         return t == .wallTile || t == .damagedWallTile
     }
 
+    /// Returns a tile next to `base` on which the builder can put a carried
+    /// pillbox down, or nil when `base` already has `maxPills` friendly
+    /// pillboxes within 4 tiles or there is no such tile. The tile is 2 to 3
+    /// tiles from the base, on clear land, and as far as possible from the
+    /// other friendly pillboxes, so that the pillboxes cover the base from
+    /// different sides.
+    func pillPlacementSpot(around base: BaseInfo, maxPills: Int) -> TilePos? {
+        let friendly = pills.filter { $0.ownership == .friendly && $0.pos.floatDistance(to: base.pos) <= 4 }
+        guard friendly.count < maxPills else { return nil }
+        var best: TilePos?
+        var bestScore = -Float.greatestFiniteMagnitude
+        for dy in -3...3 {
+            for dx in -3...3 {
+                let spot = TilePos(x: base.pos.x + dx, y: base.pos.y + dy)
+                let d = spot.floatDistance(to: base.pos)
+                guard d >= 2 && d <= 3 else { continue }
+                switch tile(at: spot) {
+                case .grassTile, .roadTile, .swampTile, .craterTile, .rubbleTile:
+                    break
+                default:
+                    continue
+                }
+                guard self.base(at: spot) == nil else { continue }
+                let nearest = friendly.map { $0.pos.floatDistance(to: spot) }.min() ?? 10
+                let score = nearest - d * 0.1
+                if score > bestScore {
+                    best = spot
+                    bestScore = score
+                }
+            }
+        }
+        return best
+    }
+
+    /// Returns the forest tile nearest to `pos` within `radius` tiles, or nil.
+    /// The builder gets trees from forest.
+    func nearestForest(to pos: TilePos, within radius: Int) -> TilePos? {
+        var best: TilePos?
+        var bestDistance = Float.greatestFiniteMagnitude
+        for dy in -radius...radius {
+            for dx in -radius...radius {
+                let spot = TilePos(x: pos.x + dx, y: pos.y + dy)
+                guard tile(at: spot) == .forestTile else { continue }
+                let d = spot.floatDistance(to: pos)
+                if d < bestDistance {
+                    best = spot
+                    bestDistance = d
+                }
+            }
+        }
+        return best
+    }
+
     /// Returns true when the 2 tiles behind `spot`, on the side away from
     /// `source`, are passable land. A hit from `source` pushes a tank back
     /// that way, and water there drowns a tank without a boat.
@@ -536,15 +589,13 @@ class WorldModel {
         case .wallTile, .damagedWallTile:
             return .impassable
 
-        // Pillboxes — friendly are passable (road speed), hostile are impassable
-        // while they live. A tank drives onto a dead pillbox to pick it up.
+        // A live pillbox, friendly or hostile, stops tanks. A tank drives
+        // onto a dead pillbox to pick it up.
         default:
             let raw = tile.rawValue
-            if raw >= GSTileType.friendlyPill00Tile.rawValue && raw <= GSTileType.friendlyPill15Tile.rawValue {
+            if tile == .friendlyPill00Tile || tile == .hostilePill00Tile {
                 return .passable(cost: 1.0)
-            } else if tile == .hostilePill00Tile {
-                return .passable(cost: 1.0)
-            } else if raw >= GSTileType.hostilePill00Tile.rawValue && raw <= GSTileType.hostilePill15Tile.rawValue {
+            } else if raw >= GSTileType.friendlyPill00Tile.rawValue && raw <= GSTileType.hostilePill15Tile.rawValue {
                 return .impassable
             } else if tile == .unknownTile {
                 return .unknown
