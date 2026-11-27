@@ -196,11 +196,11 @@ ERRHANDLER(0, -1)
 END
 }
 
-int setupserver(int initiallypaused, const void *buf, size_t nbytes, uint16_t port, const char password[], int timelimit, int hiddenmines, int pauseonplayerexit, int gametype, const void *gamedata) {
+/*
+ * Sets up the game state of the server from a map, without sockets.
+ */
+static int setupservergame(int initiallypaused, const void *buf, size_t nbytes, const char password[], int timelimit, int hiddenmines, int pauseonplayerexit, int gametype, const void *gamedata) {
   int i, j;
-  struct sockaddr_in addr;
-  socklen_t addrlen;
-  int flags;
 
   server.timelimit = timelimit;
   server.hiddenmines = hiddenmines;
@@ -216,6 +216,7 @@ int setupserver(int initiallypaused, const void *buf, size_t nbytes, uint16_t po
   server.tracker.sock = -1;
   server.joiningplayer.cntlsock = -1;
   server.joiningplayer.disconnect = 0;
+  server.localdgram = 0;
 
 TRY
   /* initialized ticks */
@@ -252,6 +253,19 @@ TRY
   else {
     server.pass[0] = '\0';
   }
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int setupserver(int initiallypaused, const void *buf, size_t nbytes, uint16_t port, const char password[], int timelimit, int hiddenmines, int pauseonplayerexit, int gametype, const void *gamedata) {
+  struct sockaddr_in addr;
+  socklen_t addrlen;
+  int flags;
+
+TRY
+  if (setupservergame(initiallypaused, buf, nbytes, password, timelimit, hiddenmines, pauseonplayerexit, gametype, gamedata)) LOGFAIL(errno)
 
   /* initialize listensock */
   int one = 1;
@@ -299,6 +313,47 @@ TRY
   if (pipe(server.threadpipe)) LOGFAIL(errno)
 
   server.setup = 1;
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int setupserverlocal(int dgramsock, int initiallypaused, const void *buf, size_t nbytes, const char password[], int timelimit, int hiddenmines, int pauseonplayerexit, int gametype, const void *gamedata) {
+  int flags;
+
+TRY
+  if (setupservergame(initiallypaused, buf, nbytes, password, timelimit, hiddenmines, pauseonplayerexit, gametype, gamedata)) LOGFAIL(errno)
+
+  /* the local datagram socket serves one player, without a listen socket */
+  server.dgramsock = dgramsock;
+  if ((flags = fcntl(server.dgramsock, F_GETFL, 0)) == -1) LOGFAIL(errno)
+  if (fcntl(server.dgramsock, F_SETFL, flags | O_NONBLOCK)) LOGFAIL(errno)
+  server.localdgram = 1;
+
+  if (pipe(server.mainpipe)) LOGFAIL(errno)
+  if (pipe(server.threadpipe)) LOGFAIL(errno)
+
+  server.setup = 1;
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int serveraddlocalplayer(int cntlsock) {
+  int flags;
+
+TRY
+  if (server.joiningplayer.cntlsock != -1) LOGFAIL(EBUSY)
+
+  if ((flags = fcntl(cntlsock, F_GETFL, 0)) == -1) LOGFAIL(errno)
+  if (fcntl(cntlsock, F_SETFL, flags | O_NONBLOCK)) LOGFAIL(errno)
+
+  server.joiningplayer.cntlsock = cntlsock;
+  bzero(&server.joiningplayer.addr, sizeof(server.joiningplayer.addr));
+  server.joiningplayer.addr.sin_family = AF_INET;
+  server.joiningplayer.addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
 CLEANUP
 ERRHANDLER(0, -1)
@@ -667,7 +722,7 @@ TRY
       ) {
 
       /* send response */
-      if (sendto(server.dgramsock, &clupdate, sizeof(clupdate.hdr), 0, (void *)&addr, addrlen) == -1) {
+      if (!server.localdgram && sendto(server.dgramsock, &clupdate, sizeof(clupdate.hdr), 0, (void *)&addr, addrlen) == -1) {
         if (errno != EAGAIN) LOGFAIL(errno)
       }
 
@@ -688,8 +743,12 @@ TRY
     if (
         server.players[clupdate.hdr.player].used &&
         server.players[clupdate.hdr.player].cntlsock != -1 &&
-        server.players[clupdate.hdr.player].dgramaddr.sin_family == addr.sin_family &&
-        server.players[clupdate.hdr.player].dgramaddr.sin_addr.s_addr == addr.sin_addr.s_addr
+        (
+          server.localdgram || (
+            server.players[clupdate.hdr.player].dgramaddr.sin_family == addr.sin_family &&
+            server.players[clupdate.hdr.player].dgramaddr.sin_addr.s_addr == addr.sin_addr.s_addr
+          )
+        )
       ) {
       /* make sure this is not an old update */
       if ((int32_t)(seq - server.players[clupdate.hdr.player].seq) > 0) {
@@ -701,12 +760,12 @@ TRY
         *(uint32_t *)&tmpFloat = ntohl(clupdate.hdr.tanky);
         server.players[clupdate.hdr.player].tank.y = tmpFloat;
 
-        if (server.players[clupdate.hdr.player].dgramaddr.sin_port != addr.sin_port) {
+        if (!server.localdgram && server.players[clupdate.hdr.player].dgramaddr.sin_port != addr.sin_port) {
           server.players[clupdate.hdr.player].dgramaddr.sin_port = addr.sin_port;
         }
 
-        /* send update to all other players */
-        for (i = 0; i < MAX_PLAYERS; i++) {
+        /* send update to all other players; a local datagram socket serves one player */
+        for (i = 0; i < MAX_PLAYERS && !server.localdgram; i++) {
           if (i != clupdate.hdr.player && server.players[i].cntlsock != -1) {
             if (sendto(server.dgramsock, &clupdate, r, 0, (void *)&server.players[i].dgramaddr, sizeof(struct sockaddr_in)) == -1) {
               if (errno != EAGAIN) LOGFAIL(errno)
@@ -922,9 +981,9 @@ TRY
   free(data);
   data = NULL;
 
-  /* set TCP_NODELAY on socket */
+  /* set TCP_NODELAY on socket; the local player of a local server has a Unix socket */
   i = 1;
-  if (setsockopt(server.players[player].cntlsock, IPPROTO_TCP, TCP_NODELAY, (void *)&i, sizeof(i))) LOGFAIL(errno)
+  if (!server.localdgram && setsockopt(server.players[player].cntlsock, IPPROTO_TCP, TCP_NODELAY, (void *)&i, sizeof(i))) LOGFAIL(errno)
 
   /* player join */
   if (rejoin) {

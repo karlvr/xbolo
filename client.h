@@ -43,6 +43,9 @@ struct Client {
   /** hostname of the server */
   char *hostname;
 
+  /** set when the client uses connected local sockets and not the network */
+  int local;
+
   /* data that should not be accessed from main thread witout a lock */
   
   int pause;
@@ -370,6 +373,23 @@ int initclient(void (*setplayerstatusfunc)(int player), void (*setpillstatusfunc
 /** call to start running client */
 int startclient(const char *hostname, uint16_t tcpport, const char playername[], const char password[]);
 
+/**
+ * Prepares the client for a game in the same process as the server, through
+ * connected local sockets: cntlsock is a stream socket and dgramsock is a
+ * datagram socket. It does not start a thread: the caller joins with
+ * joinclientlocal() and then runs the game with clientpollio() and
+ * clienttick().
+ */
+int startclientlocal(int cntlsock, int dgramsock, const char playername[], const char password[]);
+
+/**
+ * Joins the game through the local sockets of startclientlocal(). It blocks
+ * until the join completes, so call it on a thread while the server handles
+ * its I/O. Returns 0 when the client joined, 1 when the client was stopped,
+ * and -1 on error.
+ */
+int joinclientlocal(void);
+
 /** call to stop running client */
 int stopclient(void);
 
@@ -389,6 +409,12 @@ int clientpollio(struct timeval *timeout);
 
 /** runs one game tick of the client; returns 0, or -1 on error */
 int clienttick(void);
+
+/**
+ * Handles the messages that the client received during the join but has not
+ * handled yet. Call this once after the join, before the first tick.
+ */
+int clientrecvpending(void);
 
 /* used to lock struct Client client for reading */
 int lockclient(void);

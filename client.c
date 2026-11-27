@@ -234,13 +234,12 @@ ERRHANDLER(0, errno)
 END
 }
 
-int startclient(const char *hostname, uint16_t port, const char playername[], const char password[]) {
+/*
+ * Resets the client state for a new game: the players, the name and
+ * password, the view, the buffers and the control pipes.
+ */
+static int prepareclient(const char playername[], const char password[]) {
   int y, x, i;
-  int flags;
-  pthread_t thread;
-  int err;
-
-  assert(!client_running);
 
 TRY
   client.timelimitreached = 0;
@@ -305,6 +304,30 @@ TRY
     }
   }
 
+  /* clear buffers */
+  if (readbuf(&client.sendbuf, NULL, client.sendbuf.nbytes) == -1) LOGFAIL(errno)
+  if (readbuf(&client.recvbuf, NULL, client.recvbuf.nbytes) == -1) LOGFAIL(errno)
+
+  /* initialize control pipes */
+  if (pipe(client.mainpipe)) LOGFAIL(errno)
+  if (pipe(client.threadpipe)) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int startclient(const char *hostname, uint16_t port, const char playername[], const char password[]) {
+  int flags;
+  pthread_t thread;
+  int err;
+
+  assert(!client_running);
+
+TRY
+  if (prepareclient(playername, password)) LOGFAIL(errno)
+  client.local = 0;
+
   /* copy hostname */
   if ((client.hostname = strdup(hostname)) == NULL) LOGFAIL(errno)
 
@@ -320,14 +343,6 @@ TRY
   if ((client.dgramsock = socket(AF_INET, SOCK_DGRAM, 0)) == -1) LOGFAIL(errno)
   if ((flags = fcntl(client.dgramsock, F_GETFL, 0)) == -1) LOGFAIL(errno)
   if (fcntl(client.dgramsock, F_SETFL, flags | O_NONBLOCK)) LOGFAIL(errno);
-
-  /* clear buffers */
-  if (readbuf(&client.sendbuf, NULL, client.sendbuf.nbytes) == -1) LOGFAIL(errno)
-  if (readbuf(&client.recvbuf, NULL, client.recvbuf.nbytes) == -1) LOGFAIL(errno)
-
-  /* initialize control pipes */
-  if (pipe(client.mainpipe)) LOGFAIL(errno)
-  if (pipe(client.threadpipe)) LOGFAIL(errno)
 
   /* create the mainthread */
   if ((err = pthread_create(&thread, NULL, clientmainthread, NULL))) LOGFAIL(err)
@@ -354,6 +369,36 @@ CLEANUP
     RETERR(-1)
   }
 END
+}
+
+int startclientlocal(int cntlsock, int dgramsock, const char playername[], const char password[]) {
+  int flags;
+
+  assert(!client_running);
+
+TRY
+  if (prepareclient(playername, password)) LOGFAIL(errno)
+  client.local = 1;
+
+  if ((client.hostname = strdup("local")) == NULL) LOGFAIL(errno)
+
+  client.cntlsock = cntlsock;
+  if ((flags = fcntl(client.cntlsock, F_GETFL, 0)) == -1) LOGFAIL(errno)
+  if (fcntl(client.cntlsock, F_SETFL, flags | O_NONBLOCK)) LOGFAIL(errno)
+
+  client.dgramsock = dgramsock;
+  if ((flags = fcntl(client.dgramsock, F_GETFL, 0)) == -1) LOGFAIL(errno)
+  if (fcntl(client.dgramsock, F_SETFL, flags | O_NONBLOCK)) LOGFAIL(errno)
+
+  client_running = 1;
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int joinclientlocal() {
+  return joinclient();
 }
 
 int stopclient() {
@@ -513,102 +558,105 @@ int joinclient() {
   int gotlock = 0;
 
 TRY
-  /* see if already a dot quad */
-  client.srvaddr.sin_addr.s_addr = inet_addr(client.hostname);
+  /* a local client already has connected sockets */
+  if (!client.local) {
+    /* see if already a dot quad */
+    client.srvaddr.sin_addr.s_addr = inet_addr(client.hostname);
 
-  /* not a dot quad, resolve */
-  if (client.srvaddr.sin_addr.s_addr == INADDR_NONE) {
-    if (client.joinprogress) {
-      client.joinprogress(kJoinRESOLVING, 0.0);
-    }
-
-    /* lookup address */
-    if ((lookup = nslookup(client.hostname)) == -1) LOGFAIL(errno)
-
-    /* wait for exit or dns reply */
-    if ((ret = selectreadread(client.mainpipe[0], lookup)) == -1) {
-      LOGFAIL(errno)
-    }
-    else if (ret == 1) {
-      if (closesock(&lookup)) LOGFAIL(errno)
-      SUCCESS
-    }
-
-    /* get nslookup result */
-    if (nslookupresult(lookup, &client.srvaddr.sin_addr)) {
-      LOGFAIL(errno)
-    }
-
-    if (closesock(&lookup)) LOGFAIL(errno)
-  }
-
-  /* initialize name to addr and port */
-  client.srvaddr.sin_family = AF_INET;
-  bzero(client.srvaddr.sin_zero, 8);
-
-  /* connect to server */
-  if (client.joinprogress) {
-    client.joinprogress(kJoinCONNECTING, 0.0);
-  }
-  
-  if ((connect(client.cntlsock, (struct sockaddr *)&client.srvaddr, sizeof(struct sockaddr_in)))) {
-    if (errno != EINPROGRESS) LOGFAIL(errno)
-  }
-  
-  /* wait for connection to complete */
-  for (;;) {
-    int nfds;
-    fd_set readfds;
-    fd_set writefds;
-    
-    /* select until we have success */
-    for (;;) {
-      nfds = 0;
-      FD_ZERO(&readfds);
-      FD_ZERO(&writefds);
-
-      FD_SET(client.mainpipe[0], &readfds);
-      nfds = MAX(nfds, client.mainpipe[0]);
-
-      FD_SET(client.cntlsock, &writefds);
-      nfds = MAX(nfds, client.cntlsock);
-      
-      if ((nfds = select(nfds + 1, &readfds, &writefds, NULL, NULL)) == -1) {
-        if (errno != EINTR) LOGFAIL(errno)
+    /* not a dot quad, resolve */
+    if (client.srvaddr.sin_addr.s_addr == INADDR_NONE) {
+      if (client.joinprogress) {
+        client.joinprogress(kJoinRESOLVING, 0.0);
       }
-      else {
+
+      /* lookup address */
+      if ((lookup = nslookup(client.hostname)) == -1) LOGFAIL(errno)
+
+      /* wait for exit or dns reply */
+      if ((ret = selectreadread(client.mainpipe[0], lookup)) == -1) {
+        LOGFAIL(errno)
+      }
+      else if (ret == 1) {
+        if (closesock(&lookup)) LOGFAIL(errno)
+        SUCCESS
+      }
+
+      /* get nslookup result */
+      if (nslookupresult(lookup, &client.srvaddr.sin_addr)) {
+        LOGFAIL(errno)
+      }
+
+      if (closesock(&lookup)) LOGFAIL(errno)
+    }
+
+    /* initialize name to addr and port */
+    client.srvaddr.sin_family = AF_INET;
+    bzero(client.srvaddr.sin_zero, 8);
+
+    /* connect to server */
+    if (client.joinprogress) {
+      client.joinprogress(kJoinCONNECTING, 0.0);
+    }
+  
+    if ((connect(client.cntlsock, (struct sockaddr *)&client.srvaddr, sizeof(struct sockaddr_in)))) {
+      if (errno != EINPROGRESS) LOGFAIL(errno)
+    }
+  
+    /* wait for connection to complete */
+    for (;;) {
+      int nfds;
+      fd_set readfds;
+      fd_set writefds;
+    
+      /* select until we have success */
+      for (;;) {
+        nfds = 0;
+        FD_ZERO(&readfds);
+        FD_ZERO(&writefds);
+
+        FD_SET(client.mainpipe[0], &readfds);
+        nfds = MAX(nfds, client.mainpipe[0]);
+
+        FD_SET(client.cntlsock, &writefds);
+        nfds = MAX(nfds, client.cntlsock);
+      
+        if ((nfds = select(nfds + 1, &readfds, &writefds, NULL, NULL)) == -1) {
+          if (errno != EINTR) LOGFAIL(errno)
+        }
+        else {
+          break;
+        }
+      }
+    
+      if (FD_ISSET(client.mainpipe[0], &readfds)) {
+        ret = 1;
+        SUCCESS
+      }
+      else if (FD_ISSET(client.cntlsock, &writefds)) {
+        if (connect(client.cntlsock, (struct sockaddr *)&client.srvaddr, sizeof(struct sockaddr_in)) && errno != EISCONN) LOGFAIL(errno)
         break;
       }
     }
-    
-    if (FD_ISSET(client.mainpipe[0], &readfds)) {
-      ret = 1;
-      SUCCESS
+
+    /* get local address of cntlsock */
+    struct sockaddr_in saddr;
+    socklen_t addrlen;
+
+    addrlen = sizeof(struct sockaddr_in);
+    if (getsockname(client.cntlsock, (struct sockaddr *)&saddr, &addrlen)) LOGFAIL(errno)
+
+    /* bind dgramsock to local address */
+    while (bind(client.dgramsock, (struct sockaddr *)&saddr, addrlen)) {
+      if (errno != EAGAIN) {
+        LOGFAIL(errno)
+      }
+
+      usleep(10000);
     }
-    else if (FD_ISSET(client.cntlsock, &writefds)) {
-      if (connect(client.cntlsock, (struct sockaddr *)&client.srvaddr, sizeof(struct sockaddr_in)) && errno != EISCONN) LOGFAIL(errno)
-      break;
-    }
+
+    /* set remote end for dgramsock */
+    if ((connect(client.dgramsock, (struct sockaddr *)&client.srvaddr, sizeof(struct sockaddr_in)))) LOGFAIL(errno)
   }
-
-  /* get local address of cntlsock */
-  struct sockaddr_in saddr;
-  socklen_t addrlen;
-
-  addrlen = sizeof(struct sockaddr_in);
-  if (getsockname(client.cntlsock, (struct sockaddr *)&saddr, &addrlen)) LOGFAIL(errno)
-
-  /* bind dgramsock to local address */
-  while (bind(client.dgramsock, (struct sockaddr *)&saddr, addrlen)) {
-    if (errno != EAGAIN) {
-      LOGFAIL(errno)
-    }
-
-    usleep(10000);
-  }
-
-  /* set remote end for dgramsock */
-  if ((connect(client.dgramsock, (struct sockaddr *)&client.srvaddr, sizeof(struct sockaddr_in)))) LOGFAIL(errno)
 
   bcopy(NET_GAME_IDENT, joinpreamble.ident, sizeof(NET_GAME_IDENT));
   joinpreamble.version = NET_GAME_VERSION;
@@ -991,6 +1039,36 @@ ERRHANDLER(nfds, -1)
 END
 }
 
+int clientrecvpending() {
+  int gotlock = 0;
+
+TRY
+  if (lockclient()) LOGFAIL(errno)
+  gotlock = 1;
+
+  if (recvclient()) {
+    if (errno != EAGAIN) {
+      LOGFAIL(errno)
+    }
+    else {
+      CLEARERRLOG
+    }
+  } else {
+    LOGFAIL(errno)
+  }
+
+  if (unlockclient()) LOGFAIL(errno)
+  gotlock = 0;
+
+CLEANUP
+  if (gotlock) {
+    unlockclient();
+  }
+
+ERRHANDLER(0, -1)
+END
+}
+
 int clientpollio(struct timeval *timeout) {
   int nfds;
   fd_set readfds;
@@ -1147,22 +1225,7 @@ TRY
   nexttick = getcurrenttime();
 
   /* read initial messages already received */
-  if (lockclient()) LOGFAIL(errno)
-  gotlock = 1;
-
-  if (recvclient()) {
-    if (errno != EAGAIN) {
-      LOGFAIL(errno)
-    }
-    else {
-      CLEARERRLOG
-    }
-  } else {
-    LOGFAIL(errno)
-  }
-
-  if (unlockclient()) LOGFAIL(errno)
-  gotlock = 0;
+  if (clientrecvpending()) LOGFAIL(errno)
 
   /* main loop */
   for (;;) {

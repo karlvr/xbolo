@@ -42,6 +42,8 @@ struct Server {
   /* sockets */
   int listensock;
   int dgramsock;
+  /** set when dgramsock is a connected local socket for one player */
+  int localdgram;
   int mainpipe[2];
   int threadpipe[2];
 
@@ -354,6 +356,25 @@ int setupserver(
     const char password[], int timelimit, int hiddenmines, int pauseonplayerexit,
     int gametype, const void *gamedata
   );
+/*
+ * Sets up a server for a game in the same process as its one player, without
+ * a listen socket. dgramsock is the server end of a connected local datagram
+ * socket pair. Add the player with serveraddlocalplayer(), and run the game
+ * with serverpollio() and servertick() instead of a server thread.
+ */
+int setupserverlocal(
+    int dgramsock, int initiallypaused, const void *buf, size_t nbytes,
+    const char password[], int timelimit, int hiddenmines, int pauseonplayerexit,
+    int gametype, const void *gamedata
+  );
+
+/*
+ * Gives the server the server end of a connected local stream socket, as if
+ * the server accepted it from its listen socket. The player then joins
+ * through serverpollio().
+ */
+int serveraddlocalplayer(int cntlsock);
+
 int startserverthread(void);
 int startserverthreadwithtracker(
     const char trackerhostname[], in_port_t trackerPort, uint16_t port, const char hostplayername[],
