@@ -25,8 +25,9 @@ The brain has two layers:
 | File | Purpose |
 |---|---|
 | `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
-| `WorldModel.swift` | The map as the player knows it: terrain classes, bases, pillboxes, the danger from hostile pillboxes, and the nearest safe tiles and bases. |
-| `Navigation.swift` | A* path search over the map, with costs for terrain and danger. |
+| `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder. |
+| `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
+| `Navigation.swift` | A* path search over the map, with costs for terrain and danger. It can plan through walls that the tank shoots on the way. |
 | `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
 | `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
 | `Aiming.swift` | Chooses the gun range and the fire key for a target. |
@@ -44,10 +45,36 @@ The brain has two layers:
 | `retreatingToRefuel` | Go to the nearest safe friendly base when armour or shells are low. |
 | `refueling` | Stay on a friendly base until the stocks are full. |
 | `exploring` | Go to the nearest area that the player has not seen, when the brain knows no target. |
-| `escaping` | Leave the range of hostile pillboxes when the brain has nothing to do. |
+| `escaping` | Leave the range of hostile pillboxes. |
+| `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
 
-When the brain has nothing to do, it parks: it refuels on a safe base, or it
+The order of goals is: capture bases, pick up dead pillboxes, explore while
+there are bases or pillboxes that the player has not seen, attack live
+pillboxes, and park. When the brain parks, it refuels on a safe base, or it
 leaves the range of hostile pillboxes, or it brakes.
+
+### Pillbox attacks
+
+A pillbox halves its fire interval with each hit, so a lone tank cannot kill
+a full pillbox in one fight. And a turn away under fire costs more armour
+than the fight. So the brain attacks in sorties:
+
+1. It waits until the pillbox is cool enough: an estimated fire interval of
+   30 ticks with 2 or more bases to refuel on, else 60.
+2. It drives to a land tile 6.3 to 7 tiles from the pillbox, on the side
+   that faces the tank, with a clear line of fire, out of the range of other
+   pillboxes, and with room behind it.
+3. It fires until its armour only just covers the hits that push it out of
+   the pillbox's reach. Then it stands still, and the hits push it out.
+4. It refuels and attacks again.
+
+### Builder and walls
+
+While the tank waits on a safe friendly base, the builder puts carried
+pillboxes down 2 to 3 tiles from the base, and gets trees from forest
+nearby. Paths to bases, exploration and pillbox attacks can go through
+walls: the tank stops 3 tiles from the next wall on its path and shoots it to
+rubble.
 
 ## Simulator
 

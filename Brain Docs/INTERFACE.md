@@ -156,7 +156,7 @@ must ask for it.
 | `gunup`, `gundown` | Change the gun range. |
 | `fire` | Fire when the gun is ready. |
 | `mine` | Lay a mine under the tank. |
-| `buildercommand`, `builderx`, `buildery` | Send the builder to a tile to plant a tree, build a road, a wall or a pillbox, or lay a mine. `BUILDERNILL` does nothing. |
+| `buildercommand`, `builderx`, `buildery` | Send the builder to a tile. `BUILDERNILL`, the default, does nothing. The game takes the command only when the builder is in the tank. |
 | `playersToAllyWith` | Ask for an alliance with these players, by name. |
 | `playersToLeaveAllianceWith` | Leave the alliance with these players, by name. Version 3. |
 | `messagestosend` | Send these chat messages, to everyone, to allies or to nearby players. Version 3. |
@@ -167,6 +167,20 @@ key that it holds in each command.
 
 Other players see a robot's messages as messages from the player. Send a
 message only when a player would. The game cuts a text of 256 bytes or more.
+
+The task of the builder depends on the command and on the tile, as the
+player sees it:
+
+| Command | On forest | On river | On land |
+|---|---|---|---|
+| `BUILDERTREE` | Gets trees. | — | — |
+| `BUILDERROAD` | Gets trees. | Builds a bridge (road). | Builds a road on swamp, crater, rubble and grass. |
+| `BUILDERWALL` | Gets trees. | Builds a boat. | Builds a wall on swamp, crater, road, rubble, grass and damaged walls. |
+| `BUILDERPILL` | Gets trees. | — | Puts a carried pillbox down on swamp, crater, road, rubble and grass, or repairs a pillbox. |
+| `BUILDERMINE` | Lays a mine. | — | Lays a mine on swamp, crater, road, rubble and grass. |
+
+A road or a wall costs 2 trees, a boat 20 and a pillbox 4. Forest gives 4
+trees. The builder does not work on a mined tile.
 
 ## Game facts for robots
 
@@ -185,13 +199,27 @@ facts affect most robots:
   and aim between steps.
 - **Shells.** Shells move at 7 tiles/s and land at the gun range. The gun
   reloads in about 13 ticks, so it fires 4 shells a second at most.
-- **Pillboxes.** A pillbox fires at a tank within 8 tiles that it can see. It
-  cannot see a tank that forest hides (`tankhidden`) when the tank is more
-  than 2 tiles away. Walls stop its shells. A pillbox aims ahead of a moving
-  tank. A calm pillbox fires every 100 ticks. Each hit on it halves the
-  interval, down to 6 ticks, and it calms by 1 tick for each 32 ticks.
-- **Damage.** A hit costs the tank 5 armour and its boat. The tank dies when
-  its armour goes below 0.
+- **Pillboxes.** A live pillbox fires at the nearest tank within 8 tiles
+  that is not an ally, unless forest hides the tank (`tankhidden`) and the
+  tank is more than 2 tiles away. It does not check walls: walls stop its
+  shells, but each shell wears a wall down, so walls give cover only for a
+  while. It aims ahead of the tank for the tank's speed on the last tick, so
+  a change of speed across the line of fire makes a shell miss, but a change
+  along the line does not. A calm pillbox fires every 100 ticks. Each hit on
+  it costs 1 of its 15 armour and halves the interval, down to 6 ticks, and
+  the interval grows by 1 tick for each 32 ticks after that. So a few hits
+  make a pillbox dangerous for up to a minute. A pillbox does not repair
+  itself. A tank drives over a dead pillbox (armour 0) to pick it up.
+- **Damage.** A hit costs the tank 5 armour and its boat, and pushes the tank
+  about 0.35 tiles in the direction of the shell. The tank dies when its
+  armour goes below 0. Deep sea drowns a tank without a boat.
+- **Solid tiles.** Walls, live pillboxes (friendly ones too) and hostile bases
+  with armour stop a tank. A land shell turns a wall into rubble in 5 hits,
+  and forest into grass in 1 hit. More hits turn rubble into river and grass
+  into swamp. Shells pass over grass, road, rubble and other low terrain, but
+  forest stops them. A shell from a boat explodes on land.
+- **Bases.** A base refuels a tank on its tile only. It has up to 90 armour,
+  shells and mines, and it refills slowly, about 1 armour each 550 ticks.
 - **Shore.** The shore pushes a boat back at 1.5625 tiles/s. A boat lands only
   when the tank is faster than that.
 - **Starts.** Every start is at sea, in a boat.
@@ -212,3 +240,6 @@ These come from version 2. Version 3 keeps them, so that old robots work:
   y increases downward. So it increases clockwise, unlike `tankangle`. Use
   `builderposition`.
 - The `shells` list holds 256 shells at most.
+- In version 2, `buildercommand` was not set by default, so it was 0
+  (`BUILDERTREE`). Each command then asked for a tree at tile (0, 0), which
+  did nothing.

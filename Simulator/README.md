@@ -30,6 +30,12 @@ xbolo-sim --map "Shared/Resources/Everard Island.bmap" --seed 1 --ticks 30000 --
 | `--trace-every N` | Write every Nth tick to the trace. The default is 1. |
 | `--frames N` | Write a picture of the 40 × 40 tiles around the tank every N ticks to `frames/`. |
 | `--name NAME` | The player name. The default is Robot. |
+| `--dump-tiles X,Y,R` | At the end, print the tiles that the player saw within R tiles of (X, Y), in the characters of text maps. |
+
+The simulator hosts a domination game with a base control time of about 11
+days, so the game does not end when the robot owns every base. When a
+domination game ends, the server stops cooling pillboxes and refilling
+bases.
 
 ## Scenarios
 
@@ -53,7 +59,24 @@ start at sea next to the land, as real maps do.
 
 `origin` places the top left character on the map (the default is 100, 100),
 and `startDir` is the start direction, 0 to 15 (0 is east, 4 is north).
-`expect` can give `captures`, `maxCaptureTick` and `maxDeaths`.
+`expect` can give:
+
+| Key | The run passes when |
+|---|---|
+| `captures` | the robot captures at least this number of bases. |
+| `maxCaptureTick` | the capture that `captures` asks for comes no later than this tick. |
+| `pillCaptures` | the robot captures at least this number of pillboxes. |
+| `placedPills` | at least this number of friendly pillboxes stand on the map at the end. |
+| `maxDeaths` | the robot dies no more than this number of times. |
+
+The scenarios test one skill each, except for these:
+
+- `everard-island`: 10 minutes on Everard Island with 8 seeds, a test of
+  base capture on a real map.
+- `everard-pills`: 30 minutes on Everard Island with 4 seeds, a test of
+  pillbox attacks.
+- `Islands/`: 12 random islands from `generate-islands.py`, a test on maps
+  that the robot was not tuned for. Run them with `--dir Simulator/Islands`.
 
 ```bash
 xbolo-sim --scenario Simulator/Scenarios/corridor-turns.json --out runs/corridor
@@ -69,19 +92,28 @@ Simulator/run-scenarios.py --compare results.json
 
 ## Output
 
-- `summary.json`: the bases at the end, the captures and their ticks, deaths,
-  kills, distance, ticks alive, obstructed and stalled, the speed of the run and
-  a hash of the trace. Two runs with the same seed give the same hash.
+- `summary.json`: the bases and pillboxes at the end, the captures of each
+  and their ticks, deaths, kills, distance, ticks alive, obstructed and
+  stalled, the speed of the run and a hash of the trace. Two runs with the
+  same seed give the same hash.
 - `trace.jsonl`: one line per tick with the position, angle (`a`), heading
   (`h`), speed (`v`), turn rate (`w`), stocks, boat, obstruction, life and the
   keys of the robot (`A`ccelerate, `B`rake, `L`eft, `R`ight, gun `U`p and
   `D`own, `F`ire, `M`ine). When the robot gives debug information, each line
   also has its state (`s`) and goal tile (`tx`, `ty`).
 - `events.jsonl`: the join, the state of each base and pill at the start and at
-  each change, messages, deaths, spawns and each new path of the robot.
+  each change, messages, deaths, spawns and each new path of the robot. A
+  `pillstate` event records each change of a pillbox's armour and fire
+  interval. A player does not see the interval, so it is there only to test
+  a robot's estimates.
 - `map.png`: the tiles that the player knows around the trail and the bases,
   with the trail (blue at the start, red at the end), deaths, captures and the
   last planned path.
 - `frames/`: with `--frames`, pictures around the tank with the recent trail,
   the planned path (white) and the goal (yellow ring).
 - `robot.log`: what the robot writes with `NSLog`.
+
+## Results
+
+`Results/` keeps the saved results of the robot after each main change, for
+`--compare`. The files that start with `islands-` are for `Islands/`.
