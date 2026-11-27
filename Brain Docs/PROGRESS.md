@@ -7,7 +7,7 @@ This report covers the work on the robot brain on the branch
 
 - **Simulator.** `xbolo-sim` plays a robot on a map, alone or against
   opponent robots, more than 100 times faster than real time, and gives the
-  same game for the same seed. 19 scenarios, 24 random islands, a scenario
+  same game for the same seed. 19 scenarios, 48 random islands, a scenario
   runner and a duel runner test each change. See
   [Simulator/README.md](../Simulator/README.md).
 - **Interface version 3.** A robot gets what a player sees, as exact numbers:
@@ -15,36 +15,45 @@ This report covers the work on the robot brain on the branch
   lists of pillboxes, bases and players, chat, and the tick. It can send chat
   messages and leave alliances. Version 2 robots work without changes. See
   [INTERFACE.md](INTERFACE.md).
-- **Brain.** The robot now captures every base on Everard Island and on 48
+- **Brain.** The robot captures every base on Everard Island and on 48
   random islands, attacks and captures pillboxes, puts them down to defend
   its bases, shoots through walls on its way, fights enemy tanks, takes a
-  boat to other islands, and keeps out of danger much better.
+  boat to other islands, and builds a boat when it needs one. In duels it
+  now holds clearly more bases than the two earlier robots that the duels
+  test.
 
 | Test | Original brain | Now |
 |---|---|---|
-| Small scenarios | 0 of 12 pass | 16 of 16 pass (4 of them new) |
+| Small scenarios | 0 of 12 pass | 32 of 32 runs pass, in 19 scenarios |
 | Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 5 deaths |
-| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 40 pillboxes, 13 deaths |
+| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 57 pillboxes, 25 deaths |
 | 12 islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, all 12 pass |
-| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 30 of 75 pillboxes, 5 deaths |
-| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 37 of 91 pillboxes, 11 deaths |
+| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 48 of 75 pillboxes, 8 deaths |
+| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 51 of 91 pillboxes, 15 deaths |
 
-The robot captures all 11 bases of Everard Island in a median of 4.3
+The robot captures all 11 bases of Everard Island in a median of 4.6
 minutes.
 
-Duels on Everard Island, 64 games of 10 minutes, 32 seeds in each
-direction (`Simulator/duel.py`):
+## Duels
 
-| Robot | Opponent | Deaths | Opponent deaths | Bases held at the end |
-|---|---|---|---|---|
-| With fights | Before fights | 44 | 213 | 343 against 326 |
-| Now | Before fights | 62 | 155 | 331 against 330 |
-| Now | With fights | 127 | 134 | 342 against 337 |
-| With fights | With fights | 136 | 136 | 341 against 341 |
+`Simulator/duel.py` plays duels of 10 minutes on Everard Island, 128 seeds
+in each direction, 256 games in all. It takes about 4 minutes.
 
-By chance, 64 duels differ by about 10 bases. The fights win clearly: the
-opponent without them dies 3 to 5 times as often. The later changes help on
-other maps and make no clear difference in duels.
+The bases at the end of one duel vary much: a small event early in a game
+changes the rest of it. So the table gives the mean difference between the
+two robots of the bases that each held over the whole game, with its
+standard error. A difference of less than about 0.4 bases per game is not
+clear.
+
+| Robot | Opponent | Deaths | Opponent deaths | Bases at the end | Bases held, difference per game |
+|---|---|---|---|---|---|
+| Before the retreat change | With boats and repairs | 557 | 405 | 1434 against 1342 | +0.16 ± 0.19 |
+| Now | With boats and repairs | 619 | 460 | 1453 against 1340 | +0.39 ± 0.18 |
+| Now | Before fights | 235 | 714 | 1525 against 1261 | +0.80 ± 0.17 |
+
+On 128 other seeds, the robot now holds +0.62 ± 0.19 bases per game more
+than the robot with boats and repairs, against +0.16 ± 0.18 before the
+retreat change.
 
 ## What changed
 
@@ -64,6 +73,9 @@ other maps and make no clear difference in duels.
 - Opponent robots each run in their own process, and the first process
   relays the tank updates between them. Each opponent writes its deaths and
   lost armour. `duel.py` plays duels in both directions.
+- A `hit` event records each hit on the tank, with the distances to the
+  nearest enemy tank and to the nearest live pillbox that is not the
+  player's. They show what likely fired.
 
 ### Robot interface
 
@@ -96,8 +108,16 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   to bases on the coast, no refuelling on an empty base, more danger near
   the places where the tank died, and a hostile base that stops the tank
   closes for a minute.
-- **Structure.** The brain is in six files: the state machine, and one file
-  each for exploration, pillboxes, fights, the builder and walls.
+- **Retreats.** The tank retreats to refuel at 10 armour, not 15. A respawn
+  gives full stocks after 3 seconds, so in a game with opponents a long trip
+  to a base costs more than the risk of a death.
+- **Blocked ways.** An enemy tank that stops the tank, for example on a road
+  between walls or in front of a base, closes its tile to paths for 10
+  seconds, so that the path goes around it. Before, two tanks could push
+  against each other for minutes.
+- **Structure.** The brain is in seven files: the state machine, and one
+  file each for exploration, pillboxes, fights, the builder, walls and
+  boats.
 
 ### Engine fixes that change normal play
 
@@ -115,6 +135,23 @@ These fixes change the game in the app too:
 The engine does not count kills: `client.kills` stays 0, also in the app's
 status panel. This report does not change that.
 
+## What hits the tank
+
+In 128 duels against the robot with boats and repairs, the `hit` events
+show these sources of the 5,327 hits on the robot:
+
+| Source | Share of hits |
+|---|---|
+| A pillbox, with no enemy tank near | 54.5% |
+| An enemy tank, with no pillbox near | 38.4% |
+| Both near | 4.5% |
+| Neither near, or a mine | 2.7% |
+
+The largest groups are pillbox hits on the way to a base (27% of all hits),
+tank hits during a retreat (14%) and tank hits in a fight (12%). Most
+pillbox hits on the way to a base come from 1 to 4 tiles: the paths pass
+near pillboxes, because the danger cost of a path is low at full armour.
+
 ## Decisions
 
 - **No neural network yet.** The classical brain improves fast with the
@@ -128,34 +165,72 @@ status panel. This report does not change that.
   pillboxes and die more: about one more pillbox for each more death at the
   margin. The brain keeps at most 30 armour for the way out, between the
   two ends.
-- **The simulator records hidden values.** The fire interval of a pillbox is
-  in the events only to test the robot's estimates. The robot does not get
-  it.
+- **The simulator records hidden values.** The fire interval of a pillbox
+  and the source of a hit are in the events only to test the robot. The
+  robot does not get them.
 - **Duels both ways, against more than one robot.** One change helped
   against one earlier robot and hurt against another: closing all hostile
   bases to paths. So each duel change is tested in both directions against
   two earlier robots.
-- **Rejected changes.** These did not help and are not in the brain: base
-  order with a look at the next base, a cover rule for pillbox approaches,
-  attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
-  fighting on to 5 armour, other fight distances, other sizes of
-  exploration chunks, and a stricter rule for explored chunks, which made
-  Everard Island 13% faster alone but lost about 25 bases in 64 duels.
+- **Speed before safety in duels.** In duels, a robot that spends less time
+  on the way to bases holds more bases, even when it dies more. A retreat
+  at 10 armour holds more bases, and a retreat at 20 holds fewer. A higher
+  danger weight for paths saves armour but holds fewer bases. Alone on a
+  map with pillboxes, the retreat at 10 armour costs deaths: 25 against 18
+  in 8 games of 30 minutes on Everard Island, with the same captures, and
+  the capture of all bases takes 4.6 minutes, not 4.3. A real game has
+  opponents, so the brain retreats at 10 armour.
 - **Alone against duels.** A change must not lose in duels, because a real
   game has opponents. The explorer that goes where the most unknown map is
   near made Everard Island 21% faster alone and made no clear difference in
   duels, so it is in the brain.
 
+### Rejected changes
+
+Each line is 256 duels on the same seeds against the robot with boats and
+repairs. The first group changes the robot before the retreat change, whose
+own result is +0.16 ± 0.19 bases per game and 557 deaths. The second group
+changes the robot with the retreat at 10 armour, whose own result is
++0.39 ± 0.18 and 619 deaths.
+
+| Change | Bases held, difference per game | Deaths |
+|---|---|---|
+| Stop to top up on a friendly base on the way | +0.06 | 577 |
+| Turn to dodge shells from behind | −0.06 | 545 |
+| Danger weight 1 for paths, not 2 | +0.24 | 627 |
+| Danger weight 1.5 | +0.20 | 606 |
+| Danger weight 4 | −0.21 | 553 |
+| Danger weight 6 | −0.33 | 491 |
+| Explore for unseen bases only | +0.16 | 551 |
+| Leave a base at 30 armour and shells, not 38 | +0.04 | 600 |
+| Retreat at 20 armour | −0.43 | 588 |
+| Retreat at 15 armour in pillbox range, else 10 | +0.15 | 617 |
+| Retreat at 5 armour | +0.51 | 613 |
+| With retreat at 10: fight from 15 or 25 armour, not 20 | +0.37, +0.39 | 615, 630 |
+| With retreat at 10: start fights at 8 tiles, not 6.5 | +0.37 | 613 |
+| With retreat at 10: a covering pillbox costs 20 or 80 tiles, not 40 | +0.41, +0.38 | 623, 619 |
+| With retreat at 10: attack a base down to 1 shell, not 5 | +0.40 | 555 |
+| With retreat at 10: start sorties at 25 armour, not 35 | +0.38 | 617 |
+| With retreat at 10: choose the target base by path cost | +0.20 | 585 |
+
+The turns to dodge shells removed some tank hits during retreats, but more
+pillbox hits came instead. The retreat at 5 armour is not clearly better
+than at 10, and one more hit kills the tank. Earlier rejected changes: base
+order with a look at the next base, a cover rule for pillbox approaches,
+attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
+fighting on to 5 armour, other sizes of exploration chunks, and a stricter
+rule for explored chunks.
+
 ## Open problems
 
-- **Deaths in pillbox fights.** Most deaths now come on the way out of a
-  fight, when the only way back passes other pillboxes.
+- **Retreats.** A robot spends about 36% of a duel on the way to a base and
+  on it, 13% of it to get shells with armour left.
+- **Deaths alone.** With the retreat at 10 armour, the robot dies more on
+  maps with pillboxes and without opponents.
 - **Tank fights.** In duels between equal robots, most deaths come from
   the enemy tank during a retreat. A tank cannot see the armour of the
-  enemy, so it cannot tell when to fight on. Fighting on to 5 armour was
-  worse.
-- **Resupply in duels.** A robot spends about 40% of a duel on the way to a
-  base and on it.
+  enemy, so it cannot tell when to fight on. The fight settings make no
+  clear difference.
 - **Open sea.** The brain ranks open sea low when it explores. An island
   far out of view takes minutes to find.
 - **Builder.** The builder does not build roads or lay mines. No test
@@ -165,10 +240,10 @@ status panel. This report does not change that.
 
 ## Next steps
 
-1. Defend bases and pillboxes: come back to a base that an enemy attacks,
+1. Cut the time of retreats, for example with a better choice of the base
+   to refuel on.
+2. Defend bases and pillboxes: come back to a base that an enemy attacks,
    and test the repairs.
-2. Improve tank fights: dodge across the enemy's line of fire, and choose
-   when to fight from the damage done.
 3. Use the builder for roads and bridges on routes that the tank uses often.
 4. Consider a learned part for tank fights, trained in duels in the
    simulator.
