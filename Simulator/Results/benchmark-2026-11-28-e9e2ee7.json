@@ -1,0 +1,73 @@
+{
+ "robot": "Standard Autopilot next to the tool",
+ "commit": "e9e2ee7",
+ "date": "2026-11-28",
+ "speed": {
+  "tournament": {
+   "games": 24,
+   "allBasesGames": 24,
+   "allBasesMedianMinutes": 5.242333333333334,
+   "allBasesWorstMinutes": 9.151666666666667,
+   "allOwnedGames": 0,
+   "allOwnedMedianMinutes": null,
+   "pillsAt30Median": 7.0,
+   "pillsAt60Median": 11.0,
+   "pillCount": 16,
+   "deaths": 86
+  },
+  "open": {
+   "games": 24,
+   "allBasesGames": 24,
+   "allBasesMedianMinutes": 4.866666666666666,
+   "allBasesWorstMinutes": 6.368333333333333,
+   "allOwnedGames": 0,
+   "allOwnedMedianMinutes": null,
+   "pillsAt30Median": 8.0,
+   "pillsAt60Median": 10.5,
+   "pillCount": 16,
+   "deaths": 80
+  }
+ },
+ "takes": {
+  "take-forest": {
+   "captureMinutes": [
+    2.15
+   ],
+   "deaths": 0,
+   "passed": true
+  },
+  "take-open": {
+   "captureMinutes": [
+    1.73
+   ],
+   "deaths": 0,
+   "passed": true
+  },
+  "take-river": {
+   "captureMinutes": [
+    2.08
+   ],
+   "deaths": 0,
+   "passed": true
+  },
+  "take-two": {
+   "captureMinutes": [
+    1.58
+   ],
+   "deaths": 0,
+   "passed": false
+  }
+ },
+ "robust": {
+  "Scenarios": {
+   "passed": 39,
+   "runs": 40,
+   "deaths": 32
+  },
+  "Islands": {
+   "passed": 24,
+   "runs": 24,
+   "deaths": 7
+  }
+ }
+}

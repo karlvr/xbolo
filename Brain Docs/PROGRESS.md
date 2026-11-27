@@ -46,6 +46,19 @@ robot players in games against people.
 The robot captures all 11 bases of Everard Island in a median of 4.3
 minutes.
 
+## Benchmark
+
+`Simulator/benchmark.py` runs the same tests after each main change. Each
+line is the median of 24 games of 60 minutes alone on Everard Island.
+
+| Commit | Game type | All bases | All bases and pillboxes | Pillboxes at 30 / 60 minutes | Deaths |
+|---|---|---|---|---|---|
+| e9e2ee7 | Tournament | 24 of 24, 5.2 min (worst 9.2) | 0 of 24 | 7 / 11 of 16 | 86 |
+| e9e2ee7 | Open | 24 of 24, 4.9 min (worst 6.4) | 0 of 24 | 8 / 10.5 of 16 | 80 |
+
+The robot never holds every pillbox of Everard Island in an hour alone, so
+the pillboxes at 60 minutes show the progress until it does.
+
 ## Duels
 
 `Simulator/duel.py` plays duels of 10 minutes on Everard Island, 128 seeds
