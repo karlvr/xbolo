@@ -7,7 +7,7 @@ This report covers the work on the robot brain on the branch
 
 - **Simulator.** `xbolo-sim` plays a robot on a map, alone or against
   opponent robots, more than 100 times faster than real time, and gives the
-  same game for the same seed. 18 scenarios, 24 random islands, a scenario
+  same game for the same seed. 19 scenarios, 24 random islands, a scenario
   runner and a duel runner test each change. See
   [Simulator/README.md](../Simulator/README.md).
 - **Interface version 3.** A robot gets what a player sees, as exact numbers:
@@ -22,7 +22,7 @@ This report covers the work on the robot brain on the branch
 
 | Test | Original brain | Now |
 |---|---|---|
-| Small scenarios | 0 of 12 pass | 15 of 15 pass (3 of them new) |
+| Small scenarios | 0 of 12 pass | 16 of 16 pass (4 of them new) |
 | Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 7 deaths |
 | Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 38 pillboxes, 15 deaths |
 | 12 islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, all 12 pass |
@@ -87,8 +87,9 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
 - **Tank fights.** The brain aims where its shell meets an enemy tank, keeps
   3.5 to 5.5 tiles away, and attacks a hostile base only when no pillbox
   covers it.
-- **Boats.** Paths can lead back to a boat and across the sea, and landings
-  go through rivers to keep the boat.
+- **Boats.** Paths can lead back to a boat and across the sea, landings go
+  through rivers to keep the boat, and the builder builds a boat on a river
+  when the tank needs one.
 - **Exploration.** The brain explores only while bases or pillboxes are
   unseen.
 - **Safety.** No attacks on pillboxes near spawn points, a careful approach
@@ -137,7 +138,12 @@ status panel. This report does not change that.
 - **Rejected changes.** These did not help and are not in the brain: base
   order with a look at the next base, a cover rule for pillbox approaches,
   attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
-  fighting on to 5 armour, and other fight distances.
+  fighting on to 5 armour, other fight distances, and other sizes of
+  exploration chunks.
+- **Alone against duels.** A stricter rule for explored chunks made Everard
+  Island 13% faster alone but lost about 25 bases in 64 duels. The brain
+  keeps the rule that is better in duels, because a real game has
+  opponents.
 
 ## Open problems
 
@@ -151,8 +157,10 @@ status panel. This report does not change that.
   quarter of the time to the last base capture.
 - **Resupply in duels.** A robot spends about 40% of a duel on the way to a
   base and on it.
-- **Builder.** The builder does not build roads or boats, or lay mines. No
-  test damages a friendly pillbox yet, so its repairs are not tested.
+- **Open sea.** The brain explores open sea chunk by chunk, nearest first.
+  An island far out of view takes minutes to find.
+- **Builder.** The builder does not build roads or lay mines. No test
+  damages a friendly pillbox yet, so its repairs are not tested.
 - **Older fields.** `tankdirection` and `Tank.direction` round down, and
   `Tank.friendly` is one-sided. Version 3 keeps them for version 2 robots.
 
@@ -162,7 +170,8 @@ status panel. This report does not change that.
    and test the repairs.
 2. Improve tank fights: dodge across the enemy's line of fire, and choose
    when to fight from the damage done.
-3. Use the builder for roads and bridges on routes that the tank uses often,
-   and to build a boat on a river when the tank needs one.
-4. Consider a learned part for tank fights, trained in duels in the
+3. Use the builder for roads and bridges on routes that the tank uses often.
+4. Explore open sea by the unknown area that each trip can show, not chunk
+   by chunk.
+5. Consider a learned part for tank fights, trained in duels in the
    simulator.

@@ -45,6 +45,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them and gets trees. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
+| `BaseCollectorBrain+Boats.swift` | Builds a boat on a river, to reach other islands. |
 
 Its states are:
 
@@ -59,6 +60,7 @@ Its states are:
 | `escaping` | Leave the range of hostile pillboxes. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
 | `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
+| `buildingBoat` | Drive next to a river that reaches the sea, and build a boat on it. |
 
 A fight starts in any state when an enemy tank with a clear shot comes near,
 except during a retreat, an escape or the fire of a pillbox. In any state the
@@ -93,7 +95,9 @@ it when the tank lands from the sea. The pathfinder searches each tile on
 foot and in a boat: on foot the tank boards a boat tile, and in a boat it
 leaves the boat on land. A landing from the sea costs more, so paths land
 through a near river. Exploration goes on foot until a round on foot finds
-nothing more; then it may take a boat to other islands.
+nothing more; then it may take a boat to other islands. When the tank has no
+boat and cannot walk to one, and there is more to reach, the builder builds
+a boat on a river that reaches the sea, for 20 trees.
 
 ### Danger
 
