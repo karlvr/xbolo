@@ -1399,6 +1399,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private let treeReserve: Int32 = 20
     /// The trees for one pillbox.
     private let pillTrees: Int32 = 4
+    /// The armour below which the builder repairs a friendly pillbox, and
+    /// the distance from the base within which it does.
+    private let pillRepairBelow = 12
+    private let pillRepairDistance: Float = 6
     /// The last pillbox placement that the builder went out for, and the
     /// pillboxes that the tank carried then.
     private var lastPlacement: (spot: TilePos, pillCount: Int32)?
@@ -1416,8 +1420,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     /// Uses the builder while the tank waits on a friendly base out of the
     /// range of hostile pillboxes. The builder puts carried pillboxes down
-    /// around the base, where they defend it, and gets trees from forest
-    /// nearby when the tank has few.
+    /// around the base, where they defend it, repairs damaged friendly
+    /// pillboxes near it, and gets trees from forest nearby when the tank has
+    /// few.
     private func useBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         guard gameState.builderstate == 1 else { return }
         // The builder is back. When it took a pillbox out and still carries
@@ -1438,6 +1443,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.buildercommand = .BUILDERPILL
             cmd.builderx = Int32(spot.x)
             cmd.buildery = Int32(spot.y)
+        } else if gameState.tanktrees > 0, let damaged = world.pills.first(where: { pill in
+            pill.ownership == .friendly && pill.armorLevel < pillRepairBelow
+                && pill.pos.floatDistance(to: base.pos) <= pillRepairDistance
+                && world.builderCanWalk(from: gameState.tankposition, to: pill.pos)
+        }) {
+            // The builder repairs a damaged pillbox near the base, at about
+            // 1 tree for each 4 armour.
+            NSLog("[Brain] Builder: repair pillbox at (%d, %d)", damaged.pos.x, damaged.pos.y)
+            cmd.buildercommand = .BUILDERPILL
+            cmd.builderx = Int32(damaged.pos.x)
+            cmd.buildery = Int32(damaged.pos.y)
         } else if gameState.tanktrees < treeReserve, let forest = world.nearestForest(to: tankTile, within: 5) {
             NSLog("[Brain] Builder: trees at (%d, %d)", forest.x, forest.y)
             cmd.buildercommand = .BUILDERTREE
