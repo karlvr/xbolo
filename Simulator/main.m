@@ -152,10 +152,34 @@ static void SimRecordBase(int base, BOOL initial)
     }
 }
 
+// The relation of each pillbox at the last event, to find captures. A
+// capture is a change from neutral or hostile to friendly or carried.
+static const char *gPillRelation[MAX_PILLS];
+static int gPillCaptureTicks[MAX_PILLS * 8];
+static int gPillCapturePills[MAX_PILLS * 8];
+static int gPillCaptureCount;
+
+// Returns how the local player relates to a pillbox: "carried" when a tank
+// carries it, else as SimRelation.
+static const char *SimPillRelation(int pill)
+{
+    return client.pills[pill].armour == ONBOARD ? "carried" : SimRelation(client.pills[pill].owner);
+}
+
 static void SimRecordPill(int pill, BOOL initial)
 {
+    const char *relation = SimPillRelation(pill);
+    const char *before = gPillRelation[pill];
+    BOOL wasOurs = before && (strcmp(before, "friendly") == 0 || strcmp(before, "carried") == 0);
+    BOOL isOurs = strcmp(relation, "friendly") == 0 || strcmp(relation, "carried") == 0;
+    if (!initial && !wasOurs && isOurs &&
+        gPillCaptureCount < (int)(sizeof(gPillCaptureTicks) / sizeof(gPillCaptureTicks[0]))) {
+        gPillCaptureTicks[gPillCaptureCount] = gTick;
+        gPillCapturePills[gPillCaptureCount] = pill;
+        gPillCaptureCount++;
+    }
+    gPillRelation[pill] = relation;
     if (!gEvents) return;
-    const char *relation = client.pills[pill].armour == ONBOARD ? "carried" : SimRelation(client.pills[pill].owner);
     fprintf(gEvents, "{\"tick\":%d,\"event\":\"pill\",\"pill\":%d,\"x\":%d,\"y\":%d,\"owner\":\"%s\",\"armour\":%d%s}\n",
             gTick, pill, client.pills[pill].x, client.pills[pill].y, relation,
             client.pills[pill].armour == ONBOARD ? -1 : client.pills[pill].armour,
@@ -395,6 +419,14 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
         else if (strcmp(r, "hostile") == 0) hostile++;
         else neutral++;
     }
+    int pillsTotal = client.npills, pillsFriendly = 0, pillsCarried = 0, pillsNeutral = 0, pillsHostile = 0;
+    for (int i = 0; i < pillsTotal; i++) {
+        const char *r = SimPillRelation(i);
+        if (strcmp(r, "carried") == 0) pillsCarried++;
+        else if (strcmp(r, "friendly") == 0) pillsFriendly++;
+        else if (strcmp(r, "hostile") == 0) pillsHostile++;
+        else pillsNeutral++;
+    }
     int deaths = client.deaths - m->deathsAtStart;
     int kills = client.kills;
     unlockclient();
@@ -422,6 +454,13 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
         fprintf(f, "%s{\"tick\": %d, \"base\": %d}", i ? ", " : "", gCaptureTicks[i], gCaptureBases[i]);
     }
     fprintf(f, "],\n  \"firstCaptureTick\": %d,\n", gCaptureCount ? gCaptureTicks[0] : -1);
+    fprintf(f, "  \"pills\": {\"total\": %d, \"friendly\": %d, \"carried\": %d, \"neutral\": %d, \"hostile\": %d},\n",
+            pillsTotal, pillsFriendly, pillsCarried, pillsNeutral, pillsHostile);
+    fprintf(f, "  \"pillCaptures\": [");
+    for (int i = 0; i < gPillCaptureCount; i++) {
+        fprintf(f, "%s{\"tick\": %d, \"pill\": %d}", i ? ", " : "", gPillCaptureTicks[i], gPillCapturePills[i]);
+    }
+    fprintf(f, "],\n");
     fprintf(f, "  \"deaths\": %d,\n  \"kills\": %d,\n", deaths, kills);
     fprintf(f, "  \"distance\": %.2f,\n  \"aliveTicks\": %d,\n  \"obstructedTicks\": %d,\n  \"stalledTicks\": %d,\n",
             m->distance, m->aliveTicks, m->obstructedTicks, m->stalledTicks);
@@ -618,7 +657,11 @@ int main(int argc, const char *argv[])
         lockclient();
         int deaths = client.deaths - metrics.deathsAtStart;
         unlockclient();
-        NSArray<NSString *> *failures = scenario ? [scenario failuresForCaptureTicks: captureTicks deaths: deaths] : @[];
+        SimRunResult *runResult = [SimRunResult new];
+        runResult.captureTicks = captureTicks;
+        runResult.pillCaptures = gPillCaptureCount;
+        runResult.deaths = deaths;
+        NSArray<NSString *> *failures = scenario ? [scenario failuresForResult: runResult] : @[];
 
         FILE *summary = SimOpen(&o, "summary.json");
         if (summary) {
@@ -626,9 +669,9 @@ int main(int argc, const char *argv[])
             fclose(summary);
         }
         if (scenario) {
-            printf("RESULT %s seed=%u %s captures=%d firstCapture=%d deaths=%d stalled=%d obstructed=%d distance=%.1f%s%s\n",
+            printf("RESULT %s seed=%u %s captures=%d firstCapture=%d pillCaptures=%d deaths=%d stalled=%d obstructed=%d distance=%.1f%s%s\n",
                    scenario.name.UTF8String, o.seed, failures.count ? "FAIL" : "PASS", gCaptureCount,
-                   gCaptureCount ? gCaptureTicks[0] : -1, deaths, metrics.stalledTicks, metrics.obstructedTicks,
+                   gCaptureCount ? gCaptureTicks[0] : -1, gPillCaptureCount, deaths, metrics.stalledTicks, metrics.obstructedTicks,
                    metrics.distance, failures.count ? " - " : "", [failures componentsJoinedByString: @"; "].UTF8String);
         }
         else {

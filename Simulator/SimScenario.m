@@ -7,10 +7,21 @@
 #include "bmap.h"
 #include "terrain.h"
 
+@implementation SimRunResult
+- (instancetype)init
+{
+    if (self = [super init]) {
+        _captureTicks = @[];
+    }
+    return self;
+}
+@end
+
 @implementation SimScenario {
     // The expectations, or -1 when the scenario does not give one.
     int _expectedCaptures;
     int _maxCaptureTick;
+    int _expectedPillCaptures;
     int _maxDeaths;
 }
 
@@ -128,6 +139,7 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     NSDictionary *expect = [d[@"expect"] isKindOfClass: [NSDictionary class]] ? d[@"expect"] : @{};
     s->_expectedCaptures = SimInt(expect[@"captures"], -1);
     s->_maxCaptureTick = SimInt(expect[@"maxCaptureTick"], -1);
+    s->_expectedPillCaptures = SimInt(expect[@"pillCaptures"], -1);
     s->_maxDeaths = SimInt(expect[@"maxDeaths"], -1);
 
     if ([d[@"mapFile"] isKindOfClass: [NSString class]]) {
@@ -148,8 +160,10 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     return s;
 }
 
-- (NSArray<NSString *> *)failuresForCaptureTicks:(NSArray<NSNumber *> *)captureTicks deaths:(int)deaths
+- (NSArray<NSString *> *)failuresForResult:(SimRunResult *)result
 {
+    NSArray<NSNumber *> *captureTicks = result.captureTicks;
+    int deaths = result.deaths;
     NSMutableArray<NSString *> *failures = [NSMutableArray array];
     if (_expectedCaptures >= 0 && (int)captureTicks.count < _expectedCaptures) {
         [failures addObject: [NSString stringWithFormat: @"captured %lu of %d bases", (unsigned long)captureTicks.count, _expectedCaptures]];
@@ -159,6 +173,9 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
         if (tick > _maxCaptureTick) {
             [failures addObject: [NSString stringWithFormat: @"capture %d at tick %d, after %d", _expectedCaptures, tick, _maxCaptureTick]];
         }
+    }
+    if (_expectedPillCaptures >= 0 && result.pillCaptures < _expectedPillCaptures) {
+        [failures addObject: [NSString stringWithFormat: @"captured %d of %d pillboxes", result.pillCaptures, _expectedPillCaptures]];
     }
     if (_maxDeaths >= 0 && deaths > _maxDeaths) {
         [failures addObject: [NSString stringWithFormat: @"%d deaths, more than %d", deaths, _maxDeaths]];

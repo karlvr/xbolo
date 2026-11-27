@@ -10,14 +10,24 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// The results of a run that a scenario checks.
+@interface SimRunResult : NSObject
+/// The tick of each base capture, in order.
+@property (copy) NSArray<NSNumber *> *captureTicks;
+/// The number of pillbox captures.
+@property int pillCaptures;
+/// The number of deaths.
+@property int deaths;
+@end
+
 /// A test situation for a robot, from a JSON file.
 ///
 /// The file gives either a text map (`map`, `origin`, `startDir`) or the path
 /// of a `.bmap` file (`mapFile`, relative to the scenario file). It also gives
 /// the number of ticks to run (`ticks`), the seeds to run (`seeds`) and the
-/// results to expect (`expect`: `captures`, `maxCaptureTick`, `maxDeaths`).
-/// Use `failuresForCaptureTicks:deaths:` after a run to find the expectations
-/// that the run did not meet.
+/// results to expect (`expect`: `captures`, `maxCaptureTick`, `pillCaptures`,
+/// `maxDeaths`). Use `failuresForResult:` after a run to find the
+/// expectations that the run did not meet.
 ///
 /// In a text map, each character is one tile:
 ///   `#` wall, `=` road, `.` grass, `T` forest, `~` river, `%` swamp,
@@ -42,10 +52,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Returns the expectations that a run did not meet, as text. An empty array
 /// means that the run passed.
-/// - Parameters:
-///   - captureTicks: the tick of each capture, in order.
-///   - deaths: the number of deaths in the run.
-- (NSArray<NSString *> *)failuresForCaptureTicks:(NSArray<NSNumber *> *)captureTicks deaths:(int)deaths;
+- (NSArray<NSString *> *)failuresForResult:(SimRunResult *)result;
 
 @end
 

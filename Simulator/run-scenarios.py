@@ -96,9 +96,10 @@ def main():
         with open(args.compare) as f:
             before = {key(r): r for r in json.load(f)["results"]}
 
-    print(f"{'scenario':<18} {'seed':>4} {'result':<6} {'capt':>4} {'first':>6} {'deaths':>6} {'stalled':>7} {'obstr':>6} {'dist':>7}  notes")
+    print(f"{'scenario':<18} {'seed':>4} {'result':<6} {'capt':>4} {'first':>6} {'pills':>5} {'deaths':>6} {'stalled':>7} {'obstr':>6} {'dist':>7}  notes")
     for r in results:
         captures = r.get("captures", [])
+        pill_captures = r.get("pillCaptures", [])
         first = r.get("firstCaptureTick", -1)
         note = "; ".join(r.get("failures", []))
         old = before.get(key(r))
@@ -108,6 +109,8 @@ def main():
                 changes.append("now PASS" if r.get("passed") else "now FAIL")
             if len(old.get("captures", [])) != len(captures):
                 changes.append(f"captures {len(old.get('captures', []))}->{len(captures)}")
+            if len(old.get("pillCaptures", [])) != len(pill_captures):
+                changes.append(f"pills {len(old.get('pillCaptures', []))}->{len(pill_captures)}")
             of = old.get("firstCaptureTick", -1)
             if of != first:
                 changes.append(f"first {fmt_tick(of)}->{fmt_tick(first)}")
@@ -116,12 +119,13 @@ def main():
             if changes:
                 note = (note + " | " if note else "") + ", ".join(changes)
         print(f"{r['scenario']:<18} {r['seed']:>4} {'PASS' if r.get('passed') else 'FAIL':<6} {len(captures):>4} "
-              f"{fmt_tick(first):>6} {r.get('deaths', '-'):>6} {r.get('stalledTicks', '-'):>7} "
+              f"{fmt_tick(first):>6} {len(pill_captures):>5} {r.get('deaths', '-'):>6} {r.get('stalledTicks', '-'):>7} "
               f"{r.get('obstructedTicks', '-'):>6} {r.get('distance', 0):>7.1f}  {note}")
 
     passed = sum(1 for r in results if r.get("passed"))
     total_captures = sum(len(r.get("captures", [])) for r in results)
-    print(f"\n{passed}/{len(results)} passed, {total_captures} captures, "
+    total_pills = sum(len(r.get("pillCaptures", [])) for r in results)
+    print(f"\n{passed}/{len(results)} passed, {total_captures} captures, {total_pills} pillbox captures, "
           f"{sum(r.get('deaths', 0) for r in results)} deaths, {time.time() - started:.1f} s. Runs in {out_dir}")
 
     if args.save:
