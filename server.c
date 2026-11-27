@@ -1266,7 +1266,7 @@ TRY
 
       sendsrreplenishbase(i);
 
-      server.bases[i].counter = 0;
+      server.bases[i].counter -= REPLENISHBASETICKS;
     }
   }
 
@@ -2907,7 +2907,6 @@ TRY
     if ((base = findbase(cldamage->x, cldamage->y)) != -1) {
       if (server.bases[base].armour >= MINBASEARMOUR) {
         server.bases[base].armour -= MINBASEARMOUR;
-        server.bases[base].counter = 0;
 
         /* heat pills */
         for (i = 0; i < server.npills; i++) {

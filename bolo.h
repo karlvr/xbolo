@@ -40,7 +40,11 @@
 #define MINTICKSPERSHOT		(6)
 #define COOLPILLTICKS       (32)
 #define EXPLODETICKS        (45)
-#define REPLENISHBASETICKS  (600)
+/* Each player adds one unit of armour, shells and mines to every base each
+ * this many ticks, up to the maximum, so bases refill faster with more
+ * players. This follows Mac Bolo, where each player's 1000-tick timer fills
+ * every base. */
+#define REPLENISHBASETICKS  (1000)
 #define REFUELARMOURTICKS   (46)
 #define REFUELSHELLSTICKS   (7)
 #define REFUELMINESTICKS    (7)
