@@ -3849,7 +3849,7 @@ float maxturnspeed(int x, int y) {
   case kMinedSwampTerrain:  /* mined swamp */
   case kMinedCraterTerrain:  /* mined crater */
   case kMinedRubbleTerrain:  /* mined rubble */
-    return 0.625;
+    return ROUGHTURNSPEED;
 
   case kForestTerrain:  /* forest */
   case kMinedForestTerrain:  /* mined forest */

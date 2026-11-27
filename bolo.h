@@ -105,6 +105,10 @@
 #define BUILDERMAXSPEED     ROADMAXSPEED
 #define PARACHUTESPEED      RUBBLEMAXSPEED
 #define MAXANGULARVELOCITY  (2.5)
+/* The turn rate on crater, rubble, swamp and river, in radians per second.
+ * Mac Bolo turns 1/16 of a circle there in 24 to 28 ticks, against 8 on
+ * road. */
+#define ROUGHTURNSPEED      (0.75)
 #define PUSHFORCE           (1.5625)
 #define KICKFORCE           (3.125)
 
