@@ -30,7 +30,7 @@ def build_sim():
     return out.stdout.strip().splitlines()[-1]
 
 
-def run_one(sim, robot, opponent_robot, scenario, seed, out_dir):
+def run_one(sim, robot, opponent_robot, game_type, scenario, seed, out_dir):
     """Runs one scenario with one seed and returns its summary."""
     name = os.path.splitext(os.path.basename(scenario))[0]
     run_dir = os.path.join(out_dir, f"{name}-{seed}")
@@ -40,6 +40,8 @@ def run_one(sim, robot, opponent_robot, scenario, seed, out_dir):
         command += ["--robot", robot]
     if opponent_robot:
         command += ["--opponent-robot", opponent_robot]
+    if game_type:
+        command += ["--game-type", game_type]
     proc = subprocess.run(command, capture_output=True, text=True)
     summary_path = os.path.join(run_dir, "summary.json")
     if proc.returncode != 0 or not os.path.exists(summary_path):
@@ -74,6 +76,8 @@ def main():
     p.add_argument("--save", help="save the results to this JSON file")
     p.add_argument("--compare", help="compare with the results in this JSON file")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="the number of runs at the same time")
+    p.add_argument("--game-type", choices=["open", "tournament", "strict"],
+                   help="play every scenario in this game type (default: the type of each scenario)")
     args = p.parse_args()
 
     sim = args.sim or build_sim()
@@ -91,7 +95,7 @@ def main():
 
     started = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        results = list(pool.map(lambda j: run_one(sim, args.robot, args.opponent_robot, j[0], j[1], out_dir), jobs))
+        results = list(pool.map(lambda j: run_one(sim, args.robot, args.opponent_robot, args.game_type, j[0], j[1], out_dir), jobs))
     results.sort(key=key)
 
     before = {}

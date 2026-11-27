@@ -7,12 +7,15 @@ hold more bases, so only a duel in both directions compares two robots
 fairly. The totals are the deaths of each robot and the bases that each
 holds at the end.
 
+The tool deletes the trace of each duel after the duel, because 256 traces
+take about 1.6 GB. Give --keep-traces to keep them.
+
 The bases at the end of one duel vary much, so the tool also prints the
 mean difference per game between A and B of the bases that each held over
 the whole game, with its standard error.
 
 Usage:
-  Simulator/duel.py --a PATH [--b PATH] [--scenario FILE] [--seeds N]
+  Simulator/duel.py --a PATH [--b PATH] [--scenario FILE] [--seeds N] [--game-type TYPE]
 """
 import argparse
 import concurrent.futures
@@ -63,7 +66,7 @@ def mean_and_error(values):
     return mean, math.sqrt(variance / n)
 
 
-def run_one(sim, first, second, scenario, seed, run_dir):
+def run_one(sim, first, second, scenario, seed, run_dir, game_type, keep_trace):
     """Plays one duel and returns (first deaths, first bases, second deaths,
     second bases, held difference of the first player)."""
     os.makedirs(run_dir, exist_ok=True)
@@ -72,7 +75,13 @@ def run_one(sim, first, second, scenario, seed, run_dir):
         command += ["--robot", first]
     if second:
         command += ["--opponent-robot", second]
+    if game_type:
+        command += ["--game-type", game_type]
     subprocess.run(command, capture_output=True, text=True)
+    if not keep_trace:
+        trace = os.path.join(run_dir, "trace.jsonl")
+        if os.path.exists(trace):
+            os.remove(trace)
     with open(os.path.join(run_dir, "summary.json")) as f:
         summary = json.load(f)
     with open(os.path.join(run_dir, "opponent-1.json")) as f:
@@ -92,6 +101,9 @@ def main():
     p.add_argument("--first-seed", type=int, default=101, help="the first seed (default 101)")
     p.add_argument("--out", help="the folder for the runs (default: a new temporary folder)")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="the number of runs at the same time")
+    p.add_argument("--game-type", choices=["open", "tournament", "strict"],
+                   help="the game type (default: the scenario's type)")
+    p.add_argument("--keep-traces", action="store_true", help="keep the trace of each duel")
     args = p.parse_args()
 
     sim = args.sim or build_sim()
@@ -102,7 +114,8 @@ def main():
     def play(job):
         seed, order = job
         first, second = (args.a, args.b) if order == "ab" else (args.b, args.a)
-        return order, run_one(sim, first, second, args.scenario, seed, os.path.join(out_dir, f"{order}-{seed}"))
+        return order, run_one(sim, first, second, args.scenario, seed, os.path.join(out_dir, f"{order}-{seed}"),
+                              args.game_type, args.keep_traces)
 
     totals = {"A": [0, 0], "B": [0, 0]}
     end_differences = []

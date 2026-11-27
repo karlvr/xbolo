@@ -54,11 +54,25 @@ NS_ASSUME_NONNULL_BEGIN
 /// The number of opponent robots (`opponents`). The default is 0. The map
 /// needs a start for each robot.
 @property (readonly) int opponents;
+/// The domination type of the game (`gameType`: `open`, `tournament` or
+/// `strict`), as an engine number. The default is an open game.
+@property (readonly) int gameType;
 
 /// Returns the expectations that a run did not meet, as text. An empty array
 /// means that the run passed.
 - (NSArray<NSString *> *)failuresForResult:(SimRunResult *)result;
 
 @end
+
+/// Returns the engine number of the domination type `name` (`open`,
+/// `tournament` or `strict`), or -1 when `name` is not one of them.
+///
+/// The domination type sets the stocks of a tank at each spawn: full stocks in
+/// an open game, shells for the neutral bases in a tournament game, and only
+/// armour in a strict game.
+int SimGameTypeFromName(NSString *name);
+
+/// Returns the name of the domination type with the engine number `gameType`.
+NSString *SimGameTypeName(int gameType);
 
 NS_ASSUME_NONNULL_END

@@ -39,11 +39,22 @@ xbolo-sim --map "Shared/Resources/Everard Island.bmap" --seed 1 --ticks 30000 --
 | `--dump-tiles X,Y,R` | At the end, print the tiles that the player saw within R tiles of (X, Y), in the characters of text maps. |
 | `--opponents N` | Play against N opponent robots. The default is the scenario's `opponents`, or 0. The map needs a start for each robot. |
 | `--opponent-robot PATH` | The opponents' robot bundle. The default is the first robot's bundle. |
+| `--game-type TYPE` | `open`, `tournament` or `strict`. The default is the scenario's `gameType`, or `open`. |
 
 The simulator hosts a domination game with a base control time of about 11
 days, so the game does not end when the robot owns every base. When a
 domination game ends, the server stops cooling pillboxes and refilling
 bases.
+
+The game type sets the stocks of a tank at each spawn:
+
+| Game type | Armour | Shells | Mines | Trees |
+|---|---|---|---|---|
+| `open` | 40 | 40 | 40 | 40 |
+| `tournament` | 40 | 2 for each neutral base | 0 | 0 |
+| `strict` | 40 | 0 | 0 | 0 |
+
+Most people play tournament games.
 
 ## Scenarios
 
@@ -65,7 +76,8 @@ seeds to run and the results to expect. The map is either a `.bmap` file
 The game makes every start tile deep sea and gives the tank a boat, so put each
 start at sea next to the land, as real maps do.
 
-`origin` places the top left character on the map (the default is 100, 100),
+`gameType` gives the game type: `open` (the default), `tournament` or
+`strict`. `origin` places the top left character on the map (the default is 100, 100),
 and `startDir` is the start direction, 0 to 15 (0 is east, 4 is north).
 `expect` can give:
 
@@ -83,9 +95,11 @@ The scenarios test one skill each, except for these:
   base capture on a real map.
 - `everard-pills`: 30 minutes on Everard Island with 4 seeds, a test of
   pillbox attacks.
-- `everard-duel`: 10 minutes on Everard Island against one opponent, with 4
-  seeds. Give `run-scenarios.py --opponent-robot` an earlier robot to
-  compare two robots.
+- `everard-tournament`: 10 minutes on Everard Island alone in a tournament
+  game, with 8 seeds.
+- `everard-duel`: 10 minutes on Everard Island against one opponent in a
+  tournament game, with 4 seeds. Give `run-scenarios.py --opponent-robot`
+  an earlier robot to compare two robots.
 - `Islands/`: 12 random islands from `generate-islands.py`, a test on maps
   that the robot was not tuned for. Run them with `--dir Simulator/Islands`.
 
@@ -100,6 +114,10 @@ line. `run-scenarios.py` runs all scenarios in parallel and prints a table:
 Simulator/run-scenarios.py --save results.json
 Simulator/run-scenarios.py --compare results.json
 ```
+
+`--game-type` plays every scenario in one game type. Some scenarios cannot
+pass in a tournament game: for example, `walled-base-closed` gives the tank
+only 2 shells and no base to refuel on.
 
 ## Duels
 
@@ -121,12 +139,19 @@ direction, the standard error is about 0.18. A change can help against one
 robot and hurt against another, so try a change against more than one
 earlier robot. `--first-seed` gives other seeds for a second test.
 
+The duels are tournament games, from the scenario. `--game-type` plays
+another game type. The tool deletes the trace of each duel, because 256
+traces take about 1.6 GB. `--keep-traces` keeps them.
+
 ## Output
 
 - `summary.json`: the bases and pillboxes at the end, the captures of each
   and their ticks, deaths, kills, distance, ticks alive, obstructed and
-  stalled, the speed of the run and a hash of the trace. Two runs with the
-  same seed give the same hash.
+  stalled, the game type, the speed of the run and a hash of the trace. Two
+  runs with the same seed give the same hash. `movingTicks` gives the ticks
+  in which the tank moved on each class of terrain: `fast` (road, base, or
+  water in a boat), `grass`, `forest` and `slow` (river, swamp, crater and
+  rubble).
 - `trace.jsonl`: one line per tick with the position, angle (`a`), heading
   (`h`), speed (`v`), turn rate (`w`), stocks, boat, obstruction, life and the
   keys of the robot (`A`ccelerate, `B`rake, `L`eft, `R`ight, gun `U`p and

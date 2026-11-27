@@ -55,6 +55,8 @@ typedef struct {
     // their bundle, or NULL for the robot of the first player.
     int opponents;
     const char *opponentRobotPath;
+    // The domination type of the game, or -1 for the scenario's type.
+    int gameType;
     // In client mode, the process runs one opponent on the file
     // descriptors of its control socket, datagram socket, tick pipe and done
     // pipe, and logs to logPath.
@@ -81,12 +83,17 @@ static void SimUsage(void)
             "                    (X, Y) at the end, in the characters of text maps\n"
             "  --opponents N     play against N opponent robots (default: the scenario's\n"
             "                    number, or 0)\n"
-            "  --opponent-robot PATH  the opponents' robot bundle (default: the robot)\n");
+            "  --opponent-robot PATH  the opponents' robot bundle (default: the robot)\n"
+            "  --game-type TYPE  open, tournament or strict (default: the scenario's type,\n"
+            "                    or open)\n");
 }
 
 static SimOptions SimParseOptions(int argc, const char *argv[])
 {
-    SimOptions o = { NULL, NULL, NULL, NULL, "Robot", 1, 0, 1, 0, 0, 0, -1, -1, NULL, NO, { -1, -1, -1, -1 }, NULL };
+    SimOptions o = {
+        .playerName = "Robot", .seed = 1, .traceEvery = 1, .dumpRadius = -1,
+        .opponents = -1, .gameType = -1, .clientFds = { -1, -1, -1, -1 },
+    };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -102,6 +109,7 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
         else if (strcmp(a, "--dump-tiles") == 0 && v && sscanf(v, "%d,%d,%d", &o.dumpX, &o.dumpY, &o.dumpRadius) == 3) { i++; }
         else if (strcmp(a, "--opponents") == 0 && v) { o.opponents = MAX(0, MIN(MAX_PLAYERS - 1, atoi(v))); i++; }
         else if (strcmp(a, "--opponent-robot") == 0 && v) { o.opponentRobotPath = v; i++; }
+        else if (strcmp(a, "--game-type") == 0 && v && SimGameTypeFromName(@(v)) >= 0) { o.gameType = SimGameTypeFromName(@(v)); i++; }
         else if (strcmp(a, "--client-mode") == 0 && v &&
                  sscanf(v, "%d,%d,%d,%d", &o.clientFds[0], &o.clientFds[1], &o.clientFds[2], &o.clientFds[3]) == 4) {
             o.clientMode = YES; i++;
@@ -311,6 +319,8 @@ typedef struct {
 } SimOpponent;
 static SimOpponent gOpponents[MAX_PLAYERS];
 static int gOpponentCount;
+// The domination type of the game.
+static int gGameType;
 
 // Relays the datagrams that client `from` sent since the last call.
 static void SimRelay(int from)
@@ -507,10 +517,45 @@ typedef struct {
     int deathCount;
     int lastPathVersion;
     int lastArmour;         // the armour of the tank on the last tick
+    int movingTicks[4];     // the ticks of movement on each SimSpeedClass
 } SimMetrics;
 
 // The robot's last planned path, for pictures. The metrics struct cannot own it.
 static NSArray<NSArray<NSNumber *> *> *gLastPath;
+
+// The classes of terrain by the top speed of a tank on them.
+typedef enum {
+    SimSpeedFast,     // road, base, dead pillbox, and water in a boat: 3.125 tiles a second
+    SimSpeedGrass,    // 2.34 tiles a second
+    SimSpeedForest,   // 1.17 tiles a second
+    SimSpeedSlow,     // river, swamp, crater and rubble: 0.59 tiles a second
+    SimSpeedClassCount
+} SimSpeedClass;
+
+static const char *const SimSpeedClassNames[SimSpeedClassCount] = { "fast", "grass", "forest", "slow" };
+
+// Returns the speed class of the tile under the tank at p. This follows
+// maxspeed() in client.c. Call it with the client locked.
+static SimSpeedClass SimSpeedClassAt(Vec2f p)
+{
+    int x = (int)p.x, y = (int)p.y;
+    if (x < 0 || y < 0 || x >= WIDTH || y >= WIDTH) return SimSpeedFast;
+    for (int i = 0; i < client.nbases; i++) {
+        if (client.bases[i].x == x && client.bases[i].y == y) return SimSpeedFast;
+    }
+    switch (client.terrain[y][x]) {
+    case kRiverTerrain: case kSwampTerrain0: case kSwampTerrain1: case kSwampTerrain2: case kSwampTerrain3:
+    case kCraterTerrain: case kRubbleTerrain0: case kRubbleTerrain1: case kRubbleTerrain2: case kRubbleTerrain3:
+    case kMinedSwampTerrain: case kMinedCraterTerrain: case kMinedRubbleTerrain:
+        return SimSpeedSlow;
+    case kForestTerrain: case kMinedForestTerrain:
+        return SimSpeedForest;
+    case kGrassTerrain0: case kGrassTerrain1: case kGrassTerrain2: case kGrassTerrain3: case kMinedGrassTerrain:
+        return SimSpeedGrass;
+    default:
+        return SimSpeedFast;
+    }
+}
 
 static void SimHash(SimMetrics *m, const char *text)
 {
@@ -613,6 +658,7 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
                 gTick, client.armour, m->lastArmour - client.armour, tankDistance, pillDistance);
     }
     m->lastArmour = alive ? client.armour : 0;
+    SimSpeedClass speedClass = SimSpeedClassAt(p);
     unlockclient();
 
     SimHash(m, line);
@@ -629,6 +675,7 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
             float step = sqrtf(dx * dx + dy * dy);
             if (step < 1.0f) m->distance += step;
             if (cmd && cmd.accelerate && !cmd.decelerate && step < 0.005f) m->stalledTicks++;
+            if (step >= 0.005f) m->movingTicks[speedClass]++;
         }
     }
     if (m->trail) m->trail[m->trailCount++] = p;
@@ -698,8 +745,14 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
     }
     fprintf(f, "],\n");
     fprintf(f, "  \"deaths\": %d,\n  \"kills\": %d,\n  \"opponents\": %d,\n", deaths, kills, gOpponentCount);
+    fprintf(f, "  \"gameType\": \"%s\",\n", SimGameTypeName(gGameType).UTF8String);
     fprintf(f, "  \"distance\": %.2f,\n  \"aliveTicks\": %d,\n  \"obstructedTicks\": %d,\n  \"stalledTicks\": %d,\n",
             m->distance, m->aliveTicks, m->obstructedTicks, m->stalledTicks);
+    fprintf(f, "  \"movingTicks\": {");
+    for (int i = 0; i < SimSpeedClassCount; i++) {
+        fprintf(f, "%s\"%s\": %d", i ? ", " : "", SimSpeedClassNames[i], m->movingTicks[i]);
+    }
+    fprintf(f, "},\n");
     fprintf(f, "  \"traceHash\": \"%016llx\"\n}\n", (unsigned long long)m->traceHash);
 }
 
@@ -879,7 +932,9 @@ int main(int argc, const char *argv[])
         // control time, and then the server stops cooling pillboxes and
         // refilling bases. A run must go on after the robot captures every
         // base, so the time is longer than any run: about 11 days.
-        struct Domination domination = { kOpenGame, 1000000 };
+        if (o.gameType < 0) o.gameType = scenario ? scenario.gameType : kOpenGame;
+        gGameType = o.gameType;
+        struct Domination domination = { o.gameType, 1000000 };
         if (setupserverlocal(feed[0], 0, map.bytes, map.length, NULL, 0, 0, 0, kDominationGameType, &domination)) SimFail("setupserverlocal");
         if (serveraddlocalplayer(cntl[0])) SimFail("serveraddlocalplayer");
         if (startclientlocal(cntl[1], dgram[1], o.playerName, NULL)) SimFail("startclientlocal");

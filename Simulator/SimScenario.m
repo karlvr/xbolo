@@ -5,6 +5,7 @@
 
 #import "SimScenario.h"
 #include "bmap.h"
+#include "bolo.h"
 #include "terrain.h"
 
 @implementation SimRunResult
@@ -35,6 +36,23 @@ static NSError *SimScenarioError(NSString *path, NSString *message)
 static int SimInt(id value, int fallback)
 {
     return [value respondsToSelector: @selector(intValue)] ? [value intValue] : fallback;
+}
+
+// The engine numbers of the domination types, by name.
+static NSDictionary<NSString *, NSNumber *> *SimGameTypes(void)
+{
+    return @{ @"open": @(kOpenGame), @"tournament": @(kTournamentGame), @"strict": @(kStrictGame) };
+}
+
+int SimGameTypeFromName(NSString *name)
+{
+    NSNumber *type = SimGameTypes()[name];
+    return type ? type.intValue : -1;
+}
+
+NSString *SimGameTypeName(int gameType)
+{
+    return [SimGameTypes() allKeysForObject: @(gameType)].firstObject ?: @"unknown";
 }
 
 // Converts a text map to the .bmap format. Returns nil with an error for an
@@ -137,6 +155,12 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     NSArray *seeds = [d[@"seeds"] isKindOfClass: [NSArray class]] ? d[@"seeds"] : nil;
     s->_seeds = seeds.count ? seeds : @[ @1 ];
     s->_opponents = MAX(0, MIN(MAX_PLAYERS - 1, SimInt(d[@"opponents"], 0)));
+    NSString *gameType = [d[@"gameType"] isKindOfClass: [NSString class]] ? d[@"gameType"] : @"open";
+    s->_gameType = SimGameTypeFromName(gameType);
+    if (s->_gameType < 0) {
+        if (error) *error = SimScenarioError(path, [NSString stringWithFormat: @"the game type %@ is not open, tournament or strict", gameType]);
+        return nil;
+    }
 
     NSDictionary *expect = [d[@"expect"] isKindOfClass: [NSDictionary class]] ? d[@"expect"] : @{};
     s->_expectedCaptures = SimInt(expect[@"captures"], -1);
