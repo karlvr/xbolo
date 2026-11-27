@@ -79,20 +79,23 @@ class Pathfinder {
     }
 
     /// Find a path from start to goal using A*.
-    /// Returns nil if no path exists.
-    func findPath(from start: TilePos, to goal: TilePos, maxIterations: Int = kWorldWidth * kWorldHeight) -> PathResult? {
+    /// Returns nil if no path exists. With `breakWalls`, the path can go
+    /// through walls that the tank shoots to rubble on the way, at the cost
+    /// of `WorldModel.wallBreakCost(at:)`.
+    func findPath(from start: TilePos, to goal: TilePos, breakWalls: Bool = false,
+                  maxIterations: Int = kWorldWidth * kWorldHeight) -> PathResult? {
         // Quick check: if goal is impassable, try adjacent tiles
         if world.movementCost(at: goal) == nil {
             // Try to path to an adjacent passable tile
             if let alternate = nearestPassableNeighbor(of: goal) {
-                return findPathInternal(from: start, to: alternate, maxIterations: maxIterations)
+                return findPathInternal(from: start, to: alternate, breakWalls: breakWalls, maxIterations: maxIterations)
             }
             return nil
         }
-        return findPathInternal(from: start, to: goal, maxIterations: maxIterations)
+        return findPathInternal(from: start, to: goal, breakWalls: breakWalls, maxIterations: maxIterations)
     }
 
-    private func findPathInternal(from start: TilePos, to goal: TilePos, maxIterations: Int) -> PathResult? {
+    private func findPathInternal(from start: TilePos, to goal: TilePos, breakWalls: Bool, maxIterations: Int) -> PathResult? {
         if start == goal {
             return PathResult(waypoints: [start], totalCost: 0)
         }
@@ -133,11 +136,14 @@ class Pathfinder {
                     if grid.isClosed(neighborIndex) { continue }
 
                     let neighbor = TilePos(x: nx, y: ny)
-                    guard let cost = world.movementCost(at: neighbor) else { continue }
+                    let isDiagonal = dx != 0 && dy != 0
+                    // A wall to break is entered straight, so that the tank
+                    // can shoot it from the tile before.
+                    guard let cost = world.movementCost(at: neighbor)
+                        ?? (breakWalls && !isDiagonal ? world.wallBreakCost(at: neighbor) : nil) else { continue }
 
                     // For diagonal movement, both adjacent cardinal tiles must be
                     // passable to prevent cutting corners through walls.
-                    let isDiagonal = dx != 0 && dy != 0
                     if isDiagonal
                         && (world.movementCost(at: TilePos(x: nx, y: currentPos.y)) == nil
                             || world.movementCost(at: TilePos(x: currentPos.x, y: ny)) == nil) {

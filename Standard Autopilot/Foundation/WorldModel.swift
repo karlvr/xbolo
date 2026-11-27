@@ -415,6 +415,30 @@ class WorldModel {
         return best
     }
 
+    /// Returns the path cost of a wall on `pos` that a tank on land shoots to
+    /// rubble and then drives over, or nil when `pos` is not such a wall. A
+    /// wall takes 5 shells, a damaged wall 1 to 4, at 13 ticks for each; a
+    /// tile of road takes 16 ticks. The rubble is slow.
+    /// A wall in the range of a live hostile pillbox is cover, and the tank
+    /// stands still while it shoots, so such a wall gives nil.
+    func wallBreakCost(at pos: TilePos) -> Float? {
+        guard pillsThreatening(pos).isEmpty else { return nil }
+        switch tile(at: pos) {
+        case .wallTile:
+            return 12.0
+        case .damagedWallTile:
+            return 9.0
+        default:
+            return nil
+        }
+    }
+
+    /// Returns true when `pos` is a wall or a damaged wall.
+    func isWall(at pos: TilePos) -> Bool {
+        let t = tile(at: pos)
+        return t == .wallTile || t == .damagedWallTile
+    }
+
     /// Returns true when the 2 tiles behind `spot`, on the side away from
     /// `source`, are passable land. A hit from `source` pushes a tank back
     /// that way, and water there drowns a tank without a boat.

@@ -125,10 +125,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var pillAttack: PillAttack?
     /// The estimated fire interval of each pillbox.
     private var pillHeat = PillHeatTracker()
+    /// The shells of the tank on this step.
+    private var tankShells: Int32 = 0
 
-    /// The distance from the centre of a base within which the tank is on
-    /// the base and refuels.
-    private let refuelArrivalDistance: Float = 0.8
 
     // How often to recalculate path (ticks)
     private let replanInterval = 50  // Once per second
@@ -169,6 +168,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         wasAlive = true
 
         replanCounter += 1
+        tankShells = gameState.tankshells
 
         // Update world model
         world.update(from: gameState)
@@ -355,7 +355,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         if let target = pickTargetBase(tankTile: tankTile) {
             targetBase = target
             NSLog("[Brain] Target: %@ base at (%d, %d)", "\(target.ownership)", target.pos.x, target.pos.y)
-            planPathToTarget(from: tankTile, to: target.pos)
+            planPathToTarget(from: tankTile, to: target.pos, breakWalls: true)
             state = .navigatingToBase
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: false) {
             // A dead pillbox only needs the tank to drive over it.
@@ -386,7 +386,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private func park(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         if let base = world.nearestSafeFriendlyBase(to: tankTile) {
             refuelBase = base
-            if distance(gameState.tankposition, base.pos.vec2f) < refuelArrivalDistance {
+            if tankTile == base.pos {
                 // Already parked on the base, which refuels the tank. Stay in
                 // this state, so that the brain sees a new target at once.
                 cmd.decelerate = true
@@ -468,19 +468,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // when a better one is available.
             if let better = pickTargetBase(tankTile: tankTile), better.pos != target.pos {
                 targetBase = better
-                planPathToTarget(from: tankTile, to: better.pos)
+                planPathToTarget(from: tankTile, to: better.pos, breakWalls: true)
                 return
             }
 
-            if !planPathToTarget(from: tankTile, to: target.pos) {
+            if !planPathToTarget(from: tankTile, to: target.pos, breakWalls: true) {
                 pathFailCount += 1
             }
         }
 
         // Follow the path
         if let path = currentPath, !path.isEmpty {
-            let steer = steering.followPath(path, gameState: gameState)
-            applySteeringToCmd(steer, cmd: cmd)
+            followPathBreakingWalls(path, cmd: cmd, gameState: gameState)
         } else {
             // No path found — stop and wait for the next scheduled replan.
             cmd.decelerate = true
@@ -572,7 +571,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         let distToBase = distance(gameState.tankposition, base.pos.vec2f)
 
         // Check if we've arrived
-        if distToBase < refuelArrivalDistance {
+        // A base refuels a tank on its tile.
+        if tankTile == base.pos && distToBase < 0.8 {
             state = .refueling
             return
         }
@@ -596,11 +596,12 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Stay on the base - brake
         cmd.decelerate = true
 
-        // Make sure we're on the base tile
+        // Make sure we're on the base tile: a base refuels a tank on its
+        // tile only.
         if let base = refuelBase {
-            let dist = distance(gameState.tankposition, base.pos.vec2f)
-            if dist > 1.0 {
+            if tankTile != base.pos {
                 // Drifted off the base, steer back
+                cmd.decelerate = false
                 let steer = steering.steerToward(target: base.pos.vec2f, gameState: gameState, stopAtTarget: true)
                 applySteeringToCmd(steer, cmd: cmd)
                 return
@@ -629,7 +630,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Check if a base target has appeared while exploring
         if let target = pickTargetBase(tankTile: tankTile) {
             targetBase = target
-            planPathToTarget(from: tankTile, to: target.pos)
+            planPathToTarget(from: tankTile, to: target.pos, breakWalls: true)
             state = .navigatingToBase
             return
         }
@@ -651,7 +652,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 NSLog("[Brain] Explore target: (%d, %d), %d/%d chunks explored",
                       target.x, target.y, exploredChunks.count,
                       (kWorldWidth / chunkSize) * (kWorldHeight / chunkSize))
-                if !planPathToTarget(from: tankTile, to: target) {
+                if !planPathToTarget(from: tankTile, to: target, breakWalls: true) {
                     // Can't reach this target — mark chunk as explored and try another
                     exploredChunks.insert(chunkFor(target))
                     exploreTarget = nil
@@ -673,19 +674,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // Also re-check for bases each replan
             if let base = pickTargetBase(tankTile: tankTile) {
                 targetBase = base
-                planPathToTarget(from: tankTile, to: base.pos)
+                planPathToTarget(from: tankTile, to: base.pos, breakWalls: true)
                 state = .navigatingToBase
                 return
             }
-            if !planPathToTarget(from: tankTile, to: target) {
+            if !planPathToTarget(from: tankTile, to: target, breakWalls: true) {
                 exploreFailCount += 1
             }
         }
 
         // Follow the path
         if let path = currentPath, !path.isEmpty {
-            let steer = steering.followPath(path, gameState: gameState)
-            applySteeringToCmd(steer, cmd: cmd)
+            followPathBreakingWalls(path, cmd: cmd, gameState: gameState)
         } else {
             // Can't reach explore target — wait for replan. exploreFailCount
             // is incremented in planPathToTarget when pathfinding fails.
@@ -850,15 +850,16 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The distances from a pillbox of the tiles that the tank drives to, to
     /// shoot it. Near the edge of the pillbox's range of 8 tiles, a few hits
     /// push the tank out of range when the tank stops firing.
-    private let pillSpotMinDistance: Float = 5.5
-    private let pillSpotMaxDistance: Float = 6.5
+    private let pillSpotMinDistance: Float = 6.3
+    private let pillSpotMaxDistance: Float = 7.0
     /// The distance from a pillbox within which the tank stops and fires,
     /// when its shells reach the pillbox.
     private let pillFiringDistance: Float = 7.0
-    /// The armour at which the tank stops firing. The shells of the pillbox
-    /// that are in flight, and the hits that push the tank out of range, cost
-    /// up to about 25 armour.
-    private let pillCeaseArmour = 25
+    /// The least armour at which the tank stops firing. It stops earlier
+    /// when it needs more hits to be pushed out of range.
+    private let pillCeaseArmour = 15
+    /// The distance that one hit pushes the tank, about.
+    private let pillHitPush: Float = 0.35
     /// The distance from a pillbox that its shells reach, with a margin.
     private let pillShellReach: Float = 8.6
     /// The longest flight of a pillbox shell, in ticks.
@@ -899,13 +900,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 return
             }
             if replanCounter >= replanInterval || currentPath == nil {
-                if !planPathToTarget(from: tankTile, to: pill.pos) {
+                if !planPathToTarget(from: tankTile, to: pill.pos, breakWalls: true) {
                     abandonPillAttack(pill)
                     return
                 }
             }
             if let path = currentPath, !path.isEmpty {
-                applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
+                followPathBreakingWalls(path, cmd: cmd, gameState: gameState)
             }
             return
         }
@@ -957,14 +958,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             && world.shellPathIsClear(from: gameState.tankposition, to: pill.pos)
         let firing: Bool
         if case .firing = attack.phase { firing = true } else { firing = false }
-        if !firing && gameState.tankarmor <= Int32(pillCeaseArmour) {
+        if !firing && gameState.tankarmor <= Int32(pillAttackMinArmour) - 10 {
             // Hits on the way cost too much armour: refuel first.
             NSLog("[Brain] Armour too low to attack pillbox %d", pill.number)
             attack.phase = .approaching
             state = .scanning
             return
         }
-        if canFire && (firing || (dist <= pillFiringDistance && dist >= pillSpotMinDistance - 0.5)) {
+        // Brake in time to stop near the edge of the gun's reach: each tile
+        // deeper in the pillbox's range costs more hits on the way out.
+        let stopping = stoppingDistance(speed: gameState.tankspeed)
+        if canFire && (firing || dist - stopping <= pillFiringDistance) {
             // Stand, turn the gun to the pillbox and fire.
             attack.phase = .firing
             cmd.decelerate = true
@@ -979,7 +983,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.gunup = aim.gunup
             cmd.gundown = aim.gundown
             cmd.fire = aim.fire
-            if gameState.tankarmor <= Int32(pillCeaseArmour) || gameState.tankshells <= Int32(kLowShellsThreshold) {
+            // Stop firing while the armour still covers the hits that push
+            // the tank out of the reach of the pillbox's shells.
+            let exitHits = Int32(max(0, ((pillShellReach - dist) / pillHitPush).rounded(.up)))
+            let ceaseArmour = max(Int32(pillCeaseArmour), 5 * exitHits + 5)
+            if gameState.tankarmor <= ceaseArmour || gameState.tankshells <= Int32(kLowShellsThreshold) {
                 endPillSortie(&attack, pill: pill, dist: dist, gameState: gameState, tankTile: tankTile)
             }
             return
@@ -997,14 +1005,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         if attack.spot == nil || replanCounter >= replanInterval || currentPath == nil {
             guard let spot = world.firingSpot(at: pill, near: tankTile,
                                               minDistance: pillSpotMinDistance, maxDistance: pillSpotMaxDistance),
-                  planPathToTarget(from: tankTile, to: spot) else {
+                  planPathToTarget(from: tankTile, to: spot, breakWalls: true) else {
                 abandonPillAttack(pill)
                 return
             }
             attack.spot = spot
         }
         if let path = currentPath, !path.isEmpty {
-            applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
+            followPathBreakingWalls(path, cmd: cmd, gameState: gameState)
         } else {
             cmd.decelerate = true
         }
@@ -1133,10 +1141,12 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     // MARK: - Path Planning
 
+    /// Plans the path to `to`. With `breakWalls`, the path can go through
+    /// walls that the tank shoots on the way, when the tank has the shells.
     @discardableResult
-    private func planPathToTarget(from: TilePos, to: TilePos) -> Bool {
+    private func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false) -> Bool {
         replanCounter = 0
-        currentPath = pathfinder.findPath(from: from, to: to)
+        currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && tankShells >= wallBreakMinShells)
         steering.resetPathProgress()
         if let path = currentPath {
             NSLog("[Brain] Path: (%d,%d)→(%d,%d), %d waypoints, cost %.1f",
@@ -1146,6 +1156,50 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             NSLog("[Brain] Path FAILED: (%d,%d)→(%d,%d)", from.x, from.y, to.x, to.y)
             return false
         }
+    }
+
+    // MARK: - Walls
+
+    /// The shells that the tank needs to plan a path through walls.
+    private let wallBreakMinShells: Int32 = 10
+    /// The distance from a wall on the path within which the tank stops and
+    /// shoots it.
+    private let wallShootDistance: Float = 3.0
+    /// The distance along the path within which the brain looks for a wall.
+    private let wallLookAhead: Float = 5.0
+
+    /// Follows `path`. When a wall on the path is near, the tank stops and
+    /// shoots it to rubble first.
+    private func followPathBreakingWalls(_ path: PathResult, cmd: GSRobotCommandState, gameState: GSRobotGameState) {
+        if let wall = nextWall(on: path, gameState: gameState) {
+            let dist = distance(gameState.tankposition, wall.vec2f)
+            if dist <= wallShootDistance && gameState.tankhasboat == 0
+                && world.shellPathIsClear(from: gameState.tankposition, to: wall) {
+                cmd.decelerate = true
+                let diff = normalizeAngle(angleTo(from: gameState.tankposition, to: wall.vec2f) - gameState.tankangle)
+                let turnThreshold = aiming.hitTolerance(distance: dist) / 2
+                if diff > turnThreshold {
+                    cmd.left = true
+                } else if diff < -turnThreshold {
+                    cmd.right = true
+                }
+                let aim = aiming.aimAtSolid(tile: wall, gameState: gameState)
+                cmd.gunup = aim.gunup
+                cmd.gundown = aim.gundown
+                cmd.fire = aim.fire
+                return
+            }
+        }
+        applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
+    }
+
+    /// Returns the first wall on `path` that is within `wallLookAhead` tiles
+    /// of the tank, or nil. Walls that the tank passed are rubble.
+    private func nextWall(on path: PathResult, gameState: GSRobotGameState) -> TilePos? {
+        for waypoint in path.waypoints where world.isWall(at: waypoint) {
+            return distance(gameState.tankposition, waypoint.vec2f) <= wallLookAhead ? waypoint : nil
+        }
+        return nil
     }
 
     // MARK: - Shell Dodging
