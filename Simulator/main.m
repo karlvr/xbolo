@@ -362,6 +362,19 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
     }
 
     lockclient();
+    // The armour and fire interval of each pillbox, for tests of a robot's
+    // estimates. A player does not see the interval, so only the simulator
+    // records it.
+    static int lastPillArmour[MAX_PILLS], lastPillSpeed[MAX_PILLS];
+    for (int i = 0; i < client.npills && gEvents; i++) {
+        int armour = client.pills[i].armour, speed = client.pills[i].speed;
+        if (armour != lastPillArmour[i] || speed != lastPillSpeed[i] || gTick % 500 == 0) {
+            fprintf(gEvents, "{\"tick\":%d,\"event\":\"pillstate\",\"pill\":%d,\"armour\":%d,\"interval\":%d,\"server\":%d,\"counter\":%d}\n",
+                    gTick, i, armour == ONBOARD ? -1 : armour, speed, server.pills[i].speed, server.pills[i].counter);
+            lastPillArmour[i] = armour;
+            lastPillSpeed[i] = speed;
+        }
+    }
     int me = client.player;
     Vec2f p = client.players[me].tank;
     BOOL alive = !client.players[me].dead;
@@ -583,7 +596,11 @@ int main(int argc, const char *argv[])
             if (!map) SimFail(o.mapPath);
         }
         if (o.ticks <= 0) o.ticks = 30000;
-        struct Domination domination = { kOpenGame, 0 };
+        // A domination game ends when one side holds every base for the base
+        // control time, and then the server stops cooling pillboxes and
+        // refilling bases. A run must go on after the robot captures every
+        // base, so the time is longer than any run: about 11 days.
+        struct Domination domination = { kOpenGame, 1000000 };
         if (setupserverlocal(dgram[0], 0, map.bytes, map.length, NULL, 0, 0, 0, kDominationGameType, &domination)) SimFail("setupserverlocal");
         if (serveraddlocalplayer(cntl[0])) SimFail("serveraddlocalplayer");
         if (startclientlocal(cntl[1], dgram[1], o.playerName, NULL)) SimFail("startclientlocal");
