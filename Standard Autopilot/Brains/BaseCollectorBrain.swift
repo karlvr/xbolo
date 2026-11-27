@@ -117,6 +117,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// nearest friendly base. A base refills slowly, so an empty base stays
     /// nearly empty for a long time.
     var baseArmour: [Int: Int32] = [:]
+    /// The armour above the retreat level with which the tank leaves an
+    /// empty base when there is no other.
+    let emptyBaseLeaveMargin: Int32 = 5
     /// The armour below which a base counts as empty. A base refills slowly,
     /// about 1 armour in 300 ticks, so a base with less than this gives a
     /// damaged tank its armour too slowly.
@@ -685,16 +688,24 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 return
             }
 
-            // When this base has no armour left, refuel on another one.
-            if emptyBases.contains(base.number) && gameState.tankarmor < Int32(kMaxArmor - 2),
-               let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases) {
-                NSLog("[Brain] Base at (%d, %d) is empty — refuelling at (%d, %d)",
-                      base.pos.x, base.pos.y, other.pos.x, other.pos.y)
-                refuelBase = other
-                currentPath = nil
-                replanCounter = replanInterval
-                state = .retreatingToRefuel
-                return
+            // When this base has no armour left, refuel on another one. When
+            // there is no other, go on as soon as the tank is out of danger
+            // of a retreat: a new base gives fresh stocks.
+            if emptyBases.contains(base.number) && gameState.tankarmor < Int32(kMaxArmor - 2) {
+                if let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases) {
+                    NSLog("[Brain] Base at (%d, %d) is empty — refuelling at (%d, %d)",
+                          base.pos.x, base.pos.y, other.pos.x, other.pos.y)
+                    refuelBase = other
+                    currentPath = nil
+                    replanCounter = replanInterval
+                    state = .retreatingToRefuel
+                    return
+                }
+                if gameState.tankarmor >= Int32(kCriticalArmorThreshold) + emptyBaseLeaveMargin {
+                    NSLog("[Brain] Base at (%d, %d) is empty and there is no other — going on", base.pos.x, base.pos.y)
+                    state = .scanning
+                    return
+                }
             }
         }
 
