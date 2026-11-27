@@ -10,6 +10,7 @@
 
 @protocol GSRobot;
 @class GSRobotGameState;
+@class GSRobotCommandState;
 @class GSRobotMessage;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -50,6 +51,8 @@ NS_ASSUME_NONNULL_BEGIN
         BOOL started;   // True when the robot has read the history count once.
         uint32_t read;  // The number of history messages that the robot has read.
     } _chatCursor;
+    // True when a watcher thread runs the robot; false for synchronous steps.
+    BOOL _threaded;
     BOOL _halt;
 }
 
@@ -60,22 +63,43 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, copy, readonly) NSArray<GSRobotLoadFailure*> *loadFailures;
 @property (class, copy, readonly) NSArray<NSURL*> *searchURLs;
 
+/// Returns the robot in the bundle at `url`, or nil when the bundle does not load.
++ (nullable instancetype)robotWithURL:(NSURL *)url;
+
 @property (readonly) NSString *name;
 - (NSString *)name;
 
+/// Creates the robot and starts a watcher thread that runs it. Use `step`
+/// on each tick.
 - (BOOL)loadWithError:(NSError*__nullable*__nullable)error;
+
+/// Creates the robot without a watcher thread. Use `stepSynchronously` and
+/// `applyCommand:` on each tick, so the robot runs on the caller's thread.
+- (BOOL)loadSynchronousWithError:(NSError*__nullable*__nullable)error;
 
 /// Stops the robot, releases the game keys and applies the brake. The code of the
 /// bundle stays loaded, because it is dangerous to unload code.
 ///
-/// Use this only on a loaded robot, and make sure that no thread calls `step`
-/// during or after the call. The method waits for the robot thread, and that
-/// thread locks the client. So do not call it while you have the client lock, or
-/// a lock that a thread can wait for while it has the client lock.
+/// Use this only on a loaded robot, and make sure that no thread steps it during
+/// or after the call. The method locks the client, so do not call it while you
+/// have the client lock. For a robot from `loadWithError:`, it also waits for the
+/// robot thread, and that thread locks the client. So do not call it while you
+/// have a lock that a thread can wait for while it has the client lock.
 - (void)unload;
 
 /// call with client locked
 - (void)step;
+
+/// Builds the game state and runs the robot on the current thread. Call this
+/// with the client locked, after `loadSynchronousWithError:`. Returns the
+/// robot's command, which takes effect only when you give it to
+/// `applyCommand:`.
+- (GSRobotCommandState *)stepSynchronously;
+
+/// Presses the keys of `command` and sends its builder and alliance
+/// requests. Call this with the client unlocked.
+- (void)applyCommand:(GSRobotCommandState *)command;
+
 - (void)receivedMessage: (NSString *)message;
 
 @end
