@@ -117,6 +117,38 @@ class AimingController {
         return entry
     }
 
+    /// A shot at a moving tank: the angle of the gun and the distance from
+    /// the tank to the point where the shell meets the target.
+    struct LeadSolution {
+        let angle: Float
+        let distance: Float
+    }
+
+    /// Returns the shot from `from` that meets a tank at `target` that keeps
+    /// its `velocity`, or nil when no shell can catch it. A shell starts half
+    /// a tile ahead of the tank and flies at 7 tiles per second.
+    func lead(from: Vec2f, target: Vec2f, velocity: Vec2f) -> LeadSolution? {
+        let dx = target.x - from.x, dy = target.y - from.y
+        let shellSpeed: Float = 7.0, start: Float = 0.5
+        // |d + v t| = start + shellSpeed t, squared.
+        let a = velocity.x * velocity.x + velocity.y * velocity.y - shellSpeed * shellSpeed
+        let b = 2 * (dx * velocity.x + dy * velocity.y) - 2 * start * shellSpeed
+        let c = dx * dx + dy * dy - start * start
+        let disc = b * b - 4 * a * c
+        guard disc >= 0, abs(a) > 1e-6 else { return nil }
+        let roots = [(-b - sqrtf(disc)) / (2 * a), (-b + sqrtf(disc)) / (2 * a)].filter { $0 > 0 }
+        guard let t = roots.min() else { return nil }
+        let meet = Vec2f(x: target.x + velocity.x * t, y: target.y + velocity.y * t)
+        return LeadSolution(angle: angleTo(from: from, to: meet), distance: distance(from, meet))
+    }
+
+    /// Returns the largest angle in radians between the gun and `solution`
+    /// for which a shell still hits the tank. A shell hits a tank within 0.375
+    /// tiles of its centre, and this keeps a margin.
+    func tankHitTolerance(_ solution: LeadSolution) -> Float {
+        return atanf(0.3 / max(solution.distance, 0.3))
+    }
+
     /// Aim at a moving tank with lead prediction.
     func aimAtTank(tank: Tank, gameState: GSRobotGameState) -> AimingOutput {
         // For now, just aim at current position.

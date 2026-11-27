@@ -65,6 +65,17 @@ struct PillInfo {
     let armorLevel: Int
 }
 
+// MARK: - Enemy Tank
+
+/// A tank of a player who is not an ally, as the player sees it now.
+struct EnemyTank {
+    /// The number of the player.
+    let player: Int
+    let position: Vec2f
+    /// The velocity in tiles per second, from the tank's heading and speed.
+    let velocity: Vec2f
+}
+
 // MARK: - Terrain Classification
 
 enum TerrainClass {
@@ -82,6 +93,8 @@ class WorldModel {
     private(set) var hostileBases: [BaseInfo] = []
     private(set) var neutralBases: [BaseInfo] = []
     private(set) var hasBoat: Bool = false
+    /// The tanks of players who are not allies, that the player sees now.
+    private(set) var enemyTanks: [EnemyTank] = []
     /// The numbers of the pillboxes that fire much faster than a calm one,
     /// because a tank hit them recently. Set this before the pathfinder
     /// runs.
@@ -143,6 +156,19 @@ class WorldModel {
             case .hostile: hostileBases.append(info)
             case .neutral: neutralBases.append(info)
             }
+        }
+        enemyTanks.removeAll()
+        let tankList = UnsafeBufferPointer(start: gameState.tanks, count: Int(gameState.tankscount))
+        let tankPlayers = UnsafeBufferPointer(start: gameState.tankplayers, count: Int(gameState.tankscount))
+        let tankSpeeds = UnsafeBufferPointer(start: gameState.tankspeeds, count: Int(gameState.tankscount))
+        let playerList = UnsafeBufferPointer(start: gameState.players, count: Int(gameState.playerscount))
+        for i in 0..<tankList.count {
+            let player = Int(tankPlayers[i])
+            if player < playerList.count && playerList[player].allied { continue }
+            // Tank.direction rounds down, so the heading is one step higher.
+            let angle = Float((Int(tankList[i].direction) + 1) & 15) * .pi / 8
+            let velocity = Vec2f(x: cosf(angle) * tankSpeeds[i], y: -sinf(angle) * tankSpeeds[i])
+            enemyTanks.append(EnemyTank(player: player, position: tankList[i].position, velocity: velocity))
         }
         for (number, pill) in pillList.enumerated() where pill.x >= 0 {
             pills.append(PillInfo(number: number, pos: TilePos(x: Int(pill.x), y: Int(pill.y)),
