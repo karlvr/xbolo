@@ -19,8 +19,8 @@ This report covers the work on the robot brain on the branch
   random islands, attacks and captures pillboxes, puts them down to defend
   its bases, shoots through walls on its way, fights enemy tanks, takes a
   boat to other islands, and builds a boat when it needs one. In duels it
-  now holds clearly more bases than the two earlier robots that the duels
-  test.
+  now holds clearly more bases than the three earlier robots that the
+  duels test.
 
 | Test | Original brain | Now |
 |---|---|---|
@@ -50,6 +50,7 @@ clear.
 | Before the risk changes | With boats and repairs | 557 | 405 | 1434 against 1342 | +0.16 ± 0.19 |
 | Retreat at 10 armour | With boats and repairs | 619 | 460 | 1453 against 1340 | +0.39 ± 0.18 |
 | Now | With boats and repairs | 683 | 458 | 1526 against 1267 | +0.64 ± 0.18 |
+| Now | With fights | 625 | 467 | 1529 against 1242 | +0.71 ± 0.17 |
 | Now | Before fights | 278 | 740 | 1552 against 1244 | +0.86 ± 0.17 |
 
 On 128 other seeds, the robot now holds +0.83 ± 0.18 bases per game more
