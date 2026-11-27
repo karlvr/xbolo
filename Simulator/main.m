@@ -43,6 +43,9 @@ typedef struct {
     int ticks;
     int traceEvery;
     int framesEvery;
+    // The centre and radius of the tiles to print at the end, or a radius
+    // of -1 for none.
+    int dumpX, dumpY, dumpRadius;
 } SimOptions;
 
 static void SimUsage(void)
@@ -58,12 +61,14 @@ static void SimUsage(void)
             "  --out DIR         write trace.jsonl, events.jsonl, summary.json and robot.log to DIR\n"
             "  --trace-every N   write every Nth tick to the trace (default 1)\n"
             "  --frames N        write a picture around the tank every N ticks to DIR/frames\n"
-            "  --name NAME       the player name (default Robot)\n");
+            "  --name NAME       the player name (default Robot)\n"
+            "  --dump-tiles X,Y,R  print the tiles that the player saw within R tiles of\n"
+            "                    (X, Y) at the end, in the characters of text maps\n");
 }
 
 static SimOptions SimParseOptions(int argc, const char *argv[])
 {
-    SimOptions o = { NULL, NULL, NULL, NULL, "Robot", 1, 0, 1, 0 };
+    SimOptions o = { NULL, NULL, NULL, NULL, "Robot", 1, 0, 1, 0, 0, 0, -1 };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -76,6 +81,7 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
         else if (strcmp(a, "--trace-every") == 0 && v) { o.traceEvery = MAX(1, atoi(v)); i++; }
         else if (strcmp(a, "--name") == 0 && v) { o.playerName = v; i++; }
         else if (strcmp(a, "--frames") == 0 && v) { o.framesEvery = MAX(0, atoi(v)); i++; }
+        else if (strcmp(a, "--dump-tiles") == 0 && v && sscanf(v, "%d,%d,%d", &o.dumpX, &o.dumpY, &o.dumpRadius) == 3) { i++; }
         else { SimUsage(); exit(2); }
     }
     if (!o.mapPath == !o.scenarioPath) { SimUsage(); exit(2); }
@@ -490,6 +496,53 @@ static FILE *SimOpen(const SimOptions *o, const char *name)
     return f;
 }
 
+// MARK: - Tiles
+
+// Prints the tiles that the player saw around the point of --dump-tiles, one
+// row on each line, in the characters of text maps: # wall, = road, . grass,
+// T forest, ~ river, % swamp, o crater, : rubble, - sea, b boat, w damaged
+// wall, B and b... bases as F (friendly), H (hostile) and N (neutral), pills
+// as p (friendly) and P (hostile), and ? for unknown. Mined tiles are m.
+static void SimDumpTiles(const SimOptions *o)
+{
+    lockclient();
+    printf("TILES around (%d, %d), top row y=%d, left column x=%d\n", o->dumpX, o->dumpY,
+           o->dumpY - o->dumpRadius, o->dumpX - o->dumpRadius);
+    for (int y = o->dumpY - o->dumpRadius; y <= o->dumpY + o->dumpRadius; y++) {
+        for (int x = o->dumpX - o->dumpRadius; x <= o->dumpX + o->dumpRadius; x++) {
+            char c = '?';
+            if (x >= 0 && x < WIDTH && y >= 0 && y < WIDTH) {
+                GSTile t = client.seentiles[y][x];
+                switch (t) {
+                case kWallTile: c = '#'; break;
+                case kRiverTile: c = '~'; break;
+                case kSwampTile: c = '%'; break;
+                case kCraterTile: c = 'o'; break;
+                case kRoadTile: c = '='; break;
+                case kForestTile: c = 'T'; break;
+                case kRubbleTile: c = ':'; break;
+                case kGrassTile: c = '.'; break;
+                case kDamagedWallTile: c = 'w'; break;
+                case kBoatTile: c = 'b'; break;
+                case kSeaTile: c = '-'; break;
+                case kFriendlyBaseTile: c = 'F'; break;
+                case kHostileBaseTile: c = 'H'; break;
+                case kNeutralBaseTile: c = 'N'; break;
+                case kUnknownTile: c = '?'; break;
+                default:
+                    if (t >= kFriendlyPill00Tile && t <= kFriendlyPill15Tile) c = 'p';
+                    else if (t >= kHostilePill00Tile && t <= kHostilePill15Tile) c = 'P';
+                    else c = 'm';
+                    break;
+                }
+            }
+            putchar(c);
+        }
+        putchar('\n');
+    }
+    unlockclient();
+}
+
 // MARK: - Pictures
 
 // Writes map.png: the area of the trail and the bases, with the trail, the
@@ -690,6 +743,7 @@ int main(int argc, const char *argv[])
             SimWriteSummary(summary, &o, &metrics, wallSeconds, scenario, failures);
             fclose(summary);
         }
+        if (o.dumpRadius >= 0) SimDumpTiles(&o);
         if (scenario) {
             printf("RESULT %s seed=%u %s captures=%d firstCapture=%d pillCaptures=%d deaths=%d stalled=%d obstructed=%d distance=%.1f%s%s\n",
                    scenario.name.UTF8String, o.seed, failures.count ? "FAIL" : "PASS", gCaptureCount,
