@@ -179,6 +179,12 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleExploring(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
+        // With no goal, stop: the tank keeps its speed until it brakes, and
+        // it can coast into the sea.
+        if goalTile == nil && !cmd.accelerate && !cmd.decelerate {
+            cmd.decelerate = true
+        }
+
         // Dodge incoming shells — but not if we're hidden in deep forest.
         // The tank is only truly hidden when ALL 8 neighboring tiles are also
         // forest. Edge forest tiles are still visible to pillboxes.

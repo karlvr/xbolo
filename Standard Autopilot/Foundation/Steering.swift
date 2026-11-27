@@ -24,6 +24,12 @@ class SteeringController {
     /// The distance in tiles at which the tank counts as arrived at a target.
     private let arrivalRadius: Float = 0.3
 
+    /// The speed in tiles per second below which the tank does not brake for
+    /// a corner. At the road turn rate (2.5 rad/s) the tank turns a right
+    /// angle in about 0.7 seconds, so at this speed it turns within about
+    /// 0.7 tiles. A slower tank accelerates, so it cannot stop before a corner.
+    private let cornerSpeed: Float = 1.0
+
     /// Steer the tank toward a target position.
     /// Returns steering commands (accelerate/brake/turn).
     /// - Parameter stopAtTarget: True when the tank must stop at the target,
@@ -224,7 +230,8 @@ class SteeringController {
                 let distTankToLookAhead = distance(tankPos, waypoints[lookAheadIdx].vec2f)
                 let wpBeforeCorner = cornerWpIdx - 1
                 let distTankToPreCorner = distance(tankPos, waypoints[wpBeforeCorner].vec2f)
-                if distTankToPreCorner < 1.0 && distTankToLookAhead < 1.0 {
+                if distTankToPreCorner < 1.0 && distTankToLookAhead < 1.0
+                    && gameState.tankspeed > cornerSpeed {
                     output.accelerate = false
                     output.decelerate = true
                 }
