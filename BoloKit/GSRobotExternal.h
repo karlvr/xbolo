@@ -262,6 +262,13 @@ NS_SWIFT_NAME(GSRobotProtocol)
 - (instancetype)init; // designated initializer
 - (GSRobotCommandState *)stepXBoloRobotWithGameState: (GSRobotGameState *)gameState;
 
+@optional
+//! Returns information about the robot's decisions after the last step, for
+//! tools such as a simulator: for example its state, its target and its
+//! planned path. The keys and values are up to the robot; use property-list
+//! types. New in interface version 3.
+- (nullable NSDictionary<NSString*, id> *)debugInfo;
+
 @end
 
 NS_ASSUME_NONNULL_END

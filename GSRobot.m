@@ -593,6 +593,13 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
     }
 }
 
+- (nullable NSDictionary<NSString*, id> *)debugInfo
+{
+    if([_robot respondsToSelector: @selector(debugInfo)])
+        return [_robot debugInfo];
+    return nil;
+}
+
 - (void)receivedMessage: (NSString *)message
 {
     [_messages addObject: message];

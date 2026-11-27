@@ -174,9 +174,6 @@ class SteeringController {
         // TANKRADIUS is 0.375, leaving only 0.125 margin. Nudging the target
         // gives the steering a clear correction vector away from the wall.
         var steerTarget = waypoints[lookAheadIdx].vec2f
-		NSLog("[Steer] tank=(%.1f,%.1f) dir=%d startIdx=%d lookAhead=%d target=(%.1f,%.1f) prec=%d",
-			tankPos.x, tankPos.y, gameState.tankheading, startIdx, lookAheadIdx,
-			steerTarget.x, steerTarget.y, needsPrecision ? 1 : 0)
 
         if needsPrecision, let w = world {
             let wp = waypoints[lookAheadIdx]
@@ -233,10 +230,6 @@ class SteeringController {
                 }
             }
         }
-
-        NSLog("[Steer] accel=%d decel=%d left=%d right=%d",
-              output.accelerate ? 1 : 0, output.decelerate ? 1 : 0,
-              output.left ? 1 : 0, output.right ? 1 : 0)
 
         return output
     }

@@ -47,7 +47,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
     }
     private var targetBase: BaseInfo?
-    private var currentPath: PathResult?
+    private var currentPath: PathResult? {
+        didSet { pathVersion += 1 }
+    }
+    /// The number of the current path. It changes each time the path changes.
+    private var pathVersion = 0
+    /// The waypoints of the current path for `debugInfo`, made once per path.
+    private var debugPath: (version: Int, waypoints: [[Int]])?
     private var refuelBase: BaseInfo?
     private var tickCount = 0
     private var replanCounter = 0
@@ -188,6 +194,37 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         lastCommandAccelerated = cmd.accelerate && !cmd.decelerate
         return cmd
+    }
+
+    // MARK: - Debug Info
+
+    /// Returns the state, the goal tile and the planned path of the brain.
+    public func debugInfo() -> [String: Any]? {
+        var info: [String: Any] = ["state": "\(state)", "pathVersion": pathVersion]
+        if let goal = goalTile {
+            info["target"] = [goal.x, goal.y]
+        }
+        if let path = currentPath {
+            if debugPath?.version != pathVersion {
+                debugPath = (pathVersion, path.waypoints.map { [$0.x, $0.y] })
+            }
+            info["path"] = debugPath?.waypoints
+        }
+        return info
+    }
+
+    /// The tile that the brain drives to in its current state, if any.
+    private var goalTile: TilePos? {
+        switch state {
+        case .navigatingToBase, .attackingBase:
+            return targetBase?.pos
+        case .retreatingToRefuel, .refueling:
+            return refuelBase?.pos
+        case .exploring:
+            return exploreTarget
+        case .scanning:
+            return nil
+        }
     }
 
     // MARK: - State Handlers
