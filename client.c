@@ -2760,17 +2760,10 @@ TRY
     client.armour -= 10;
     client.players[client.player].boat = 0;
 
+    /* The tank explodes EXPLODETICKS after its death, as after a shell. */
     if (client.armour < 0) {
       client.armour = 0;
-      if (client.mines > 32) {
-        superboom();
-      }
-      else if (client.mines > 0 || client.shells > 0) {
-        smallboom();
-      }
-      else {
-        killtank();
-      }
+      killtank();
     }
 
     if (client.settankstatus) {
@@ -2918,17 +2911,10 @@ TRY
       client.armour -= 20;
       client.players[client.player].boat = 0;
 
+      /* The tank explodes EXPLODETICKS after its death, as after a shell. */
       if (client.armour < 0) {
         client.armour = 0;
-        if (client.mines > 32) {
-          superboom();
-        }
-        else if (client.mines > 0 || client.shells > 0) {
-          smallboom();
-        }
-        else {
-          killtank();
-        }
+        killtank();
       }
 
       if (client.settankstatus) {

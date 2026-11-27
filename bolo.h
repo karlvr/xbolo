@@ -39,7 +39,10 @@
 #define MAXTICKSPERSHOT     (100)
 #define MINTICKSPERSHOT		(6)
 #define COOLPILLTICKS       (32)
-#define EXPLODETICKS        (45)
+/* A dead tank explodes this many ticks after its death, and a new tank comes
+ * RESPAWN_TICKS after its death, as in Mac Bolo: replay logs show the crater
+ * 48 to 50 ticks and the new tank 302 to 308 ticks after the death. */
+#define EXPLODETICKS        (49)
 /* Each player adds one unit of armour, shells and mines to every base each
  * this many ticks, up to the maximum, so bases refill faster with more
  * players. This follows Mac Bolo, where each player's 1000-tick timer fills
@@ -102,7 +105,7 @@
 
 #define CHAINTICKS          (6)
 #define FLOODTICKS          (12)
-#define RESPAWN_TICKS       (150)
+#define RESPAWN_TICKS       (300)
 #define EXPLOSIONTICKS      (24)
 
 #define MAX_PILL_ARMOUR     (15)
