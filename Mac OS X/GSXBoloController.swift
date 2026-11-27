@@ -63,6 +63,9 @@ private let GSToolbarKeyConfigItemIdentifier                                = NS
 private let GSShowStatusKey                 = "GSShowStatusColumnBool"
 private let GSShowAllegianceKey             = "GSShowAllegianceBool"
 private let GSShowMessagesKey               = "GSShowMessagesBool"
+private let GSCompactStatusKey              = "GSCompactStatusBool"
+private let GSShowToolRailKey               = "GSShowToolRailBool"
+private let GSCompactMessageBarKey          = "GSCompactMessageBarBool"
 
 // Tracker table column identifiers
 private let GSSourceColumn     = NSUserInterfaceItemIdentifier("GSSourceColumn")
@@ -80,8 +83,11 @@ private let GSMessageTargetKey              = "GSMessageTarget"
 private let GSDisableBonjourKey             = "GSDisableBonjour"
 
 // Zoom levels
-private let kZoomLevels: [CGFloat] = [0.5, 0.75, 1.0, 1.5, 2.0]
-private let kDefaultZoom = 2
+private let kZoomLevels: [CGFloat] = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
+// 2× zoom: a tile is 32 points, so the default window shows 15 × 15 tiles.
+private let kDefaultZoom = 4
+/// The key code of Return (kVK_Return).
+private let returnKeyCode: UInt16 = 36
 private let kMaxZoom = kZoomLevels.count - 1
 
 // MARK: - Fatal Error Helper
@@ -209,15 +215,16 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     var messagesPanel: NSPanel!
 
     // Main View
-    @objc var boloView: (NSView & GSBoloViewProtocol)!
+    @objc var boloView: (NSView & GSBoloViewProtocol)! {
+        didSet {
+            boloView?.zoom(to: kZoomLevels[zoomLevel])
+        }
+    }
 
     // Allegiance panel (lazily resolved from allegiance model)
     var playerInfoTableView: NSTableView? {
         return allegianceModel.playerInfoTableView
     }
-
-    // Builder tool matrix
-    var builderToolMatrix: NSMatrix!
 
     // Messages panel
     var messagesTextView: NSTextView!
@@ -421,6 +428,36 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
+    /// True when the status column shows the instruments at 1× instead of 2×.
+    /// The value persists in the user defaults.
+    @objc var compactStatus: Bool {
+        get { return mainViewModel.compactStatus }
+        set {
+            mainViewModel.compactStatus = newValue
+            UserDefaults.standard.set(newValue, forKey: GSCompactStatusKey)
+        }
+    }
+
+    /// True when the game window shows the builder tool rail. The value
+    /// persists in the user defaults.
+    @objc var showToolRail: Bool {
+        get { return mainViewModel.showsToolRail }
+        set {
+            mainViewModel.showsToolRail = newValue
+            UserDefaults.standard.set(newValue, forKey: GSShowToolRailKey)
+        }
+    }
+
+    /// True when the message bar shows one line until the player starts a
+    /// message. The value persists in the user defaults.
+    @objc var compactMessageBar: Bool {
+        get { return mainViewModel.compactMessageBar }
+        set {
+            mainViewModel.compactMessageBar = newValue
+            UserDefaults.standard.set(newValue, forKey: GSCompactMessageBarKey)
+        }
+    }
+
     @objc var showAllegiance: Bool {
         get { return showAllegianceBool }
         set {
@@ -483,9 +520,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         preferencesWindow = windowManager.preferencesWindow
         allegiancePanel = windowManager.allegiancePanel
         messagesPanel = windowManager.messagesPanel
-
-        // Wire builder tool matrix
-        builderToolMatrix = windowManager.builderToolMatrix
 
         // Wire messages panel controls
         messagesTextView = windowManager.messagesTextView
@@ -564,8 +598,12 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         self.autoSlowdown = defaults.bool(forKey: GSAutoSlowdownKey)
         revertKeyConfig(self)
 
-        // Init show variables
-        self.showStatus = defaults.bool(forKey: GSShowStatusKey)
+        // Init show variables. The layout settings go to the view model
+        // directly, so that a value from the launch arguments is not saved.
+        mainViewModel.showsStatus = defaults.bool(forKey: GSShowStatusKey)
+        mainViewModel.compactStatus = defaults.bool(forKey: GSCompactStatusKey)
+        mainViewModel.showsToolRail = defaults.bool(forKey: GSShowToolRailKey)
+        mainViewModel.compactMessageBar = defaults.bool(forKey: GSCompactMessageBarKey)
         self.showAllegiance = defaults.bool(forKey: GSShowAllegianceKey)
         self.showMessages = defaults.bool(forKey: GSShowMessagesKey)
 
@@ -955,13 +993,14 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private func setBuilderToolInternal(_ anInt: Int32) {
         builderToolInt = anInt
-        builderToolMatrix.selectCell(withTag: Int(anInt))
+        mainViewModel.builderTool = BuilderTool(rawValue: Int(anInt)) ?? .tree
         UserDefaults.standard.set(Int(anInt), forKey: GSBuilderToolKey)
     }
 
     private func setMessageTargetInternal(_ anInt: Int32) {
         messageTargetInt = anInt
         messageTargetMatrix.selectCell(withTag: Int(anInt))
+        mainViewModel.messageTarget = MessageTarget(rawValue: anInt) ?? .all
         UserDefaults.standard.set(Int(anInt), forKey: GSMessageTargetKey)
     }
 
@@ -1243,12 +1282,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     // MARK: - Actions - Toolbar
 
-    @objc func builderTool(_ sender: Any?) {
-        if let matrix = sender as? NSMatrix, let cell = matrix.selectedCell() {
-            self.builderTool = Int32(cell.tag)
-        }
-    }
-
     @objc func builderToolMenu(_ sender: Any?) {
         guard let item = sender as? NSMenuItem else { return }
         self.builderTool = Int32(item.tag)
@@ -1515,6 +1548,21 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         showStatus.toggle()
     }
 
+    /// Switches the status instruments between 1× and 2×.
+    @objc func toggleCompactStatus(_ sender: Any?) {
+        compactStatus.toggle()
+    }
+
+    /// Shows or hides the builder tool rail in the game window.
+    @objc func toggleToolRail(_ sender: Any?) {
+        showToolRail.toggle()
+    }
+
+    /// Switches the message bar between one line and the full bar.
+    @objc func toggleCompactMessageBar(_ sender: Any?) {
+        compactMessageBar.toggle()
+    }
+
     @objc func allegiancePanel(_ sender: Any?) {
         if allegiancePanel.isKeyWindow {
             boloWindow.makeKeyAndOrderFront(self)
@@ -1552,35 +1600,44 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - Actions - Alliance
 
     @objc func requestAlliance(_ sender: Any?) {
-        var players: UInt16 = 0
-        guard let tableView = playerInfoTableView else { return }
-        let set = tableView.selectedRowIndexes
-
-        for i in set {
-            if let indexStr = playerInfoArray[i]["Index"] as? String, let idx = Int(indexStr) {
-                players |= 1 << idx
-            }
-        }
-
-        boloGuard(lockclient(), "lockclient")
-        boloGuard(requestalliance(players), "requestalliance")
-        boloGuard(unlockclient(), "unlockclient")
+        requestAlliance(withPlayers: selectedAllegianceTablePlayers())
     }
 
     @objc func leaveAlliance(_ sender: Any?) {
-        var players: UInt16 = 0
-        guard let tableView = playerInfoTableView else { return }
-        let set = tableView.selectedRowIndexes
+        leaveAlliance(withPlayers: selectedAllegianceTablePlayers())
+    }
 
-        for i in set {
-            if let indexStr = playerInfoArray[i]["Index"] as? String, let idx = Int(indexStr) {
-                players |= 1 << idx
+    /// Asks the players, by player number, for an alliance.
+    func requestAlliance(withPlayers players: Set<Int>) {
+        guard !players.isEmpty else { return }
+        boloGuard(lockclient(), "lockclient")
+        boloGuard(requestalliance(playerMask(players)), "requestalliance")
+        boloGuard(unlockclient(), "unlockclient")
+    }
+
+    /// Leaves the alliance with the players, by player number.
+    func leaveAlliance(withPlayers players: Set<Int>) {
+        guard !players.isEmpty else { return }
+        boloGuard(lockclient(), "lockclient")
+        boloGuard(leavealliance(playerMask(players)), "leavealliance")
+        boloGuard(unlockclient(), "unlockclient")
+    }
+
+    /// Returns the player numbers of the selected rows of the Allegiance panel.
+    private func selectedAllegianceTablePlayers() -> Set<Int> {
+        guard let tableView = playerInfoTableView else { return [] }
+        var players = Set<Int>()
+        for row in tableView.selectedRowIndexes where row < playerInfoArray.count {
+            if let indexString = playerInfoArray[row]["Index"] as? String, let player = Int(indexString) {
+                players.insert(player)
             }
         }
+        return players
+    }
 
-        boloGuard(lockclient(), "lockclient")
-        boloGuard(leavealliance(players), "leavealliance")
-        boloGuard(unlockclient(), "unlockclient")
+    /// Returns the bit mask of the game engine for the player numbers.
+    private func playerMask(_ players: Set<Int>) -> UInt16 {
+        players.reduce(UInt16(0)) { $0 | (1 << UInt16($1)) }
     }
 
     // MARK: - Actions - Messages
@@ -1588,6 +1645,18 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     @objc func sendMessage(_ sender: Any?) {
         sendmessage(messageTextField.stringValue, messageTargetInt)
         messageTextField.selectText(self)
+    }
+
+    /// Sends the text to the players of the current message target.
+    func sendChatMessage(_ text: String) {
+        sendmessage(text, messageTargetInt)
+    }
+
+    /// Gives the keyboard to the map, so that the keys control the tank again.
+    func focusMap() {
+        if let keyView = (boloView as? GSBoloWrapperView)?.keyView ?? boloView {
+            boloWindow.makeFirstResponder(keyView)
+        }
     }
 
     @objc func messageTarget(_ sender: Any?) {
@@ -1598,6 +1667,14 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // MARK: - Key Event
 
     @objc func keyEvent(_ event: Bool, forKey keyCode: UInt16) {
+        // Return starts a message, unless the key configuration uses it.
+        if keyCode == returnKeyCode && keyConfigDict[String(keyCode)] == nil {
+            if event {
+                mainViewModel.isComposingMessage = true
+            }
+            return
+        }
+
         if robotActive { return }
 
         if let object = keyConfigDict[String(keyCode)] as? String {
@@ -1695,6 +1772,15 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             return client_running != 0
         } else if action == #selector(toggleStatus(_:)) {
             menuItem.state = showStatus ? .on : .off
+            return client_running != 0
+        } else if action == #selector(toggleCompactStatus(_:)) {
+            menuItem.state = compactStatus ? .on : .off
+            return client_running != 0
+        } else if action == #selector(toggleToolRail(_:)) {
+            menuItem.state = showToolRail ? .on : .off
+            return client_running != 0
+        } else if action == #selector(toggleCompactMessageBar(_:)) {
+            menuItem.state = compactMessageBar ? .on : .off
             return client_running != 0
         } else if action == #selector(allegiancePanel(_:)) {
             return client_running != 0
@@ -1942,6 +2028,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
             var backgroundColor: NSColor? = nil
             var alliance: String? = nil
+            var connection = BoloGameState.Player.Connection.good
+            let allianceState: BoloGameState.Player.Alliance
 
             let playerName = String(cString: client_player_name(Int32(player)))
 
@@ -1957,26 +2045,41 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             } else if client_player_seq(Int32(me)) - client_player_lastupdate(Int32(player)) >= 3 * UInt32(TICKSPERSEC) {
                 name = NSAttributedString(string: playerName, attributes: [.foregroundColor: NSColor.white])
                 backgroundColor = .red
+                connection = .lost
             } else if client_player_seq(Int32(me)) - client_player_lastupdate(Int32(player)) >= UInt32(TICKSPERSEC) {
                 name = NSAttributedString(string: playerName, attributes: [:])
                 backgroundColor = .yellow
+                connection = .slow
             } else {
                 name = NSAttributedString(string: playerName, attributes: [:])
             }
 
             if me == player {
                 alliance = "You"
+                allianceState = .you
             } else if testalliance(Int32(me), Int32(player)) != 0 {
                 alliance = "Ally"
+                allianceState = .allied
             } else if requestedalliance(Int32(me), Int32(player)) != 0 {
                 alliance = "Requested"
+                allianceState = .requested
             } else if requestedalliance(Int32(player), Int32(me)) != 0 {
                 alliance = "Received"
+                allianceState = .received
+            } else {
+                allianceState = .none
             }
 
             playerRecord!["Player"] = name
             playerRecord!["BackgroundColor"] = backgroundColor
             playerRecord!["Alliance"] = alliance
+
+            BoloGameState.shared.updatePlayer(BoloGameState.Player(
+                id: player,
+                name: playerName,
+                alliance: allianceState,
+                connection: connection
+            ))
 
             let imageName: String
             if me == player {
@@ -1993,6 +2096,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                 playerInfoArray.remove(at: idx)
             }
             BoloGameState.shared.playerIcons[player] = nil
+            BoloGameState.shared.removePlayer(number: player)
         }
 
         allegianceModel.playerInfoArray = playerInfoArray
@@ -2255,6 +2359,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         newGameWindow.endSheet(joinProgressWindow)
         newGameWindow.orderOut(self)
         boloWindow.makeKeyAndOrderFront(self)
+        // The message field must not take the keys that control the tank.
+        focusMap()
 
         if showAllegianceBool {
             allegiancePanel.orderFront(self)

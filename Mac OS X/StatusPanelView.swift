@@ -1,139 +1,187 @@
 import SwiftUI
 
-/// Right-side status panel reproducing the exact original Bolo layout.
-/// Uses the StatusBackground image as the panel chrome (with decorative icons
-/// for tank/pillbox/base baked in), then overlays dynamic status icons and
-/// bars at their exact XIB pixel positions.
+/// The status instruments of the original Bolo, drawn as separate black cards:
+/// tanks, pillboxes, bases and the stock of the nearest base on the left, and
+/// kills, deaths, the builder and the tank stock on the right.
 ///
-/// Original panel: 198x274 points (NSView coords, origin bottom-left).
-/// SwiftUI uses top-left origin, so Y is flipped: swiftY = 274 - nsY - height.
-struct StatusPanelView: View {
-    /// The grey of the panel background image. Use this colour to fill space
-    /// next to the panel, so that the space joins the panel without an edge.
-    static let chromeColor = Color(.sRGB, red: 128 / 255, green: 128 / 255, blue: 128 / 255)
-
+/// The art is pixel art at 1×. Use a `scale` of 2 next to a map at 2× zoom, so
+/// that one pixel of the art is as large as one pixel of the map.
+struct StatusSectionsView: View {
     @ObservedObject var gameState: BoloGameState
+    let scale: CGFloat
 
-    private let panelWidth: CGFloat = 198
-    private let panelHeight: CGFloat = 274
+    /// Returns the size of the instruments at the scale.
+    static func size(scale: CGFloat) -> CGSize {
+        CGSize(
+            width: (StatusArt.leftColumnWidth + StatusArt.columnGap + StatusArt.rightColumnWidth) * scale,
+            height: StatusArt.height * scale
+        )
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: StatusArt.columnGap * scale) {
+            VStack(spacing: 0) {
+                IconGridSection(imageName: "StatusTanks", icons: gameState.playerIcons, scale: scale)
+                    .padding(.bottom, 4 * scale)
+                IconGridSection(imageName: "StatusPills", icons: gameState.pillIcons, scale: scale)
+                    .padding(.bottom, 4 * scale)
+                IconGridSection(imageName: "StatusBases", icons: gameState.baseIcons, scale: scale)
+                    .padding(.bottom, 2 * scale)
+                BaseStocksSection(gameState: gameState, scale: scale)
+            }
+            TankStocksSection(gameState: gameState, scale: scale)
+        }
+    }
+}
+
+/// Sizes of the status art at 1×, in points. The section images come from the
+/// original status panel, so the overlay positions below match that art.
+private enum StatusArt {
+    static let leftColumnWidth: CGFloat = 90
+    static let rightColumnWidth: CGFloat = 55
+    static let columnGap: CGFloat = 4
+    static let height: CGFloat = 242
+    static let iconGridSectionHeight: CGFloat = 66
+    static let baseStocksHeight: CGFloat = 34
+    static let iconSize: CGFloat = 12
+}
+
+// MARK: - Section card
+
+/// A black card that shows one section image of the status art, with content on
+/// top of it in the coordinates of the art at 1×.
+private struct SectionCard<Content: View>: View {
+    let imageName: String
+    let size: CGSize
+    let scale: CGFloat
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // Background image (contains the gray chrome, section dividers,
-            // and decorative tank/pillbox/base icons)
-            Image("StatusBackground")
+            Image(imageName)
                 .resizable()
                 .interpolation(.none)
-                .frame(width: panelWidth, height: panelHeight)
-
-            // Dynamic status icons overlaid at exact positions
-
-            // Player icons (6-4-6 grid)
-            iconGrid646(icons: gameState.playerIcons, nsBaseY: 242)
-
-            // Pill icons (6-4-6 grid)
-            iconGrid646(icons: gameState.pillIcons, nsBaseY: 172)
-
-            // Base icons (6-4-6 grid)
-            iconGrid646(icons: gameState.baseIcons, nsBaseY: 102)
-
-            // Kills/Deaths text
-            Text("\(gameState.tankKills)")
-                .font(.system(size: 11))
-                .foregroundColor(.white)
-                .position(x: 144 + 16, y: flipY(176, h: 14) + 7)
-            Text("\(gameState.tankDeaths)")
-                .font(.system(size: 11))
-                .foregroundColor(.white)
-                .position(x: 144 + 16, y: flipY(161, h: 14) + 7)
-
-            // Builder status
-            BuilderStatusSwiftUIView(
-                state: gameState.builderState,
-                direction: gameState.builderDirection
-            )
-            .frame(width: 33, height: 33)
-            .position(x: 134 + 16.5, y: flipY(214, h: 33) + 16.5)
-
-            // Tank inventory bars (vertical, 3px wide, 80px tall)
-            PixelBar(value: gameState.tankShells, orientation: .vertical)
-                .frame(width: 3, height: 80)
-                .position(x: 131 + 1.5, y: flipY(34, h: 80) + 40)
-            PixelBar(value: gameState.tankMines, orientation: .vertical)
-                .frame(width: 3, height: 80)
-                .position(x: 143 + 1.5, y: flipY(34, h: 80) + 40)
-            PixelBar(value: gameState.tankArmour, orientation: .vertical)
-                .frame(width: 3, height: 80)
-                .position(x: 155 + 1.5, y: flipY(34, h: 80) + 40)
-            PixelBar(value: gameState.tankTrees, orientation: .vertical)
-                .frame(width: 3, height: 80)
-                .position(x: 167 + 1.5, y: flipY(34, h: 80) + 40)
-
-            // Base inventory bars (horizontal, 70px wide, 3px tall)
-            PixelBar(value: gameState.baseShells, orientation: .horizontal)
-                .frame(width: 70, height: 3)
-                .position(x: 36 + 35, y: flipY(42, h: 3) + 1.5)
-            PixelBar(value: gameState.baseMines, orientation: .horizontal)
-                .frame(width: 70, height: 3)
-                .position(x: 36 + 35, y: flipY(32, h: 3) + 1.5)
-            PixelBar(value: gameState.baseArmour, orientation: .horizontal)
-                .frame(width: 70, height: 3)
-                .position(x: 36 + 35, y: flipY(22, h: 3) + 1.5)
+                .frame(width: size.width * scale, height: size.height * scale)
+            content()
         }
-        .frame(width: panelWidth, height: panelHeight)
-        .clipped()
+        .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
+        .clipShape(RoundedRectangle(cornerRadius: 4 * scale))
+        .overlay(RoundedRectangle(cornerRadius: 4 * scale).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
     }
+}
 
-    /// Convert NSView Y coordinate (origin bottom-left) to SwiftUI Y (origin top-left).
-    private func flipY(_ nsY: CGFloat, h: CGFloat) -> CGFloat {
-        panelHeight - nsY - h
-    }
+// MARK: - Tanks, pillboxes and bases
 
-    /// Renders 16 icons in the 6-4-6 grid pattern at exact XIB positions.
-    @ViewBuilder
-    private func iconGrid646(icons: [String?], nsBaseY: CGFloat) -> some View {
-        let xPositions: [CGFloat] = [24, 38, 52, 66, 80, 94]
-        let iconSize: CGFloat = 12
+/// A section that shows up to 16 status icons in rows of 6, 4 and 6 around the
+/// large icon in the art.
+private struct IconGridSection: View {
+    let imageName: String
+    let icons: [String?]
+    let scale: CGFloat
 
-        // Row 0: indices 0-5 at nsBaseY
-        ForEach(0..<6, id: \.self) { col in
-            iconView(icons[col])
-                .position(
-                    x: xPositions[col] + iconSize / 2,
-                    y: flipY(nsBaseY, h: iconSize) + iconSize / 2
-                )
-        }
+    private static let columnX: [CGFloat] = [4, 18, 32, 46, 60, 74]
+    private static let rowY: [CGFloat] = [4, 27, 50]
+    /// The columns of the middle row, which leaves space for the large icon.
+    private static let middleRowColumns = [0, 1, 4, 5]
 
-        // Row 1: indices 6-9 at nsBaseY - 23 (cols 0,1,4,5)
-        let row1Cols = [0, 1, 4, 5]
-        ForEach(0..<4, id: \.self) { i in
-            iconView(icons[6 + i])
-                .position(
-                    x: xPositions[row1Cols[i]] + iconSize / 2,
-                    y: flipY(nsBaseY - 23, h: iconSize) + iconSize / 2
-                )
-        }
-
-        // Row 2: indices 10-15 at nsBaseY - 46
-        ForEach(0..<6, id: \.self) { col in
-            iconView(icons[10 + col])
-                .position(
-                    x: xPositions[col] + iconSize / 2,
-                    y: flipY(nsBaseY - 46, h: iconSize) + iconSize / 2
-                )
+    var body: some View {
+        SectionCard(
+            imageName: imageName,
+            size: CGSize(width: StatusArt.leftColumnWidth, height: StatusArt.iconGridSectionHeight),
+            scale: scale
+        ) {
+            ForEach(0..<min(icons.count, 16), id: \.self) { index in
+                if let name = icons[index] {
+                    let origin = Self.origin(of: index)
+                    Image(name)
+                        .resizable()
+                        .interpolation(.none)
+                        .frame(width: StatusArt.iconSize * scale, height: StatusArt.iconSize * scale)
+                        .offset(x: origin.x * scale, y: origin.y * scale)
+                }
+            }
         }
     }
 
-    @ViewBuilder
-    private func iconView(_ name: String?) -> some View {
-        if let name = name {
-            Image(name)
-                .resizable()
-                .interpolation(.none)
-                .frame(width: 12, height: 12)
-        } else {
-            Color.clear.frame(width: 12, height: 12)
+    /// Returns the top-left corner of the icon at the index, in points at 1×.
+    private static func origin(of index: Int) -> CGPoint {
+        switch index {
+        case 0..<6:
+            return CGPoint(x: columnX[index], y: rowY[0])
+        case 6..<10:
+            return CGPoint(x: columnX[middleRowColumns[index - 6]], y: rowY[1])
+        default:
+            return CGPoint(x: columnX[index - 10], y: rowY[2])
         }
+    }
+}
+
+// MARK: - Nearest base stock
+
+/// The shells, mines and armour of the nearest friendly base.
+private struct BaseStocksSection: View {
+    @ObservedObject var gameState: BoloGameState
+    let scale: CGFloat
+
+    var body: some View {
+        SectionCard(
+            imageName: "StatusBaseStocks",
+            size: CGSize(width: StatusArt.leftColumnWidth, height: StatusArt.baseStocksHeight),
+            scale: scale
+        ) {
+            bar(gameState.baseShells, y: 5)
+            bar(gameState.baseMines, y: 15)
+            bar(gameState.baseArmour, y: 25)
+        }
+    }
+
+    private func bar(_ value: CGFloat, y: CGFloat) -> some View {
+        PixelBar(value: value, orientation: .horizontal)
+            .frame(width: 70 * scale, height: 3 * scale)
+            .offset(x: 16 * scale, y: y * scale)
+    }
+}
+
+// MARK: - Kills, deaths, builder and tank stock
+
+/// Kills, deaths, the builder status, and the shells, mines, armour and trees of
+/// the tank.
+private struct TankStocksSection: View {
+    @ObservedObject var gameState: BoloGameState
+    let scale: CGFloat
+
+    var body: some View {
+        SectionCard(
+            imageName: "StatusTankStocks",
+            size: CGSize(width: StatusArt.rightColumnWidth, height: StatusArt.height),
+            scale: scale
+        ) {
+            BuilderStatusSwiftUIView(state: gameState.builderState, direction: gameState.builderDirection)
+                .frame(width: 33 * scale, height: 33 * scale)
+                .offset(x: 11 * scale, y: 11 * scale)
+
+            count(gameState.tankKills, centreY: 75)
+            count(gameState.tankDeaths, centreY: 90)
+
+            bar(gameState.tankShells, x: 8)
+            bar(gameState.tankMines, x: 20)
+            bar(gameState.tankArmour, x: 32)
+            bar(gameState.tankTrees, x: 44)
+        }
+    }
+
+    private func count(_ value: Int, centreY: CGFloat) -> some View {
+        Text("\(value)")
+            .font(.system(size: 11 * scale).monospacedDigit())
+            .foregroundColor(.white)
+            .frame(width: 30 * scale, height: 14 * scale)
+            .offset(x: 22 * scale, y: (centreY - 7) * scale)
+    }
+
+    private func bar(_ value: CGFloat, x: CGFloat) -> some View {
+        PixelBar(value: value, orientation: .vertical)
+            .frame(width: 3 * scale, height: 80 * scale)
+            .offset(x: x * scale, y: 144 * scale)
     }
 }
 
@@ -150,7 +198,7 @@ private struct PixelBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: orientation == .horizontal ? .leading : .bottom) {
-                Color.clear // transparent background — the StatusBackground image provides the chrome
+                Color.clear // the section art draws the track
                 switch orientation {
                 case .horizontal:
                     Rectangle()
@@ -178,6 +226,8 @@ struct BuilderStatusSwiftUIView: View {
         Canvas { context, size in
             let cx = size.width / 2
             let cy = size.height / 2
+            // The art was drawn for a 33-point view.
+            let lineWidth = 1.5 * size.width / 33
 
             switch state {
             case .direction:
@@ -191,13 +241,13 @@ struct BuilderStatusSwiftUIView: View {
 
                 let transform = CGAffineTransform(translationX: cx, y: cy).rotated(by: -direction)
                 let transformed = path.applying(transform)
-                context.stroke(transformed, with: .color(.white), lineWidth: 1.5)
+                context.stroke(transformed, with: .color(.white), lineWidth: lineWidth)
                 context.fill(transformed, with: .color(.white))
 
             case .dead:
                 let oval = Path(ellipseIn: CGRect(x: 2, y: 2, width: size.width - 4, height: size.height - 4))
                 context.fill(oval, with: .color(.gray.opacity(0.5)))
-                context.stroke(oval, with: .color(.gray), lineWidth: 1)
+                context.stroke(oval, with: .color(.gray), lineWidth: lineWidth * 2 / 3)
 
             case .ready:
                 break

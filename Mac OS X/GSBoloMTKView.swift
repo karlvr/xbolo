@@ -11,6 +11,8 @@ private let gameCursor: NSCursor = {
     private var modifiers: NSEvent.ModifierFlags = []
     private var renderer: GSBoloMetalRenderer?
     private var deviceObserver: NSObjectProtocol?
+    /// The zoom to apply to each new scene.
+    private var zoomFactor: CGFloat = 1
 
     @objc class func canUseMetal() -> Bool {
         return MTLCopyAllDevices().count > 0
@@ -40,6 +42,7 @@ private let gameCursor: NSCursor = {
 
     override func viewDidMoveToWindow() {
         renderer = GSBoloMetalRenderer(mtkView: self)
+        renderer?.scene.zoom(to: zoomFactor)
         delegate = renderer
     }
 
@@ -71,6 +74,7 @@ private let gameCursor: NSCursor = {
 
     func reset() {
         renderer?.resetScene(self)
+        renderer?.scene.zoom(to: zoomFactor)
     }
 
     func refresh() {
@@ -88,6 +92,7 @@ private let gameCursor: NSCursor = {
     }
 
     func zoom(to zoom: CGFloat) {
+        zoomFactor = zoom
         renderer?.scene.zoom(to: zoom)
     }
 

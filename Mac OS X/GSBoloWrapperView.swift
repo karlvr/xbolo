@@ -5,6 +5,13 @@ import Cocoa
     private var wrapped: (NSView & GSBoloViewProtocol)?
     private var scrollView: NSScrollView?
     private var boundsChangeObserver: NSObjectProtocol?
+    /// The zoom to apply to each new map view.
+    private var zoomFactor: CGFloat = 1
+
+    /// The map view that takes the keys that control the tank.
+    @objc var keyView: NSView? {
+        return wrapped
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -72,6 +79,7 @@ import Cocoa
     func reset() {
         createWrappedView()
         wrapped?.reset()
+        wrapped?.zoom(to: zoomFactor)
     }
 
     func refresh() {
@@ -87,6 +95,7 @@ import Cocoa
     }
 
     func zoom(to zoom: CGFloat) {
+        zoomFactor = zoom
         wrapped?.zoom(to: zoom)
     }
 

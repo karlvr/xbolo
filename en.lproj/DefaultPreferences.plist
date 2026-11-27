@@ -82,11 +82,17 @@
 	<key>GSPrefPaneIdentifierString</key>
 	<string>GSToolbarPlayerInfoItemIdentifier</string>
 	<key>GSShowAllegianceBool</key>
-	<true/>
+	<false/>
 	<key>GSShowMessagesBool</key>
-	<true/>
+	<false/>
 	<key>GSShowStatusColumnBool</key>
 	<true/>
+	<key>GSCompactStatusBool</key>
+	<false/>
+	<key>GSShowToolRailBool</key>
+	<true/>
+	<key>GSCompactMessageBarBool</key>
+	<false/>
 	<key>GSTrackerString</key>
 	<string>tracker.xk72.com</string>
 	<key>GSZoomLevel</key>

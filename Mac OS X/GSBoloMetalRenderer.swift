@@ -12,7 +12,7 @@ import SpriteKit
         renderer = SKRenderer(device: view.device!)
         renderer.ignoresSiblingOrder = true
         renderer.shouldCullNonVisibleNodes = true
-        renderer.showsNodeCount = true
+        renderer.showsNodeCount = false
 
         resetScene(view)
 
