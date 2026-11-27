@@ -7,7 +7,7 @@ This report covers the work on the robot brain on the branch
 
 - **Simulator.** `xbolo-sim` plays a robot on a map, alone or against
   opponent robots, more than 100 times faster than real time, and gives the
-  same game for the same seed. 19 scenarios, 24 random islands, a scenario
+  same game for the same seed. 18 scenarios, 24 random islands, a scenario
   runner and a duel runner test each change. See
   [Simulator/README.md](../Simulator/README.md).
 - **Interface version 3.** A robot gets what a player sees, as exact numbers:
