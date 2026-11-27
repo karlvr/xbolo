@@ -47,6 +47,13 @@ The brain has two layers:
 | `exploring` | Go to the nearest area that the player has not seen, when the brain knows no target. |
 | `escaping` | Leave the range of hostile pillboxes. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
+| `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
+
+A fight starts in any state when an enemy tank with a clear shot comes near,
+except during a retreat, an escape or the fire of a pillbox. In any state the
+tank fires at an enemy tank in its line of fire. The brain attacks a hostile
+base only when no live hostile pillbox covers it, because a hit on a base
+heats its owner's pillboxes near it.
 
 The order of goals is: capture bases, pick up dead pillboxes, explore while
 there are bases or pillboxes that the player has not seen, attack live

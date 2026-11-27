@@ -1,9 +1,15 @@
 # XBolo Sim
 
 `xbolo-sim` runs one XBolo game without a window and much faster than real
-time. One robot plays alone on a map. The server, the client and the robot run
-on one thread, one tick at a time, and talk through local socket pairs, so the
-tool does not open network ports. A seed gives the same game every time.
+time. One robot plays on a map, alone or against opponent robots. The server,
+the client and the robot run on one thread, one tick at a time, and talk
+through local socket pairs, so the tool does not open network ports. A seed
+gives the same game every time.
+
+The engine keeps the client in a global structure, so each opponent runs in
+its own `xbolo-sim` process. On each tick the first process tells each
+opponent to take its step, in order, and relays the tank updates between the
+clients, because the server does not relay them in local mode.
 
 ## Build
 
@@ -31,6 +37,8 @@ xbolo-sim --map "Shared/Resources/Everard Island.bmap" --seed 1 --ticks 30000 --
 | `--frames N` | Write a picture of the 40 × 40 tiles around the tank every N ticks to `frames/`. |
 | `--name NAME` | The player name. The default is Robot. |
 | `--dump-tiles X,Y,R` | At the end, print the tiles that the player saw within R tiles of (X, Y), in the characters of text maps. |
+| `--opponents N` | Play against N opponent robots. The default is the scenario's `opponents`, or 0. The map needs a start for each robot. |
+| `--opponent-robot PATH` | The opponents' robot bundle. The default is the first robot's bundle. |
 
 The simulator hosts a domination game with a base control time of about 11
 days, so the game does not end when the robot owns every base. When a
@@ -75,6 +83,9 @@ The scenarios test one skill each, except for these:
   base capture on a real map.
 - `everard-pills`: 30 minutes on Everard Island with 4 seeds, a test of
   pillbox attacks.
+- `everard-duel`: 10 minutes on Everard Island against one opponent, with 4
+  seeds. Give `run-scenarios.py --opponent-robot` an earlier robot to
+  compare two robots.
 - `Islands/`: 12 random islands from `generate-islands.py`, a test on maps
   that the robot was not tuned for. Run them with `--dir Simulator/Islands`.
 
@@ -112,6 +123,9 @@ Simulator/run-scenarios.py --compare results.json
 - `frames/`: with `--frames`, pictures around the tank with the recent trail,
   the planned path (white) and the goal (yellow ring).
 - `robot.log`: what the robot writes with `NSLog`.
+- `opponent-N.log` and `opponent-N.json`: the log of opponent N, and its
+  deaths, kills and the armour that it lost. The engine does not count
+  kills, so they are 0.
 
 ## Results
 
