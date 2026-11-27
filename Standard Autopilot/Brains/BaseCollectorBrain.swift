@@ -258,7 +258,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private func handleScanning(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         // Don't stand still while deciding — if we're in danger, keep moving.
         // If we're on a friendly base, decelerate (refuel while thinking).
-        let onFriendlyBase = world.tile(at: tankTile) == .friendlyBaseTile
+        let onFriendlyBase = world.base(at: tankTile)?.ownership == .friendly
         let inDanger = !world.pillsThreatening(tankTile).isEmpty
 
         if onFriendlyBase {
@@ -329,8 +329,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         // Check if target base ownership changed (someone else captured it)
-        let currentTile = world.tile(at: target.pos)
-        if currentTile == .friendlyBaseTile {
+        if world.base(at: target.pos)?.ownership == .friendly {
             // Already ours! Pick a new target.
             state = .scanning
             return
@@ -344,8 +343,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         if tileAdjacent {
             // Check if the base has been captured (turned friendly)
-            let currentTile = world.tile(at: target.pos)
-            if currentTile == .friendlyBaseTile {
+            if world.base(at: target.pos)?.ownership == .friendly {
                 state = .scanning
                 return
             }
@@ -407,10 +405,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         // Check if base is now captured
-        let currentTile = world.tile(at: target.pos)
-        if currentTile == .friendlyBaseTile || currentTile == .neutralBaseTile {
+        let ownership = world.base(at: target.pos)?.ownership
+        if ownership == .friendly || ownership == .neutral {
             // Base is no longer hostile - drive onto it to claim
-            if currentTile == .neutralBaseTile {
+            if ownership == .neutral {
                 let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState, stopAtTarget: true)
                 applySteeringToCmd(steer, cmd: cmd)
             } else {
@@ -511,8 +509,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             }
 
             // Check if base is still friendly
-            let tile = world.tile(at: base.pos)
-            if tile != .friendlyBaseTile {
+            if world.base(at: base.pos)?.ownership != .friendly {
                 // Base was captured from us!
                 state = .scanning
                 return

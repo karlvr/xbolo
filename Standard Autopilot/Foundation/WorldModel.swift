@@ -42,6 +42,8 @@ struct BaseInfo {
         case neutral
     }
 
+    /// The number of the base in the game.
+    let number: Int
     let pos: TilePos
     let ownership: Ownership
 }
@@ -49,14 +51,18 @@ struct BaseInfo {
 // MARK: - Pill Info
 
 struct PillInfo {
+    /// A neutral pillbox fires at every tank, so it is hostile.
     enum Ownership {
         case friendly
         case hostile
     }
 
+    /// The number of the pillbox in the game.
+    let number: Int
     let pos: TilePos
     let ownership: Ownership
-    let armorLevel: Int // 0-15, derived from tile type offset
+    /// The armour as the player last saw it, 0 (dead) to 15.
+    let armorLevel: Int
 }
 
 // MARK: - Terrain Classification
@@ -109,34 +115,23 @@ class WorldModel {
         hostileBases.removeAll()
         neutralBases.removeAll()
 
-        guard let tiles = tiles else { return }
-
-        // Scan visible tiles for bases and pillboxes
-        // We only scan a reasonable area around the tank to avoid scanning 65536 tiles every tick.
-        // But for base/pill finding we need the full map since we remember previously seen tiles.
-        // The game state already provides the full seentiles array.
-        for y in 0..<height {
-            for x in 0..<width {
-                let tile = tiles[y * width + x]
-                switch tile {
-                case .friendlyBaseTile:
-                    let info = BaseInfo(pos: TilePos(x: x, y: y), ownership: .friendly)
-                    bases.append(info)
-                    friendlyBases.append(info)
-                case .hostileBaseTile:
-                    let info = BaseInfo(pos: TilePos(x: x, y: y), ownership: .hostile)
-                    bases.append(info)
-                    hostileBases.append(info)
-                case .neutralBaseTile:
-                    let info = BaseInfo(pos: TilePos(x: x, y: y), ownership: .neutral)
-                    bases.append(info)
-                    neutralBases.append(info)
-                default:
-                    if let pillInfo = parsePillTile(tile, x: x, y: y) {
-                        pills.append(pillInfo)
-                    }
-                }
+        // The lists in the game state give each base and pillbox that the
+        // player has seen, with the owner as the status panels show it.
+        let baseList = UnsafeBufferPointer(start: gameState.bases, count: Int(gameState.basescount))
+        for (number, base) in baseList.enumerated() where base.x >= 0 {
+            let ownership: BaseInfo.Ownership = base.friendly ? .friendly : (base.owner < 0 ? .neutral : .hostile)
+            let info = BaseInfo(number: number, pos: TilePos(x: Int(base.x), y: Int(base.y)), ownership: ownership)
+            bases.append(info)
+            switch ownership {
+            case .friendly: friendlyBases.append(info)
+            case .hostile: hostileBases.append(info)
+            case .neutral: neutralBases.append(info)
             }
+        }
+        let pillList = UnsafeBufferPointer(start: gameState.pills, count: Int(gameState.pillscount))
+        for (number, pill) in pillList.enumerated() where pill.x >= 0 {
+            pills.append(PillInfo(number: number, pos: TilePos(x: Int(pill.x), y: Int(pill.y)),
+                                  ownership: pill.friendly ? .friendly : .hostile, armorLevel: Int(pill.armour)))
         }
 
         let signature = pills.flatMap { [$0.pos.x, $0.pos.y, $0.ownership == .hostile ? 1 : 0, $0.armorLevel] }
@@ -234,6 +229,17 @@ class WorldModel {
     }
 
     /// Find the nearest friendly base to a position.
+    /// Returns the base on `pos`, or nil when the player knows no base there.
+    func base(at pos: TilePos) -> BaseInfo? {
+        return bases.first { $0.pos == pos }
+    }
+
+    /// Returns the pillbox with the number `number`, or nil when the map does
+    /// not show it.
+    func pill(number: Int) -> PillInfo? {
+        return pills.first { $0.number == number }
+    }
+
     func nearestFriendlyBase(to pos: TilePos) -> BaseInfo? {
         return friendlyBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
     }
@@ -382,23 +388,6 @@ class WorldModel {
     }
 
     // MARK: - Private
-
-    private func parsePillTile(_ tile: GSTileType, x: Int, y: Int) -> PillInfo? {
-        let raw = tile.rawValue
-        let friendlyStart = GSTileType.friendlyPill00Tile.rawValue
-        let friendlyEnd = GSTileType.friendlyPill15Tile.rawValue
-        let hostileStart = GSTileType.hostilePill00Tile.rawValue
-        let hostileEnd = GSTileType.hostilePill15Tile.rawValue
-
-        if raw >= friendlyStart && raw <= friendlyEnd {
-            let armor = Int(raw - friendlyStart)
-            return PillInfo(pos: TilePos(x: x, y: y), ownership: .friendly, armorLevel: armor)
-        } else if raw >= hostileStart && raw <= hostileEnd {
-            let armor = Int(raw - hostileStart)
-            return PillInfo(pos: TilePos(x: x, y: y), ownership: .hostile, armorLevel: armor)
-        }
-        return nil
-    }
 
     /// Classify tile terrain. Costs are proportional to inverse speed from the
     /// game engine's maxspeed() function (road = 3.125 as baseline cost 1.0).
