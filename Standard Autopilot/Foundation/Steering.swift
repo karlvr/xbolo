@@ -50,8 +50,10 @@ class SteeringController {
         let tankPos = gameState.tankposition
 
         let dist = distance(tankPos, target)
-        if dist < arrivalRadius {
-            // Close enough, just brake
+        if dist < arrivalRadius && stopAtTarget {
+            // Close enough to the goal, just brake. A point to drive through
+            // can be this close too, for example a waypoint that the wall
+            // nudge moved toward the tank, so the tank does not stop for it.
             output.decelerate = true
             return output
         }

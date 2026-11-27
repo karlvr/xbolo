@@ -712,9 +712,12 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     // MARK: - Decision Making
 
+    /// Returns true when the tank needs to refuel and a friendly base exists
+    /// to refuel on. Without such a base, the brain goes on and avoids danger.
     private func shouldRetreat(gameState: GSRobotGameState) -> Bool {
-        return gameState.tankarmor <= Int32(kCriticalArmorThreshold)
+        let needsFuel = gameState.tankarmor <= Int32(kCriticalArmorThreshold)
             || (gameState.tankarmor <= Int32(kLowArmorThreshold) && gameState.tankshells <= Int32(kLowShellsThreshold))
+        return needsFuel && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
     }
 
     private func transitionToRetreat(tankTile: TilePos) {
@@ -735,9 +738,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         // Prefer neutral bases (easy capture) to hostile bases. Among them,
         // prefer near bases that no pillbox covers: each covering pillbox
-        // counts as 40 more tiles.
+        // counts as 40 more tiles, and more when the tank is damaged.
         func cost(_ base: BaseInfo) -> Float {
-            return base.pos.floatDistance(to: tankTile) + 40.0 * Float(world.pillsThreatening(base.pos).count)
+            return base.pos.floatDistance(to: tankTile)
+                + 40.0 * world.armourFactor * Float(world.pillsThreatening(base.pos).count)
         }
         if let best = world.neutralBases.filter(isReachable).min(by: { cost($0) < cost($1) }) {
             return best

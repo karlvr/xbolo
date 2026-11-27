@@ -76,6 +76,9 @@ class WorldModel {
     private(set) var hostileBases: [BaseInfo] = []
     private(set) var neutralBases: [BaseInfo] = []
     private(set) var hasBoat: Bool = false
+    /// How much more the brain fears pillbox fire than at full armour: 1 at
+    /// full armour (40), 4 at 10 armour and at most 8.
+    private(set) var armourFactor: Float = 1
 
     private var tiles: UnsafeMutablePointer<GSTileType>?
 
@@ -98,6 +101,7 @@ class WorldModel {
         width = Int(gameState.worldwidth)
         height = Int(gameState.worldheight)
         hasBoat = gameState.tankhasboat != 0
+        armourFactor = Float(kMaxArmor) / Float(max(gameState.tankarmor, 5))
 
         bases.removeAll()
         pills.removeAll()
@@ -136,7 +140,7 @@ class WorldModel {
         }
 
         let signature = pills.flatMap { [$0.pos.x, $0.pos.y, $0.ownership == .hostile ? 1 : 0, $0.armorLevel] }
-            + [hasBoat ? 1 : 0]
+            + [hasBoat ? 1 : 0, Int(gameState.tankarmor)]
         if signature != dangerSignature {
             dangerCache.removeAll(keepingCapacity: true)
             dangerSignature = signature
@@ -291,7 +295,8 @@ class WorldModel {
             return cached
         }
         // On a boat, one hit sinks the boat, and the tank drowns in deep water.
-        let weight: Float = (hasBoat && isWaterTile(at: pos)) ? 20.0 : 2.0
+        // On land, a damaged tank fears each hit more.
+        let weight: Float = (hasBoat && isWaterTile(at: pos)) ? 20.0 : 2.0 * armourFactor
         var total: Float = 0
         for pill in pillsThreatening(pos) {
             let dist = pill.pos.floatDistance(to: pos)

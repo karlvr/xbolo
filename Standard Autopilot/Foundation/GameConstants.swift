@@ -51,7 +51,9 @@ let kMaxRange: Float = 7.0
 
 let kLowArmorThreshold = 10
 let kLowShellsThreshold = 5
-let kCriticalArmorThreshold = 5
+/// The armour at which the brain retreats to refuel. A calm pillbox hits about
+/// every 2 seconds for 5 armour, so this leaves a few seconds to get away.
+let kCriticalArmorThreshold = 15
 
 // MARK: - Direction helpers
 
