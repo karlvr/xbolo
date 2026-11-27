@@ -220,6 +220,9 @@ enum {
   MSGGAME,
 } ;
 
+/* the text of a chat message is shorter than this number of bytes */
+#define MAX_MESSAGE_LENGTH (256)
+
 /* client message types */
 
 enum {

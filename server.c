@@ -41,8 +41,6 @@
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
 #endif
 
-#define MAX_MESSAGE_LENGTH 256
-
 struct Server server;
 
 //static int sendplayerbufserver(int player);
