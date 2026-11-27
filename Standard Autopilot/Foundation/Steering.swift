@@ -230,8 +230,15 @@ class SteeringController {
                 let distTankToLookAhead = distance(tankPos, waypoints[lookAheadIdx].vec2f)
                 let wpBeforeCorner = cornerWpIdx - 1
                 let distTankToPreCorner = distance(tankPos, waypoints[wpBeforeCorner].vec2f)
+                // A tank in a boat lands only when it hits the shore faster
+                // than the shore push (1.5625 tiles/s), so it must not brake
+                // before a landing.
+                let landing = world.map { w in
+                    w.hasBoat && w.isWaterTile(at: tilePosFromVec2f(tankPos))
+                        && (startIdx + 1...cornerWpIdx).contains { !w.isWaterTile(at: waypoints[$0]) }
+                } ?? false
                 if distTankToPreCorner < 1.0 && distTankToLookAhead < 1.0
-                    && gameState.tankspeed > cornerSpeed {
+                    && gameState.tankspeed > cornerSpeed && !landing {
                     output.accelerate = false
                     output.decelerate = true
                 }
