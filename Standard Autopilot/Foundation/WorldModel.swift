@@ -482,7 +482,8 @@ class WorldModel {
     /// tiles from the base, on clear land, and as far as possible from the
     /// other friendly pillboxes, so that the pillboxes cover the base from
     /// different sides.
-    func pillPlacementSpot(around base: BaseInfo, maxPills: Int) -> TilePos? {
+    /// The tiles in `excluding` do not count.
+    func pillPlacementSpot(around base: BaseInfo, maxPills: Int, excluding: Set<TilePos> = []) -> TilePos? {
         let friendly = pills.filter { $0.ownership == .friendly && $0.pos.floatDistance(to: base.pos) <= 4 }
         guard friendly.count < maxPills else { return nil }
         var best: TilePos?
@@ -498,7 +499,8 @@ class WorldModel {
                 default:
                     continue
                 }
-                guard self.base(at: spot) == nil else { continue }
+                guard self.base(at: spot) == nil, !excluding.contains(spot),
+                      builderCanWalk(from: base.pos.vec2f, to: spot) else { continue }
                 let nearest = friendly.map { $0.pos.floatDistance(to: spot) }.min() ?? 10
                 let score = nearest - d * 0.1
                 if score > bestScore {
@@ -518,7 +520,7 @@ class WorldModel {
         for dy in -radius...radius {
             for dx in -radius...radius {
                 let spot = TilePos(x: pos.x + dx, y: pos.y + dy)
-                guard tile(at: spot) == .forestTile else { continue }
+                guard tile(at: spot) == .forestTile, builderCanWalk(from: pos.vec2f, to: spot) else { continue }
                 let d = spot.floatDistance(to: pos)
                 if d < bestDistance {
                     best = spot
@@ -527,6 +529,31 @@ class WorldModel {
             }
         }
         return best
+    }
+
+    /// Returns true when the builder can walk in a straight line from `from`
+    /// to `target`. Walls, river, sea, live pillboxes and hostile bases stop
+    /// the builder on the way. This follows buildercollision() in client.c.
+    func builderCanWalk(from: Vec2f, to target: TilePos) -> Bool {
+        let end = target.vec2f
+        let steps = max(Int(distance(from, end) / 0.1), 1)
+        for i in 0...steps {
+            let t = Float(i) / Float(steps)
+            let pos = tilePosFromVec2f(Vec2f(x: from.x + (end.x - from.x) * t, y: from.y + (end.y - from.y) * t))
+            if pos == target { return true }
+            switch tile(at: pos) {
+            case .wallTile, .damagedWallTile, .riverTile, .seaTile, .minedSeaTile, .hostileBaseTile:
+                return false
+            case .friendlyPill00Tile, .hostilePill00Tile:
+                continue
+            default:
+                if stopsLandShell(tile(at: pos)) && tile(at: pos) != .forestTile && tile(at: pos) != .minedForestTile
+                    && tile(at: pos) != .boatTile {
+                    return false
+                }
+            }
+        }
+        return true
     }
 
     /// Returns true when the 2 tiles behind `spot`, on the side away from

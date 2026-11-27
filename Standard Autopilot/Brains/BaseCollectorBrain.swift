@@ -1237,18 +1237,33 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private let treeReserve: Int32 = 20
     /// The trees for one pillbox.
     private let pillTrees: Int32 = 4
+    /// The last pillbox placement that the builder went out for, and the
+    /// pillboxes that the tank carried then.
+    private var lastPlacement: (spot: TilePos, pillCount: Int32)?
+    /// The tiles where the builder could not put a pillbox down.
+    private var failedPlacements: Set<TilePos> = []
 
     /// Uses the builder while the tank waits on a friendly base out of the
     /// range of hostile pillboxes. The builder puts carried pillboxes down
     /// around the base, where they defend it, and gets trees from forest
     /// nearby when the tank has few.
     private func useBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
-        guard gameState.builderstate == 1, cmd.buildercommand == .BUILDERNILL,
+        guard gameState.builderstate == 1 else { return }
+        // The builder is back. When it took a pillbox out and still carries
+        // it, the placement failed, so do not try that tile again.
+        if let placement = lastPlacement {
+            if gameState.tankpillcount >= placement.pillCount {
+                failedPlacements.insert(placement.spot)
+            }
+            lastPlacement = nil
+        }
+        guard cmd.buildercommand == .BUILDERNILL,
               let base = world.base(at: tankTile), base.ownership == .friendly,
               world.pillsThreatening(tankTile).isEmpty else { return }
         if gameState.tankpillcount > 0 && gameState.tanktrees >= pillTrees,
-           let spot = world.pillPlacementSpot(around: base, maxPills: pillsPerBase) {
+           let spot = world.pillPlacementSpot(around: base, maxPills: pillsPerBase, excluding: failedPlacements) {
             NSLog("[Brain] Builder: pillbox at (%d, %d)", spot.x, spot.y)
+            lastPlacement = (spot, gameState.tankpillcount)
             cmd.buildercommand = .BUILDERPILL
             cmd.builderx = Int32(spot.x)
             cmd.buildery = Int32(spot.y)
