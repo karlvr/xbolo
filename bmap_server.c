@@ -76,7 +76,9 @@ TRY
   for (i = 0; i < preamble->npills; i++) {
     server.pills[i].x = pillInfos[i].x;
     server.pills[i].y = pillInfos[i].y;
-    server.pills[i].owner = NEUTRAL;  /* ignore pill owner */
+    /* A pillbox keeps its owner from the map, as speciality maps expect. An
+     * owner that is not a player slot is neutral. */
+    server.pills[i].owner = pillInfos[i].owner < MAX_PLAYERS ? pillInfos[i].owner : NEUTRAL;
     server.pills[i].armour = pillInfos[i].armour;
     server.pills[i].speed = (pillInfos[i].speed*MAXTICKSPERSHOT)/50;
 
