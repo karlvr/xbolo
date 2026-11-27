@@ -2954,6 +2954,16 @@ CLEANUP
 END
 }
 
+/* Returns the speed in squares per second that a shell gives a tank with
+ * armour when it hits the tank. The slide then fades by KICKDECAY each tick,
+ * so it covers KICKMINPIXELS pixels at full armour and one pixel more for
+ * each armour unit of 5 lost, as in Mac Bolo. */
+static float kickspeedforhit(int armour) {
+  float pixels = KICKMINPIXELS + (MAXARMOUR - armour)/5.0;
+
+  return pixels/16.0*(1.0 - KICKDECAY)*TICKSPERSEC;
+}
+
 int recvsrhittank() {
   struct SRHitTank *srhittank;
 
@@ -2966,7 +2976,7 @@ TRY
   client.players[client.player].boat = 0;
   uint32_t tmpFloat = srhittank->dir;
   client.players[client.player].kickdir = *((float *)&tmpFloat);
-  client.players[client.player].kickspeed = KICKFORCE;
+  client.players[client.player].kickspeed = kickspeedforhit(client.armour);
 
   client.armour -= 5;
 
@@ -4141,6 +4151,8 @@ TRY
 
         if (client.respawncounter < EXPLODETICKS) {
           client.players[player].tank = add2f(client.players[player].tank, mul2f(dir2vec(client.players[player].kickdir), client.players[player].kickspeed/TICKSPERSEC));
+          /* A dead tank's slide fades as a live tank's does. */
+          client.players[player].kickspeed *= KICKDECAY;
 
           /* collisions with terrain */
           collisionowner = player;
@@ -4271,9 +4283,9 @@ TRY
       client.players[player].tank = add2f(client.players[player].tank, div2f(add2f(mul2f(dir2vec(rounddir(client.players[player].dir)), client.players[player].speed), mul2f(dir2vec(client.players[player].kickdir), client.players[player].kickspeed)), TICKSPERSEC));
 
       /* reduce kickspeed */
-      client.players[player].kickspeed -= 12.0/TICKSPERSEC;
+      client.players[player].kickspeed *= KICKDECAY;
 
-      if (client.players[player].kickspeed < 0.0) {
+      if (client.players[player].kickspeed < KICKMINSPEED) {
         client.players[player].kickspeed = 0.0;
       }
 
@@ -5622,7 +5634,8 @@ TRY
           explosion = NULL;
           if (killpointbuilder(shell->point)) LOGFAIL(errno)
           client.players[player].kickdir = shell->dir;
-          client.players[player].kickspeed = KICKFORCE;
+          /* Another player's client sends that tank's own knockback. */
+          client.players[player].kickspeed = kickspeedforhit(player == client.player ? client.armour : MAXARMOUR);
 
           if (player == client.player) {
             client.players[client.player].boat = 0;

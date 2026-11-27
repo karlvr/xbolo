@@ -115,7 +115,14 @@
  * road. */
 #define ROUGHTURNSPEED      (0.75)
 #define PUSHFORCE           (1.5625)
-#define KICKFORCE           (3.125)
+/* A shell knocks a tank back KICKMINPIXELS pixels at full armour and one
+ * pixel more for each armour unit of 5 that the tank has lost. The slide
+ * loses this part of its speed each tick and stops below KICKMINSPEED
+ * squares per second: Mac Bolo replay logs show 57% of the slide in 10 ticks
+ * and 90% in 30. */
+#define KICKMINPIXELS       (8.0)
+#define KICKDECAY           (0.919)
+#define KICKMINSPEED        (0.05)
 
 #define BUILDERBUILDTIME	(20)
 
