@@ -302,6 +302,12 @@ class BoloWindowManager {
             ti.tag = tool.rawValue
             boloMenu.addItem(ti)
         }
+        boloMenu.addItem(.separator())
+
+        // Host controls
+        boloMenu.addItem(item("Pause / Resume", action: #selector(GSXBoloController.gamePauseResumeMenu(_:)), key: ".", target: controller))
+        boloMenu.addItem(item("Allow Joining", action: #selector(GSXBoloController.toggleJoin(_:)), key: "d", target: controller))
+        boloMenu.addItem(item("Bonjour Broadcast", action: #selector(GSXBoloController.hostToggleBonjourBroadcast(_:)), target: controller))
 
         // Players menu
         let playersMenu = NSMenu(title: "Players")
@@ -334,17 +340,6 @@ class BoloWindowManager {
         let unbanMenuItem = NSMenuItem(title: "Unban Player", action: nil, keyEquivalent: "")
         unbanMenuItem.submenu = unbanMenu
         playersMenu.addItem(unbanMenuItem)
-
-        // Control menu
-        let controlMenu = NSMenu(title: "Control")
-        let controlMenuItem = NSMenuItem()
-        controlMenuItem.submenu = controlMenu
-        mainMenu.addItem(controlMenuItem)
-
-        controlMenu.addItem(item("Pause / Resume", action: #selector(GSXBoloController.gamePauseResumeMenu(_:)), key: ".", target: controller))
-        controlMenu.addItem(item("Allow Joining", action: #selector(GSXBoloController.toggleJoin(_:)), key: "d", target: controller))
-        controlMenu.addItem(.separator())
-        controlMenu.addItem(item("Bonjour Broadcast", action: #selector(GSXBoloController.hostToggleBonjourBroadcast(_:)), target: controller))
 
         // Window menu
         let windowMenu = NSMenu(title: "Window")
