@@ -1,0 +1,1917 @@
+{
+ "date": "2026-11-28 01:56:43",
+ "results": [
+  {
+   "scenario": "boat-to-land",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/boat-to-land.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 222,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 222,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 9.99,
+   "aliveTicks": 2500,
+   "obstructedTicks": 11,
+   "stalledTicks": 6,
+   "traceHash": "141223c348726c46"
+  },
+  {
+   "scenario": "corridor-turns",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/corridor-turns.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 520,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 520,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 25.52,
+   "aliveTicks": 2500,
+   "obstructedTicks": 126,
+   "stalledTicks": 11,
+   "traceHash": "533cbb0b8441ffa3"
+  },
+  {
+   "scenario": "corridor-wide",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/corridor-wide.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 450,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 450,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 25.73,
+   "aliveTicks": 2500,
+   "obstructedTicks": 55,
+   "stalledTicks": 11,
+   "traceHash": "6908009f868f6c25"
+  },
+  {
+   "scenario": "diagonal-grass",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/diagonal-grass.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 1054,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 1054,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 48.91,
+   "aliveTicks": 2500,
+   "obstructedTicks": 12,
+   "stalledTicks": 6,
+   "traceHash": "144457285d57bd42"
+  },
+  {
+   "scenario": "everard-duel",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-duel.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 3,
+    "neutral": 5,
+    "hostile": 3
+   },
+   "captures": [
+    {
+     "tick": 350,
+     "base": 10
+    },
+    {
+     "tick": 1534,
+     "base": 7
+    },
+    {
+     "tick": 2660,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 350,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 16,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 1,
+   "distance": 2119.4,
+   "aliveTicks": 29852,
+   "obstructedTicks": 26614,
+   "stalledTicks": 39,
+   "traceHash": "f9adcc391e5c5005"
+  },
+  {
+   "scenario": "everard-duel",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-duel.json",
+   "robot": "Standard Autopilot",
+   "seed": 2,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 9,
+    "neutral": 0,
+    "hostile": 2
+   },
+   "captures": [
+    {
+     "tick": 177,
+     "base": 0
+    },
+    {
+     "tick": 896,
+     "base": 4
+    },
+    {
+     "tick": 1508,
+     "base": 10
+    },
+    {
+     "tick": 2166,
+     "base": 7
+    },
+    {
+     "tick": 2776,
+     "base": 8
+    },
+    {
+     "tick": 6349,
+     "base": 6
+    },
+    {
+     "tick": 8591,
+     "base": 9
+    },
+    {
+     "tick": 9815,
+     "base": 3
+    },
+    {
+     "tick": 13441,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 177,
+   "pills": {
+    "total": 16,
+    "friendly": 1,
+    "carried": 0,
+    "neutral": 15,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 20752,
+     "pill": 4
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 1,
+   "distance": 919.42,
+   "aliveTicks": 29852,
+   "obstructedTicks": 1441,
+   "stalledTicks": 177,
+   "traceHash": "42247ddec858cf82"
+  },
+  {
+   "scenario": "everard-duel",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-duel.json",
+   "robot": "Standard Autopilot",
+   "seed": 3,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 3,
+    "neutral": 0,
+    "hostile": 8
+   },
+   "captures": [
+    {
+     "tick": 317,
+     "base": 9
+    },
+    {
+     "tick": 1333,
+     "base": 3
+    },
+    {
+     "tick": 4585,
+     "base": 1
+    },
+    {
+     "tick": 10543,
+     "base": 6
+    },
+    {
+     "tick": 19059,
+     "base": 6
+    },
+    {
+     "tick": 24794,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 317,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 16,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 2,
+   "kills": 0,
+   "opponents": 1,
+   "distance": 839.03,
+   "aliveTicks": 29704,
+   "obstructedTicks": 2729,
+   "stalledTicks": 308,
+   "traceHash": "d0c474600fa62dc8"
+  },
+  {
+   "scenario": "everard-duel",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-duel.json",
+   "robot": "Standard Autopilot",
+   "seed": 4,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 7,
+    "neutral": 0,
+    "hostile": 4
+   },
+   "captures": [
+    {
+     "tick": 318,
+     "base": 2
+    },
+    {
+     "tick": 1071,
+     "base": 5
+    },
+    {
+     "tick": 2259,
+     "base": 10
+    },
+    {
+     "tick": 10821,
+     "base": 1
+    },
+    {
+     "tick": 11181,
+     "base": 3
+    },
+    {
+     "tick": 12618,
+     "base": 6
+    },
+    {
+     "tick": 19057,
+     "base": 4
+    },
+    {
+     "tick": 19976,
+     "base": 6
+    },
+    {
+     "tick": 24263,
+     "base": 4
+    },
+    {
+     "tick": 24905,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 318,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 16,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 3,
+   "kills": 0,
+   "opponents": 1,
+   "distance": 890.12,
+   "aliveTicks": 29584,
+   "obstructedTicks": 2131,
+   "stalledTicks": 256,
+   "traceHash": "4e68d2a149ff94ba"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 350,
+     "base": 10
+    },
+    {
+     "tick": 1698,
+     "base": 4
+    },
+    {
+     "tick": 2066,
+     "base": 5
+    },
+    {
+     "tick": 3558,
+     "base": 6
+    },
+    {
+     "tick": 7095,
+     "base": 7
+    },
+    {
+     "tick": 9052,
+     "base": 0
+    },
+    {
+     "tick": 10655,
+     "base": 1
+    },
+    {
+     "tick": 13975,
+     "base": 3
+    },
+    {
+     "tick": 17487,
+     "base": 2
+    },
+    {
+     "tick": 18681,
+     "base": 8
+    },
+    {
+     "tick": 21931,
+     "base": 9
+    }
+   ],
+   "firstCaptureTick": 350,
+   "pills": {
+    "total": 16,
+    "friendly": 1,
+    "carried": 1,
+    "neutral": 14,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 27029,
+     "pill": 6
+    },
+    {
+     "tick": 29585,
+     "pill": 15
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 1103.49,
+   "aliveTicks": 30000,
+   "obstructedTicks": 2083,
+   "stalledTicks": 242,
+   "traceHash": "ff2af4349ffeb7dc"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 2,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 177,
+     "base": 0
+    },
+    {
+     "tick": 896,
+     "base": 4
+    },
+    {
+     "tick": 1260,
+     "base": 5
+    },
+    {
+     "tick": 2500,
+     "base": 10
+    },
+    {
+     "tick": 3565,
+     "base": 7
+    },
+    {
+     "tick": 5770,
+     "base": 6
+    },
+    {
+     "tick": 7338,
+     "base": 9
+    },
+    {
+     "tick": 8326,
+     "base": 3
+    },
+    {
+     "tick": 8711,
+     "base": 1
+    },
+    {
+     "tick": 11475,
+     "base": 2
+    },
+    {
+     "tick": 13232,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 177,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 16,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 740.17,
+   "aliveTicks": 29851,
+   "obstructedTicks": 952,
+   "stalledTicks": 214,
+   "traceHash": "9a747accb94c279a"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 3,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 317,
+     "base": 9
+    },
+    {
+     "tick": 1333,
+     "base": 3
+    },
+    {
+     "tick": 4585,
+     "base": 1
+    },
+    {
+     "tick": 7672,
+     "base": 6
+    },
+    {
+     "tick": 8600,
+     "base": 4
+    },
+    {
+     "tick": 8964,
+     "base": 5
+    },
+    {
+     "tick": 10303,
+     "base": 10
+    },
+    {
+     "tick": 11372,
+     "base": 7
+    },
+    {
+     "tick": 13320,
+     "base": 0
+    },
+    {
+     "tick": 15541,
+     "base": 2
+    },
+    {
+     "tick": 16558,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 317,
+   "pills": {
+    "total": 16,
+    "friendly": 1,
+    "carried": 1,
+    "neutral": 14,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 23437,
+     "pill": 6
+    },
+    {
+     "tick": 29331,
+     "pill": 15
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 929.79,
+   "aliveTicks": 29851,
+   "obstructedTicks": 1202,
+   "stalledTicks": 249,
+   "traceHash": "a8acf28957e07b45"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 4,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 318,
+     "base": 2
+    },
+    {
+     "tick": 1071,
+     "base": 5
+    },
+    {
+     "tick": 1408,
+     "base": 4
+    },
+    {
+     "tick": 2551,
+     "base": 10
+    },
+    {
+     "tick": 3220,
+     "base": 7
+    },
+    {
+     "tick": 4417,
+     "base": 9
+    },
+    {
+     "tick": 5422,
+     "base": 3
+    },
+    {
+     "tick": 5780,
+     "base": 1
+    },
+    {
+     "tick": 9337,
+     "base": 6
+    },
+    {
+     "tick": 10345,
+     "base": 0
+    },
+    {
+     "tick": 12102,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 318,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 16,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 634.1,
+   "aliveTicks": 29851,
+   "obstructedTicks": 976,
+   "stalledTicks": 132,
+   "traceHash": "54917e52812a76dd"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 5,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 485,
+     "base": 8
+    },
+    {
+     "tick": 1469,
+     "base": 5
+    },
+    {
+     "tick": 1804,
+     "base": 4
+    },
+    {
+     "tick": 3052,
+     "base": 6
+    },
+    {
+     "tick": 4104,
+     "base": 0
+    },
+    {
+     "tick": 5401,
+     "base": 2
+    },
+    {
+     "tick": 6556,
+     "base": 7
+    },
+    {
+     "tick": 10679,
+     "base": 10
+    },
+    {
+     "tick": 11986,
+     "base": 9
+    },
+    {
+     "tick": 13003,
+     "base": 3
+    },
+    {
+     "tick": 13408,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 485,
+   "pills": {
+    "total": 16,
+    "friendly": 1,
+    "carried": 1,
+    "neutral": 14,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 19167,
+     "pill": 5
+    },
+    {
+     "tick": 28927,
+     "pill": 4
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 949.91,
+   "aliveTicks": 30000,
+   "obstructedTicks": 1881,
+   "stalledTicks": 617,
+   "traceHash": "6d59df40a52aa207"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 6,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 276,
+     "base": 10
+    },
+    {
+     "tick": 1617,
+     "base": 4
+    },
+    {
+     "tick": 1985,
+     "base": 5
+    },
+    {
+     "tick": 3519,
+     "base": 6
+    },
+    {
+     "tick": 4884,
+     "base": 7
+    },
+    {
+     "tick": 6876,
+     "base": 0
+    },
+    {
+     "tick": 8474,
+     "base": 1
+    },
+    {
+     "tick": 11538,
+     "base": 3
+    },
+    {
+     "tick": 12543,
+     "base": 9
+    },
+    {
+     "tick": 19386,
+     "base": 2
+    },
+    {
+     "tick": 20412,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 276,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 1,
+    "neutral": 15,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 28963,
+     "pill": 10
+    }
+   ],
+   "deaths": 3,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 1086.65,
+   "aliveTicks": 29553,
+   "obstructedTicks": 2054,
+   "stalledTicks": 300,
+   "traceHash": "5a023df914954f59"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 7,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 713,
+     "base": 8
+    },
+    {
+     "tick": 1757,
+     "base": 2
+    },
+    {
+     "tick": 2510,
+     "base": 5
+    },
+    {
+     "tick": 2850,
+     "base": 4
+    },
+    {
+     "tick": 3986,
+     "base": 10
+    },
+    {
+     "tick": 4654,
+     "base": 7
+    },
+    {
+     "tick": 6251,
+     "base": 6
+    },
+    {
+     "tick": 7361,
+     "base": 0
+    },
+    {
+     "tick": 9056,
+     "base": 1
+    },
+    {
+     "tick": 11709,
+     "base": 3
+    },
+    {
+     "tick": 13963,
+     "base": 9
+    }
+   ],
+   "firstCaptureTick": 713,
+   "pills": {
+    "total": 16,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 14,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 18974,
+     "pill": 6
+    },
+    {
+     "tick": 21519,
+     "pill": 15
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 896.2,
+   "aliveTicks": 30000,
+   "obstructedTicks": 1327,
+   "stalledTicks": 195,
+   "traceHash": "6d4b1a0d516addd1"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "Standard Autopilot",
+   "seed": 8,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 338,
+     "base": 1
+    },
+    {
+     "tick": 698,
+     "base": 3
+    },
+    {
+     "tick": 1955,
+     "base": 9
+    },
+    {
+     "tick": 3639,
+     "base": 6
+    },
+    {
+     "tick": 4563,
+     "base": 4
+    },
+    {
+     "tick": 4928,
+     "base": 5
+    },
+    {
+     "tick": 6209,
+     "base": 10
+    },
+    {
+     "tick": 7280,
+     "base": 7
+    },
+    {
+     "tick": 9383,
+     "base": 0
+    },
+    {
+     "tick": 16596,
+     "base": 2
+    },
+    {
+     "tick": 17768,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 338,
+   "pills": {
+    "total": 16,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 16,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 792.85,
+   "aliveTicks": 29851,
+   "obstructedTicks": 1149,
+   "stalledTicks": 242,
+   "traceHash": "e4f12e139e04a0ad"
+  },
+  {
+   "scenario": "everard-pills",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-pills.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 90000,
+   "gameSeconds": 1800.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 350,
+     "base": 10
+    },
+    {
+     "tick": 1698,
+     "base": 4
+    },
+    {
+     "tick": 2066,
+     "base": 5
+    },
+    {
+     "tick": 3558,
+     "base": 6
+    },
+    {
+     "tick": 7095,
+     "base": 7
+    },
+    {
+     "tick": 9052,
+     "base": 0
+    },
+    {
+     "tick": 10655,
+     "base": 1
+    },
+    {
+     "tick": 13975,
+     "base": 3
+    },
+    {
+     "tick": 17487,
+     "base": 2
+    },
+    {
+     "tick": 18681,
+     "base": 8
+    },
+    {
+     "tick": 21931,
+     "base": 9
+    }
+   ],
+   "firstCaptureTick": 350,
+   "pills": {
+    "total": 16,
+    "friendly": 4,
+    "carried": 0,
+    "neutral": 12,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 27029,
+     "pill": 6
+    },
+    {
+     "tick": 29585,
+     "pill": 15
+    },
+    {
+     "tick": 48356,
+     "pill": 5
+    },
+    {
+     "tick": 73335,
+     "pill": 4
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 1708.46,
+   "aliveTicks": 90000,
+   "obstructedTicks": 2742,
+   "stalledTicks": 703,
+   "traceHash": "b8386492c6cd2afc"
+  },
+  {
+   "scenario": "everard-pills",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-pills.json",
+   "robot": "Standard Autopilot",
+   "seed": 2,
+   "ticks": 90000,
+   "gameSeconds": 1800.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 177,
+     "base": 0
+    },
+    {
+     "tick": 896,
+     "base": 4
+    },
+    {
+     "tick": 1260,
+     "base": 5
+    },
+    {
+     "tick": 2500,
+     "base": 10
+    },
+    {
+     "tick": 3565,
+     "base": 7
+    },
+    {
+     "tick": 5770,
+     "base": 6
+    },
+    {
+     "tick": 7338,
+     "base": 9
+    },
+    {
+     "tick": 8326,
+     "base": 3
+    },
+    {
+     "tick": 8711,
+     "base": 1
+    },
+    {
+     "tick": 11475,
+     "base": 2
+    },
+    {
+     "tick": 13232,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 177,
+   "pills": {
+    "total": 16,
+    "friendly": 4,
+    "carried": 0,
+    "neutral": 12,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 48557,
+     "pill": 4
+    },
+    {
+     "tick": 52301,
+     "pill": 15
+    },
+    {
+     "tick": 57286,
+     "pill": 6
+    },
+    {
+     "tick": 85693,
+     "pill": 7
+    }
+   ],
+   "deaths": 2,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 1193.79,
+   "aliveTicks": 89702,
+   "obstructedTicks": 1632,
+   "stalledTicks": 476,
+   "traceHash": "7962ffa5c6220b8b"
+  },
+  {
+   "scenario": "everard-pills",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-pills.json",
+   "robot": "Standard Autopilot",
+   "seed": 3,
+   "ticks": 90000,
+   "gameSeconds": 1800.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 317,
+     "base": 9
+    },
+    {
+     "tick": 1333,
+     "base": 3
+    },
+    {
+     "tick": 4585,
+     "base": 1
+    },
+    {
+     "tick": 7672,
+     "base": 6
+    },
+    {
+     "tick": 8600,
+     "base": 4
+    },
+    {
+     "tick": 8964,
+     "base": 5
+    },
+    {
+     "tick": 10303,
+     "base": 10
+    },
+    {
+     "tick": 11372,
+     "base": 7
+    },
+    {
+     "tick": 13320,
+     "base": 0
+    },
+    {
+     "tick": 15541,
+     "base": 2
+    },
+    {
+     "tick": 16558,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 317,
+   "pills": {
+    "total": 16,
+    "friendly": 4,
+    "carried": 0,
+    "neutral": 12,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 23437,
+     "pill": 6
+    },
+    {
+     "tick": 29331,
+     "pill": 15
+    },
+    {
+     "tick": 34209,
+     "pill": 5
+    },
+    {
+     "tick": 59538,
+     "pill": 4
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 1629.72,
+   "aliveTicks": 89851,
+   "obstructedTicks": 2051,
+   "stalledTicks": 808,
+   "traceHash": "4d00d08e681c1eec"
+  },
+  {
+   "scenario": "everard-pills",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-pills.json",
+   "robot": "Standard Autopilot",
+   "seed": 4,
+   "ticks": 90000,
+   "gameSeconds": 1800.0,
+   "bases": {
+    "total": 11,
+    "friendly": 11,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 318,
+     "base": 2
+    },
+    {
+     "tick": 1071,
+     "base": 5
+    },
+    {
+     "tick": 1408,
+     "base": 4
+    },
+    {
+     "tick": 2551,
+     "base": 10
+    },
+    {
+     "tick": 3220,
+     "base": 7
+    },
+    {
+     "tick": 4417,
+     "base": 9
+    },
+    {
+     "tick": 5422,
+     "base": 3
+    },
+    {
+     "tick": 5780,
+     "base": 1
+    },
+    {
+     "tick": 9337,
+     "base": 6
+    },
+    {
+     "tick": 10345,
+     "base": 0
+    },
+    {
+     "tick": 12102,
+     "base": 8
+    }
+   ],
+   "firstCaptureTick": 318,
+   "pills": {
+    "total": 16,
+    "friendly": 5,
+    "carried": 0,
+    "neutral": 11,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 36634,
+     "pill": 4
+    },
+    {
+     "tick": 42844,
+     "pill": 5
+    },
+    {
+     "tick": 48702,
+     "pill": 6
+    },
+    {
+     "tick": 55457,
+     "pill": 15
+    },
+    {
+     "tick": 77314,
+     "pill": 7
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 1298.5,
+   "aliveTicks": 89851,
+   "obstructedTicks": 1943,
+   "stalledTicks": 504,
+   "traceHash": "305c5ad059295e9d"
+  },
+  {
+   "scenario": "forest-detour",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/forest-detour.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 557,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 557,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 30.91,
+   "aliveTicks": 3000,
+   "obstructedTicks": 22,
+   "stalledTicks": 11,
+   "traceHash": "c77d869d9d5ab555"
+  },
+  {
+   "scenario": "guarded-base",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/guarded-base.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 4000,
+   "gameSeconds": 80.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 493,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 493,
+   "pills": {
+    "total": 1,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 28.31,
+   "aliveTicks": 4000,
+   "obstructedTicks": 22,
+   "stalledTicks": 11,
+   "traceHash": "e1691a0a0fd48df9"
+  },
+  {
+   "scenario": "hostile-base",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/hostile-base.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 6000,
+   "gameSeconds": 120.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 455,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 455,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 19.96,
+   "aliveTicks": 6000,
+   "obstructedTicks": 22,
+   "stalledTicks": 11,
+   "traceHash": "f54f543eb6b23822"
+  },
+  {
+   "scenario": "pill-open",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/pill-open.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 126,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 126,
+   "pills": {
+    "total": 1,
+    "friendly": 1,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 5707,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 153.15,
+   "aliveTicks": 15000,
+   "obstructedTicks": 22,
+   "stalledTicks": 55,
+   "traceHash": "7bdffc57a4417e31"
+  },
+  {
+   "scenario": "river-bridge",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/river-bridge.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 763,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 763,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 39.19,
+   "aliveTicks": 3000,
+   "obstructedTicks": 24,
+   "stalledTicks": 6,
+   "traceHash": "0036477b701bca5d"
+  },
+  {
+   "scenario": "road-straight",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/road-straight.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 1500,
+   "gameSeconds": 30.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 431,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 431,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 23.92,
+   "aliveTicks": 1500,
+   "obstructedTicks": 22,
+   "stalledTicks": 11,
+   "traceHash": "c96094ac35caf152"
+  },
+  {
+   "scenario": "stay-safe",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/stay-safe.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 243,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 243,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 11.92,
+   "aliveTicks": 3000,
+   "obstructedTicks": 22,
+   "stalledTicks": 11,
+   "traceHash": "41ecd87f8d859b7f"
+  },
+  {
+   "scenario": "two-islands",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/two-islands.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 6000,
+   "gameSeconds": 120.0,
+   "bases": {
+    "total": 2,
+    "friendly": 2,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 141,
+     "base": 0
+    },
+    {
+     "tick": 4146,
+     "base": 1
+    }
+   ],
+   "firstCaptureTick": 141,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 47.92,
+   "aliveTicks": 6000,
+   "obstructedTicks": 27,
+   "stalledTicks": 12,
+   "traceHash": "8411a6e782ba7c67"
+  },
+  {
+   "scenario": "u-turn",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/u-turn.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 236,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 236,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 3.69,
+   "aliveTicks": 2500,
+   "obstructedTicks": 58,
+   "stalledTicks": 17,
+   "traceHash": "4d531bfbcdd80715"
+  },
+  {
+   "scenario": "walled-base",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/walled-base.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 472,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 472,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 20.01,
+   "aliveTicks": 2500,
+   "obstructedTicks": 39,
+   "stalledTicks": 11,
+   "traceHash": "230ddca1a976cb5c"
+  },
+  {
+   "scenario": "walled-base-closed",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/walled-base-closed.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 526,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 526,
+   "pills": {
+    "total": 0,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "opponents": 0,
+   "distance": 19.3,
+   "aliveTicks": 3000,
+   "obstructedTicks": 26,
+   "stalledTicks": 17,
+   "traceHash": "fb1a03879b96eb0d"
+  }
+ ]
+}

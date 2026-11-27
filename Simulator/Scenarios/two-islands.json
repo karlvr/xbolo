@@ -1,0 +1,17 @@
+{
+  "description": "Capture the bases on two islands. The game keeps a boat only when the tank lands from a river, so the tank must land through the river of the first island and later take its boat across the sea to the second.",
+  "startDir": 0,
+  "ticks": 6000,
+  "expect": {"captures": 2, "maxDeaths": 0},
+  "map": [
+    "------------------------------------------",
+    "------------------------------------------",
+    "s-~~~....------------------------.......--",
+    "--.......------------------------.......--",
+    "--...B...------------------------...B...--",
+    "--.......------------------------.......--",
+    "--.......------------------------.......--",
+    "------------------------------------------",
+    "------------------------------------------"
+  ]
+}

@@ -100,11 +100,28 @@ class WorldModel {
     /// runs.
     var hotPills: Set<Int> = [] {
         didSet {
-            if hotPills != oldValue { dangerCache.removeAll(keepingCapacity: true) }
+            if hotPills != oldValue {
+                dangerCache.removeAll(keepingCapacity: true)
+                boatDangerCache.removeAll(keepingCapacity: true)
+            }
         }
     }
     /// How much more a hot pillbox counts in `dangerCost` than a calm one.
     static let hotPillDangerFactor: Float = 4.0
+    /// The tiles where the tank died recently. A place where the tank died
+    /// once is likely to kill it again, for reasons that the danger of
+    /// pillboxes does not show, so tiles near it count as dangerous.
+    var deathSpots: [TilePos] = [] {
+        didSet {
+            if deathSpots != oldValue {
+                dangerCache.removeAll(keepingCapacity: true)
+                boatDangerCache.removeAll(keepingCapacity: true)
+            }
+        }
+    }
+    /// The danger of a tile within `deathSpotRadius` tiles of a death spot.
+    static let deathSpotDanger: Float = 10.0
+    static let deathSpotRadius: Float = 3.0
     /// The number of bases and pillboxes whose tiles the player has not
     /// seen. A pillbox that a tank carries does not count. While this is
     /// more than 0, exploration can find more targets.
@@ -123,6 +140,8 @@ class WorldModel {
     /// The danger of each tile that the pathfinder asked for. It stays valid
     /// while the pills and the boat do not change.
     private var dangerCache: [TilePos: Float] = [:]
+    /// The danger of water tiles for a tank in a boat, as `dangerCache`.
+    private var boatDangerCache: [TilePos: Float] = [:]
     /// The pills and the boat that `dangerCache` was made for.
     private var dangerSignature: [Int] = []
     private var width: Int = 0
@@ -179,6 +198,7 @@ class WorldModel {
             + [hasBoat ? 1 : 0, Int(gameState.tankarmor)]
         if signature != dangerSignature {
             dangerCache.removeAll(keepingCapacity: true)
+            boatDangerCache.removeAll(keepingCapacity: true)
             dangerSignature = signature
         }
     }
@@ -203,10 +223,11 @@ class WorldModel {
     /// Accounts for boat status: with a boat, water is cheap but stepping
     /// onto land is penalized (loses the boat). Without a boat, water is
     /// expensive/deadly but boat tiles are attractive (pick up a boat).
-    func movementCost(at pos: TilePos) -> Float? {
+    /// `inBoat` gives the boat status to plan for; the default is the tank's.
+    func movementCost(at pos: TilePos, inBoat: Bool? = nil) -> Float? {
         let t = tile(at: pos)
 
-        if hasBoat {
+        if inBoat ?? hasBoat {
             switch t {
             case .riverTile, .seaTile, .minedSeaTile, .boatTile:
                 return 1.0  // Boat speed = road speed (3.125 tiles/sec)
@@ -241,8 +262,9 @@ class WorldModel {
     /// Extra cost for tiles adjacent to slower or impassable terrain.
     /// The tank has TANKRADIUS=0.375, so its body clips into adjacent tiles.
     /// This keeps the pathfinder away from terrain edges.
-    func borderCost(at pos: TilePos) -> Float {
-        let myCost = movementCost(at: pos) ?? 0
+    func borderCost(at pos: TilePos, inBoat: Bool? = nil) -> Float {
+        let boat = inBoat ?? hasBoat
+        let myCost = movementCost(at: pos, inBoat: boat) ?? 0
         if myCost == 0 { return 0 } // Impassable tile, no border cost
 
         var penalty: Float = 0
@@ -250,17 +272,17 @@ class WorldModel {
             for dx in -1...1 {
                 if dx == 0 && dy == 0 { continue }
                 let neighbor = TilePos(x: pos.x + dx, y: pos.y + dy)
-                if let neighborCost = movementCost(at: neighbor) {
+                if let neighborCost = movementCost(at: neighbor, inBoat: boat) {
                     // On a boat, adjacent land is effectively a wall — losing the
                     // boat is catastrophic. Strong penalty to keep paths away from shore.
-                    if hasBoat && isWaterTile(at: pos) && !isWaterTile(at: neighbor) {
+                    if boat && isWaterTile(at: pos) && !isWaterTile(at: neighbor) {
                         penalty = max(penalty, 3.0)
                     }
                     // Adjacent tile is slower — add a small fraction of the difference
                     else if neighborCost > myCost {
                         penalty = max(penalty, (neighborCost - myCost) * 0.15)
                     }
-                } else if !hasBoat && isDeepWater(at: neighbor) {
+                } else if !boat && isDeepWater(at: neighbor) {
                     // Without a boat, deep water drowns the tank, and the
                     // steering can cut a corner over it. Keep paths off the
                     // coast.
@@ -379,21 +401,30 @@ class WorldModel {
     /// Danger multiplier for tiles near hostile pillboxes. Returns 0 for safe
     /// tiles. Used as a multiplier on movement cost: slow terrain near pillboxes
     /// costs proportionally more (you're exposed longer on slow terrain).
-    func dangerCost(at pos: TilePos) -> Float {
-        if let cached = dangerCache[pos] {
+    /// `inBoat` gives the boat status to plan for; the default is the tank's.
+    func dangerCost(at pos: TilePos, inBoat: Bool? = nil) -> Float {
+        let boatOnWater = (inBoat ?? hasBoat) && isWaterTile(at: pos)
+        if let cached = boatOnWater ? boatDangerCache[pos] : dangerCache[pos] {
             return cached
         }
-        // On a boat, one hit sinks the boat, and the tank drowns in deep water.
-        // On land, a damaged tank fears each hit much more: it has fewer hits
-        // left, and a hit costs it more of them.
-        let weight: Float = (hasBoat && isWaterTile(at: pos)) ? 20.0 : 2.0 * armourFactor * armourFactor
+        // On a boat, one hit sinks the boat, and the tank drowns in deep water:
+        // the first hit is death. On land, a damaged tank fears each hit much
+        // more: it has fewer hits left, and a hit costs it more of them.
+        let weight: Float = boatOnWater ? 40.0 : 2.0 * armourFactor * armourFactor
         var total: Float = 0
+        for spot in deathSpots where spot.floatDistance(to: pos) <= Self.deathSpotRadius {
+            total += Self.deathSpotDanger
+        }
         for pill in pillsThreatening(pos) {
             let dist = pill.pos.floatDistance(to: pos)
             let heat = hotPills.contains(pill.number) ? Self.hotPillDangerFactor : 1.0
             total += weight * heat * (1.0 - dist / (Self.pillRange + 1.0))
         }
-        dangerCache[pos] = total
+        if boatOnWater {
+            boatDangerCache[pos] = total
+        } else {
+            dangerCache[pos] = total
+        }
         return total
     }
 

@@ -168,6 +168,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             if wasAlive {
                 // Just died — reset everything for respawn
                 NSLog("[Brain] Tank died — resetting state")
+                world.deathSpots = Array((world.deathSpots + [lastTankTile]).suffix(maxDeathSpots))
                 resetBrainState()
             }
             wasAlive = false
@@ -700,7 +701,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 NSLog("[Brain] Explore target: (%d, %d), %d/%d chunks explored",
                       target.x, target.y, exploredChunks.count,
                       (kWorldWidth / chunkSize) * (kWorldHeight / chunkSize))
-                if !planPathToTarget(from: tankTile, to: target, breakWalls: true) {
+                if !planPathToTarget(from: tankTile, to: target, breakWalls: true, allowBoats: exploreByBoat) {
                     // Can't reach this target — mark chunk as explored and try another
                     exploredChunks.insert(chunkFor(target))
                     exploreTarget = nil
@@ -712,6 +713,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 NSLog("[Brain] All chunks explored — resetting exploration")
                 exploredChunks.removeAll()
                 explorationExhaustedTick = tickCount
+                exploreByBoat = true
                 state = .scanning
                 return
             }
@@ -726,7 +728,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 state = .navigatingToBase
                 return
             }
-            if !planPathToTarget(from: tankTile, to: target, breakWalls: true) {
+            if !planPathToTarget(from: tankTile, to: target, breakWalls: true, allowBoats: exploreByBoat) {
                 exploreFailCount += 1
             }
         }
@@ -773,15 +775,20 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         return ChunkPos(cx: pos.x / chunkSize, cy: pos.y / chunkSize)
     }
 
-    /// Get a passable tile within the chunk to navigate to.
+    /// Get a passable land tile within the chunk to navigate to: bases and
+    /// pillboxes are on land, and the tank sees the sea from the coast.
     /// Tries the center first, then searches nearby within the chunk.
     private func passableTileInChunk(_ chunk: ChunkPos) -> TilePos? {
         let baseX = chunk.cx * chunkSize
         let baseY = chunk.cy * chunkSize
         let center = TilePos(x: baseX + chunkSize / 2, y: baseY + chunkSize / 2)
+        func isLand(_ pos: TilePos) -> Bool {
+            return world.movementCost(at: pos, inBoat: false) != nil && !world.isWaterTile(at: pos)
+                && world.tile(at: pos) != .unknownTile
+        }
 
         // Try center first
-        if world.movementCost(at: center) != nil {
+        if isLand(center) {
             return center
         }
 
@@ -793,15 +800,29 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                     let pos = TilePos(x: center.x + dx, y: center.y + dy)
                     guard pos.x >= baseX, pos.x < baseX + chunkSize,
                           pos.y >= baseY, pos.y < baseY + chunkSize else { continue }
-                    if world.movementCost(at: pos) != nil {
+                    if isLand(pos) {
                         return pos
                     }
                 }
             }
         }
 
+        // No known land: an unknown tile, which may be land.
+        for dy in 0..<chunkSize {
+            for dx in 0..<chunkSize {
+                let pos = TilePos(x: baseX + dx, y: baseY + dy)
+                if world.tile(at: pos) == .unknownTile {
+                    return pos
+                }
+            }
+        }
         return nil // Entire chunk is impassable (e.g., ocean)
     }
+
+    /// True when exploration may take a boat: after a round of exploration
+    /// on foot found nothing more to explore, for other islands. Without
+    /// this, a tank that boards a boat explores the open sea along the coast.
+    private var exploreByBoat = false
 
     private func transitionToExploring(tankTile: TilePos) {
         state = .exploring
@@ -838,17 +859,16 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         return false
     }
 
-    /// Pick the nearest unexplored chunk to navigate toward.
-    /// Prefers chunks near known land; only explores deep sea as a last resort.
+    /// Pick the nearest unexplored chunk to navigate toward. Chunks with
+    /// known land, or next to it, come first. Open sea comes last.
     private func pickExploreTarget(tankTile: TilePos) -> TilePos? {
         let chunksX = kWorldWidth / chunkSize
         let chunksY = kWorldHeight / chunkSize
         let tankChunk = chunkFor(tankTile)
 
-        var bestLandTarget: TilePos?
-        var bestLandDist: Float = .infinity
-        var bestSeaTarget: TilePos?
-        var bestSeaDist: Float = .infinity
+        // The best target and its distance in each tier: land or near land
+        // (0), and open sea (2).
+        var best: [(target: TilePos, dist: Float)?] = [nil, nil, nil]
 
         // Search in expanding rings from the tank's chunk
         let maxRadius = max(chunksX, chunksY)
@@ -871,26 +891,16 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                         continue
                     }
                     let dist = target.floatDistance(to: tankTile)
-
-                    if chunkNearLand(chunk) {
-                        if dist < bestLandDist {
-                            bestLandDist = dist
-                            bestLandTarget = target
-                        }
-                    } else {
-                        if dist < bestSeaDist {
-                            bestSeaDist = dist
-                            bestSeaTarget = target
-                        }
+                    let tier = world.tile(at: target) != .unknownTile || chunkNearLand(chunk) ? 0 : 2
+                    if dist < best[tier]?.dist ?? .infinity {
+                        best[tier] = (target, dist)
                     }
                 }
             }
-            // Prefer land targets; only use sea if no land target in any ring
-            if bestLandTarget != nil { return bestLandTarget }
+            // The nearest ring with a target of the first tier wins.
+            if let land = best[0] { return land.target }
         }
-
-        // Fall back to deep sea exploration only if no land chunks remain
-        return bestSeaTarget
+        return best[1]?.target ?? best[2]?.target
     }
 
     // MARK: - Tank Fights
@@ -1363,10 +1373,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     /// Plans the path to `to`. With `breakWalls`, the path can go through
     /// walls that the tank shoots on the way, when the tank has the shells.
+    /// With `allowBoats` false, the path does not board a boat; a tank in a
+    /// boat keeps it until it lands.
     @discardableResult
-    private func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false) -> Bool {
+    private func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false, allowBoats: Bool = true) -> Bool {
         replanCounter = 0
-        currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && tankShells >= wallBreakMinShells)
+        currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && tankShells >= wallBreakMinShells,
+                                          allowBoats: allowBoats)
         steering.resetPathProgress()
         if let path = currentPath {
             NSLog("[Brain] Path: (%d,%d)→(%d,%d), %d waypoints, cost %.1f",
@@ -1394,6 +1407,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The tiles where the tank spawned. The game spawns the tank at the
     /// starts of the map, in a boat.
     private var spawnPoints: Set<TilePos> = []
+    /// The number of recent places of death that the world model avoids.
+    private let maxDeathSpots = 8
     /// The distance from a spawn point within which the brain does not
     /// attack a live pillbox. A tank that spawns in a boat in the range of a
     /// hot pillbox dies before it can leave the range.
