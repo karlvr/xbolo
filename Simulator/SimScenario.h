@@ -22,8 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// In a text map, each character is one tile:
 ///   `#` wall, `=` road, `.` grass, `T` forest, `~` river, `%` swamp,
 ///   `o` crater, `:` rubble, space or `-` sea, `b` boat, `m` mined grass,
-///   `B` neutral base, `H` hostile base, `P` neutral pill,
-///   `S` start on grass, `s` start at sea.
+///   `B` neutral base, `H` hostile base, `P` neutral pill, `s` start.
+/// The game makes every start tile deep sea, so a start is always at sea.
 @interface SimScenario : NSObject
 
 /// Returns the scenario in the JSON file at `path`, or nil with an error.

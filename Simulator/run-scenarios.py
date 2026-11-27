@@ -30,13 +30,15 @@ def build_sim():
     return out.stdout.strip().splitlines()[-1]
 
 
-def run_one(sim, scenario, seed, out_dir):
+def run_one(sim, robot, scenario, seed, out_dir):
     """Runs one scenario with one seed and returns its summary."""
     name = os.path.splitext(os.path.basename(scenario))[0]
     run_dir = os.path.join(out_dir, f"{name}-{seed}")
     started = time.time()
-    proc = subprocess.run([sim, "--scenario", scenario, "--seed", str(seed), "--out", run_dir],
-                          capture_output=True, text=True)
+    command = [sim, "--scenario", scenario, "--seed", str(seed), "--out", run_dir]
+    if robot:
+        command += ["--robot", robot]
+    proc = subprocess.run(command, capture_output=True, text=True)
     summary_path = os.path.join(run_dir, "summary.json")
     if proc.returncode != 0 or not os.path.exists(summary_path):
         return {"scenario": name, "seed": seed, "passed": False,
@@ -61,6 +63,7 @@ def fmt_tick(t):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--sim", help="the xbolo-sim tool (default: build it with build.sh)")
+    p.add_argument("--robot", help="the robot bundle (default: the Standard Autopilot next to the tool)")
     p.add_argument("--out", help="the folder for the runs (default: a new temporary folder)")
     p.add_argument("--only", nargs="*", help="run only these scenarios")
     p.add_argument("--save", help="save the results to this JSON file")
@@ -83,7 +86,7 @@ def main():
 
     started = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        results = list(pool.map(lambda j: run_one(sim, j[0], j[1], out_dir), jobs))
+        results = list(pool.map(lambda j: run_one(sim, args.robot, j[0], j[1], out_dir), jobs))
     results.sort(key=key)
 
     before = {}

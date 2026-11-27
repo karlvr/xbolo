@@ -1,0 +1,443 @@
+{
+ "date": "2026-11-27 23:44:37",
+ "results": [
+  {
+   "scenario": "boat-to-land",
+   "passed": false,
+   "failures": [
+    "1 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/boat-to-land.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 241,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 241,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 131.33,
+   "aliveTicks": 2396,
+   "obstructedTicks": 7,
+   "stalledTicks": 12,
+   "traceHash": "8a31ea8ecd41830d"
+  },
+  {
+   "scenario": "corridor-turns",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/corridor-turns.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 143.94,
+   "aliveTicks": 2500,
+   "obstructedTicks": 6,
+   "stalledTicks": 13,
+   "traceHash": "32a590a5a7d87c07"
+  },
+  {
+   "scenario": "corridor-wide",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/corridor-wide.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 27.5,
+   "aliveTicks": 2500,
+   "obstructedTicks": 2058,
+   "stalledTicks": 58,
+   "traceHash": "a26d73c0d06573fd"
+  },
+  {
+   "scenario": "diagonal-grass",
+   "passed": false,
+   "failures": [
+    "capture 1 at tick 1320, after 1000",
+    "1 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/diagonal-grass.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 1320,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 1320,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 112.19,
+   "aliveTicks": 2396,
+   "obstructedTicks": 118,
+   "stalledTicks": 34,
+   "traceHash": "298682b47da9c1ae"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": true,
+   "failures": [],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 1,
+    "neutral": 10,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 602,
+     "base": 10
+    }
+   ],
+   "firstCaptureTick": 602,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 114.07,
+   "aliveTicks": 30000,
+   "obstructedTicks": 1034,
+   "stalledTicks": 816,
+   "traceHash": "46c62d57d2de8ab7"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": false,
+   "failures": [
+    "5 deaths, more than 3"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 2,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 1,
+    "neutral": 10,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 150,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 150,
+   "deaths": 5,
+   "kills": 0,
+   "distance": 596.88,
+   "aliveTicks": 29255,
+   "obstructedTicks": 1331,
+   "stalledTicks": 495,
+   "traceHash": "3d532d9918fda607"
+  },
+  {
+   "scenario": "everard-island",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/everard-island.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 3,
+   "ticks": 30000,
+   "gameSeconds": 600.0,
+   "bases": {
+    "total": 11,
+    "friendly": 0,
+    "neutral": 11,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 12.97,
+   "aliveTicks": 30000,
+   "obstructedTicks": 14,
+   "stalledTicks": 6,
+   "traceHash": "4ef2e9af4c49428b"
+  },
+  {
+   "scenario": "forest-detour",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/forest-detour.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 124.78,
+   "aliveTicks": 3000,
+   "obstructedTicks": 0,
+   "stalledTicks": 7,
+   "traceHash": "a312f89007ace36b"
+  },
+  {
+   "scenario": "guarded-base",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases",
+    "6 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/guarded-base.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 4000,
+   "gameSeconds": 80.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 6,
+   "kills": 0,
+   "distance": 149.64,
+   "aliveTicks": 3376,
+   "obstructedTicks": 161,
+   "stalledTicks": 84,
+   "traceHash": "64fab4f8a96770a3"
+  },
+  {
+   "scenario": "hostile-base",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases",
+    "9 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/hostile-base.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 6000,
+   "gameSeconds": 120.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 9,
+   "kills": 0,
+   "distance": 223.16,
+   "aliveTicks": 5064,
+   "obstructedTicks": 230,
+   "stalledTicks": 120,
+   "traceHash": "5f3f569cdfef150e"
+  },
+  {
+   "scenario": "river-bridge",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/river-bridge.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 0,
+   "kills": 0,
+   "distance": 19.01,
+   "aliveTicks": 3000,
+   "obstructedTicks": 23,
+   "stalledTicks": 12,
+   "traceHash": "b4e55d761f263113"
+  },
+  {
+   "scenario": "road-straight",
+   "passed": false,
+   "failures": [
+    "1 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/road-straight.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 1500,
+   "gameSeconds": 30.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 416,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 416,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 78.92,
+   "aliveTicks": 1396,
+   "obstructedTicks": 23,
+   "stalledTicks": 18,
+   "traceHash": "28af021992c6330e"
+  },
+  {
+   "scenario": "stay-safe",
+   "passed": false,
+   "failures": [
+    "1 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/stay-safe.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 3000,
+   "gameSeconds": 60.0,
+   "bases": {
+    "total": 1,
+    "friendly": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 229,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 229,
+   "deaths": 1,
+   "kills": 0,
+   "distance": 163.51,
+   "aliveTicks": 2896,
+   "obstructedTicks": 23,
+   "stalledTicks": 18,
+   "traceHash": "d55affa18ea95455"
+  },
+  {
+   "scenario": "u-turn",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases",
+    "4 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/u-turn.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 4,
+   "kills": 0,
+   "distance": 115.3,
+   "aliveTicks": 2084,
+   "obstructedTicks": 115,
+   "stalledTicks": 60,
+   "traceHash": "df73622ec2e8b746"
+  },
+  {
+   "scenario": "walled-base",
+   "passed": false,
+   "failures": [
+    "captured 0 of 1 bases",
+    "4 deaths, more than 0"
+   ],
+   "map": "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/Scenarios/walled-base.json",
+   "robot": "/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/robot-r0/sym/Release/Standard Autopilot.xbolorobot",
+   "seed": 1,
+   "ticks": 2500,
+   "gameSeconds": 50.0,
+   "bases": {
+    "total": 1,
+    "friendly": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "captures": [],
+   "firstCaptureTick": -1,
+   "deaths": 4,
+   "kills": 0,
+   "distance": 83.54,
+   "aliveTicks": 2084,
+   "obstructedTicks": 115,
+   "stalledTicks": 60,
+   "traceHash": "8095e44ad74d6746"
+  }
+ ]
+}

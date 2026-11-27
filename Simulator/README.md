@@ -45,8 +45,11 @@ seeds to run and the results to expect. The map is either a `.bmap` file
 | `T` | forest | `B` | neutral base |
 | `~` | river | `H` | hostile base |
 | `%` | swamp | `P` | neutral pill |
-| `o` | crater | `S` | start on grass |
-| `:` | rubble | `s` | start at sea |
+| `o` | crater | `s` | start (at sea) |
+| `:` | rubble | | |
+
+The game makes every start tile deep sea and gives the tank a boat, so put each
+start at sea next to the land, as real maps do.
 
 `origin` places the top left character on the map (the default is 100, 100),
 and `startDir` is the start direction, 0 to 15 (0 is east, 4 is north).

@@ -73,11 +73,14 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
                     pills[npills++] = (struct BMAP_PillInfo){ x, y, NEUTRAL, MAX_PILL_ARMOUR, MAX_PILL_SPEED };
                     t = kGrassTerrain0;
                     break;
-                case 'S': case 's':
+                case 's':
                     if (nstarts == MAX_STARTS) { if (error) *error = SimScenarioError(path, @"too many starts"); return nil; }
                     starts[nstarts++] = (struct BMAP_StartInfo){ x, y, startDir };
-                    t = c == 'S' ? kGrassTerrain0 : kSeaTerrain;
+                    t = kSeaTerrain;
                     break;
+                case 'S':
+                    if (error) *error = SimScenarioError(path, @"a start must be at sea: use s, not S (the game makes every start tile deep sea)");
+                    return nil;
                 default:
                     if (error) *error = SimScenarioError(path, [NSString stringWithFormat: @"unknown map character '%C' at row %lu", c, (unsigned long)row + 1]);
                     return nil;
@@ -86,7 +89,7 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
         }
     }
     if (nstarts == 0) {
-        if (error) *error = SimScenarioError(path, @"the map has no start (S or s)");
+        if (error) *error = SimScenarioError(path, @"the map has no start (s)");
         return nil;
     }
 

@@ -1,12 +1,12 @@
 {
-  "description": "Capture the only base, then stay alive on an island for the rest of the time.",
+  "description": "Capture the only base, then stay alive on a small island for the rest of the time.",
   "startDir": 0,
   "ticks": 3000,
   "expect": {"captures": 1, "maxCaptureTick": 700, "maxDeaths": 0},
   "map": [
     "------------------",
     "-................-",
-    "-.S=========B....-",
+    "s.==========B....-",
     "-................-",
     "------------------"
   ]
