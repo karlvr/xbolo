@@ -1,0 +1,484 @@
+//
+//  main.m
+//  XBolo Sim
+//
+//  Runs one XBolo game without a window and faster than real time. One robot
+//  plays alone on a map. The server, the client and the robot run on one
+//  thread, one tick at a time, so a seed gives the same game every time.
+//  The tool writes a trace of each tick, a list of events and a summary.
+//
+
+#import <Foundation/Foundation.h>
+
+// The engine headers come before the robot header, as in GSRobot.m, because
+// both define the tile names.
+#import "GSRobot.h"
+#include "bolo.h"
+#include "client.h"
+#include "server.h"
+
+#define INTERNAL_GSROBOT_INCLUDE 1
+#import <BoloKit/GSRobotExternal.h>
+#undef INTERNAL_GSROBOT_INCLUDE
+
+#include <mach-o/dyld.h>
+#include <poll.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+
+// MARK: - Options
+
+// The settings of one simulator run, from the command line.
+typedef struct {
+    const char *mapPath;
+    const char *robotPath;
+    const char *outDir;
+    const char *playerName;
+    uint32_t seed;
+    int ticks;
+    int traceEvery;
+} SimOptions;
+
+static void SimUsage(void)
+{
+    fprintf(stderr,
+            "usage: xbolo-sim --map FILE [options]\n"
+            "  --map FILE        the map to play (.bmap)\n"
+            "  --robot PATH      the robot bundle (default: Standard Autopilot.xbolorobot next to this tool)\n"
+            "  --seed N          the random seed (default 1)\n"
+            "  --ticks N         the number of game ticks to run, 50 per second (default 30000)\n"
+            "  --out DIR         write trace.jsonl, events.jsonl, summary.json and robot.log to DIR\n"
+            "  --trace-every N   write every Nth tick to the trace (default 1)\n"
+            "  --name NAME       the player name (default Robot)\n");
+}
+
+static SimOptions SimParseOptions(int argc, const char *argv[])
+{
+    SimOptions o = { NULL, NULL, NULL, "Robot", 1, 30000, 1 };
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
+        if (strcmp(a, "--map") == 0 && v) { o.mapPath = v; i++; }
+        else if (strcmp(a, "--robot") == 0 && v) { o.robotPath = v; i++; }
+        else if (strcmp(a, "--seed") == 0 && v) { o.seed = (uint32_t)strtoul(v, NULL, 10); i++; }
+        else if (strcmp(a, "--ticks") == 0 && v) { o.ticks = atoi(v); i++; }
+        else if (strcmp(a, "--out") == 0 && v) { o.outDir = v; i++; }
+        else if (strcmp(a, "--trace-every") == 0 && v) { o.traceEvery = MAX(1, atoi(v)); i++; }
+        else if (strcmp(a, "--name") == 0 && v) { o.playerName = v; i++; }
+        else { SimUsage(); exit(2); }
+    }
+    if (!o.mapPath) { SimUsage(); exit(2); }
+    return o;
+}
+
+static void SimFail(const char *what)
+{
+    fprintf(stderr, "xbolo-sim: %s failed: %s\n", what, strerror(errno));
+    exit(1);
+}
+
+// MARK: - Output
+
+static FILE *gTrace;
+static FILE *gEvents;
+static int gTick;
+static BOOL gJoined;
+
+// Writes `text` as a JSON string, with quotes.
+static void SimWriteJSONString(FILE *f, const char *text)
+{
+    fputc('"', f);
+    for (const unsigned char *c = (const unsigned char *)text; *c; c++) {
+        switch (*c) {
+            case '"': fputs("\\\"", f); break;
+            case '\\': fputs("\\\\", f); break;
+            case '\n': fputs("\\n", f); break;
+            case '\r': fputs("\\r", f); break;
+            case '\t': fputs("\\t", f); break;
+            default:
+                if (*c < 0x20) fprintf(f, "\\u%04x", *c);
+                else fputc(*c, f);
+        }
+    }
+    fputc('"', f);
+}
+
+// Returns how the local player relates to the owner of a pill or base.
+static const char *SimRelation(int owner)
+{
+    if (owner == NEUTRAL) return "neutral";
+    if (owner == client.player || testalliance(owner, client.player)) return "friendly";
+    return "hostile";
+}
+
+// MARK: - Bases and captures
+
+// The relation of each base at the last event, to find captures.
+static const char *gBaseRelation[MAX_BASES];
+static int gCaptureTicks[MAX_BASES * 8];
+static int gCaptureBases[MAX_BASES * 8];
+static int gCaptureCount;
+
+static void SimRecordBase(int base, BOOL initial)
+{
+    const char *relation = SimRelation(client.bases[base].owner);
+    if (!initial && gBaseRelation[base] != relation && strcmp(relation, "friendly") == 0 &&
+        gCaptureCount < (int)(sizeof(gCaptureTicks) / sizeof(gCaptureTicks[0]))) {
+        gCaptureTicks[gCaptureCount] = gTick;
+        gCaptureBases[gCaptureCount] = base;
+        gCaptureCount++;
+    }
+    gBaseRelation[base] = relation;
+    if (gEvents) {
+        fprintf(gEvents, "{\"tick\":%d,\"event\":\"base\",\"base\":%d,\"x\":%d,\"y\":%d,\"owner\":\"%s\",\"armour\":%d,\"shells\":%d,\"mines\":%d%s}\n",
+                gTick, base, client.bases[base].x, client.bases[base].y, relation,
+                client.bases[base].armour, client.bases[base].shells, client.bases[base].mines,
+                initial ? ",\"initial\":true" : "");
+    }
+}
+
+static void SimRecordPill(int pill, BOOL initial)
+{
+    if (!gEvents) return;
+    const char *relation = client.pills[pill].armour == ONBOARD ? "carried" : SimRelation(client.pills[pill].owner);
+    fprintf(gEvents, "{\"tick\":%d,\"event\":\"pill\",\"pill\":%d,\"x\":%d,\"y\":%d,\"owner\":\"%s\",\"armour\":%d%s}\n",
+            gTick, pill, client.pills[pill].x, client.pills[pill].y, relation,
+            client.pills[pill].armour == ONBOARD ? -1 : client.pills[pill].armour,
+            initial ? ",\"initial\":true" : "");
+}
+
+// MARK: - Engine callbacks
+
+static GSRobot *gRobot;
+static GSRobotCommandState *gPendingCommand;
+static atomic_int gJoinDone;
+static int gJoinResult;
+
+static void SimSetPlayerStatus(int player) {}
+static void SimSetTankStatus(void) {}
+static void SimPlaySound(int sound) {}
+static void SimJoinProgress(int statuscode, float scale) {}
+
+static void SimSetPillStatus(int pill)
+{
+    if (gJoined) SimRecordPill(pill, NO);
+}
+
+static void SimSetBaseStatus(int base)
+{
+    if (gJoined) SimRecordBase(base, NO);
+}
+
+static void SimPrintMessage(int type, const char *text)
+{
+    static const char *const names[] = { "everyone", "allies", "nearby", "game" };
+    if (gEvents && gJoined) {
+        fprintf(gEvents, "{\"tick\":%d,\"event\":\"message\",\"type\":\"%s\",\"text\":",
+                gTick, (type >= 0 && type < 4) ? names[type] : "other");
+        SimWriteJSONString(gEvents, text);
+        fputs("}\n", gEvents);
+    }
+    if (gRobot && (type == MSGEVERYONE || type == MSGALLIES || type == MSGNEARBY)) {
+        [gRobot receivedMessage: @(text)];
+    }
+}
+
+// Runs the robot inside the client tick, with the client locked. The command
+// takes effect after the tick, when the client is unlocked.
+static void SimLoopUpdate(void)
+{
+    if (gRobot) {
+        @autoreleasepool {
+            gPendingCommand = [gRobot stepSynchronously];
+        }
+    }
+}
+
+static void *SimJoinThread(void *arg)
+{
+    gJoinResult = joinclientlocal();
+    atomic_store(&gJoinDone, 1);
+    return NULL;
+}
+
+// MARK: - Lockstep
+
+static int gServerFds[2];
+static int gClientFds[2];
+
+// Returns true when one of two sockets has data to read.
+static BOOL SimReadable(const int fds[2])
+{
+    struct pollfd p[2] = { { fds[0], POLLIN, 0 }, { fds[1], POLLIN, 0 } };
+    return poll(p, 2, 0) > 0 && ((p[0].revents | p[1].revents) & POLLIN);
+}
+
+// Handles all the I/O that waits for the server: reads until its sockets are
+// empty and writes what it has to send.
+static void SimPollServer(void)
+{
+    struct timeval zero = { 0, 0 };
+    int passes = 0;
+    do {
+        if (serverpollio(&zero) == -1) SimFail("serverpollio");
+    } while (SimReadable(gServerFds) && ++passes < 64);
+}
+
+static void SimPollClient(void)
+{
+    struct timeval zero = { 0, 0 };
+    int passes = 0;
+    do {
+        int status = clientpollio(&zero);
+        if (status == -1) SimFail("clientpollio");
+        if (status != kClientIORunning) {
+            fprintf(stderr, "xbolo-sim: the client stopped (%d)\n", status);
+            exit(1);
+        }
+    } while (SimReadable(gClientFds) && ++passes < 64);
+}
+
+static void SimSetBuffers(int fd)
+{
+    int size = 256 * 1024;
+    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
+}
+
+// MARK: - Metrics
+
+// Measures of one run, for the summary.
+typedef struct {
+    double distance;
+    int aliveTicks;
+    int obstructedTicks;
+    int stalledTicks;
+    int deathsAtStart;
+    uint64_t traceHash;
+    Vec2f lastPosition;
+    BOOL lastAlive;
+} SimMetrics;
+
+static void SimHash(SimMetrics *m, const char *text)
+{
+    for (const unsigned char *c = (const unsigned char *)text; *c; c++) {
+        m->traceHash ^= *c;
+        m->traceHash *= 1099511628211ull;
+    }
+}
+
+static void SimKeys(GSRobotCommandState *cmd, char keys[9])
+{
+    int n = 0;
+    if (cmd.accelerate) keys[n++] = 'A';
+    if (cmd.decelerate) keys[n++] = 'B';
+    if (cmd.left) keys[n++] = 'L';
+    if (cmd.right) keys[n++] = 'R';
+    if (cmd.gunup) keys[n++] = 'U';
+    if (cmd.gundown) keys[n++] = 'D';
+    if (cmd.fire) keys[n++] = 'F';
+    if (cmd.mine) keys[n++] = 'M';
+    keys[n] = '\0';
+}
+
+// Records one tick in the trace and the metrics. Call this after the tick,
+// with the client unlocked.
+static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, const SimOptions *o)
+{
+    char line[512];
+    char keys[9] = "";
+    if (cmd) SimKeys(cmd, keys);
+
+    lockclient();
+    int me = client.player;
+    Vec2f p = client.players[me].tank;
+    BOOL alive = !client.players[me].dead;
+    float speed = client.players[me].speed;
+    snprintf(line, sizeof(line),
+             "{\"t\":%d,\"x\":%.4f,\"y\":%.4f,\"a\":%.4f,\"h\":%d,\"v\":%.4f,\"w\":%.4f,"
+             "\"arm\":%d,\"sh\":%d,\"mi\":%d,\"tr\":%d,\"boat\":%d,\"obs\":%d,\"alive\":%d,\"keys\":\"%s\"}",
+             client.players[me].seq, p.x, p.y, client.players[me].dir, headingfordir(client.players[me].dir),
+             speed, client.players[me].turnspeed,
+             client.armour, client.shells, client.mines, client.trees,
+             client.players[me].boat ? 1 : 0, client.obstructed ? 1 : 0, alive ? 1 : 0, keys);
+    int deaths = client.deaths;
+    BOOL obstructed = client.obstructed;
+    unlockclient();
+
+    SimHash(m, line);
+    if (gTrace && gTick % o->traceEvery == 0) {
+        fputs(line, gTrace);
+        fputc('\n', gTrace);
+    }
+
+    if (alive) {
+        m->aliveTicks++;
+        if (obstructed) m->obstructedTicks++;
+        if (m->lastAlive) {
+            float dx = p.x - m->lastPosition.x, dy = p.y - m->lastPosition.y;
+            float step = sqrtf(dx * dx + dy * dy);
+            if (step < 1.0f) m->distance += step;
+            if (cmd && cmd.accelerate && !cmd.decelerate && step < 0.005f) m->stalledTicks++;
+        }
+    }
+    if (gEvents && alive != m->lastAlive && gTick > 0) {
+        fprintf(gEvents, "{\"tick\":%d,\"event\":\"%s\",\"x\":%.2f,\"y\":%.2f,\"deaths\":%d}\n",
+                gTick, alive ? "spawn" : "death", p.x, p.y, deaths);
+    }
+    m->lastPosition = p;
+    m->lastAlive = alive;
+}
+
+static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, double wallSeconds)
+{
+    int friendly = 0, hostile = 0, neutral = 0;
+    lockclient();
+    int total = client.nbases;
+    for (int i = 0; i < total; i++) {
+        const char *r = SimRelation(client.bases[i].owner);
+        if (strcmp(r, "friendly") == 0) friendly++;
+        else if (strcmp(r, "hostile") == 0) hostile++;
+        else neutral++;
+    }
+    int deaths = client.deaths - m->deathsAtStart;
+    int kills = client.kills;
+    unlockclient();
+
+    fprintf(f, "{\n  \"map\": ");
+    SimWriteJSONString(f, o->mapPath);
+    fprintf(f, ",\n  \"robot\": ");
+    SimWriteJSONString(f, o->robotPath ? o->robotPath : "Standard Autopilot");
+    fprintf(f, ",\n  \"seed\": %u,\n  \"ticks\": %d,\n  \"gameSeconds\": %.1f,\n", o->seed, gTick, gTick / (double)TICKSPERSEC);
+    fprintf(f, "  \"wallSeconds\": %.3f,\n  \"ticksPerSecond\": %.0f,\n", wallSeconds, wallSeconds > 0 ? gTick / wallSeconds : 0);
+    fprintf(f, "  \"bases\": {\"total\": %d, \"friendly\": %d, \"neutral\": %d, \"hostile\": %d},\n", total, friendly, neutral, hostile);
+    fprintf(f, "  \"captures\": [");
+    for (int i = 0; i < gCaptureCount; i++) {
+        fprintf(f, "%s{\"tick\": %d, \"base\": %d}", i ? ", " : "", gCaptureTicks[i], gCaptureBases[i]);
+    }
+    fprintf(f, "],\n  \"firstCaptureTick\": %d,\n", gCaptureCount ? gCaptureTicks[0] : -1);
+    fprintf(f, "  \"deaths\": %d,\n  \"kills\": %d,\n", deaths, kills);
+    fprintf(f, "  \"distance\": %.2f,\n  \"aliveTicks\": %d,\n  \"obstructedTicks\": %d,\n  \"stalledTicks\": %d,\n",
+            m->distance, m->aliveTicks, m->obstructedTicks, m->stalledTicks);
+    fprintf(f, "  \"traceHash\": \"%016llx\"\n}\n", (unsigned long long)m->traceHash);
+}
+
+static FILE *SimOpen(const SimOptions *o, const char *name)
+{
+    if (!o->outDir) return NULL;
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/%s", o->outDir, name);
+    FILE *f = fopen(path, "w");
+    if (!f) SimFail(path);
+    return f;
+}
+
+// MARK: - Main
+
+int main(int argc, const char *argv[])
+{
+    // Swift hashes with a random seed in each process. Run again with a fixed
+    // seed, so that the robot makes the same choices in each run.
+    if (!getenv("SWIFT_DETERMINISTIC_HASHING")) {
+        char executable[PATH_MAX];
+        uint32_t size = sizeof(executable);
+        if (_NSGetExecutablePath(executable, &size)) SimFail("_NSGetExecutablePath");
+        setenv("SWIFT_DETERMINISTIC_HASHING", "1", 1);
+        execv(executable, (char *const *)argv);
+        SimFail("execv");
+    }
+
+    @autoreleasepool {
+        SimOptions o = SimParseOptions(argc, argv);
+
+        if (o.outDir) {
+            mkdir(o.outDir, 0755);
+            // The robot logs with NSLog, which writes to stderr.
+            char path[PATH_MAX];
+            snprintf(path, sizeof(path), "%s/robot.log", o.outDir);
+            if (!freopen(path, "w", stderr)) SimFail("robot.log");
+        }
+
+        if (initbolo(SimSetPlayerStatus, SimSetPillStatus, SimSetBaseStatus, SimSetTankStatus,
+                     SimPlaySound, SimPrintMessage, SimJoinProgress, SimLoopUpdate)) SimFail("initbolo");
+        // initbolo seeds random() from the system; use the seed of the run.
+        srandom(o.seed);
+
+        int cntl[2], dgram[2];
+        if (socketpair(AF_UNIX, SOCK_STREAM, 0, cntl)) SimFail("socketpair");
+        if (socketpair(AF_UNIX, SOCK_DGRAM, 0, dgram)) SimFail("socketpair");
+        for (int i = 0; i < 2; i++) { SimSetBuffers(cntl[i]); SimSetBuffers(dgram[i]); }
+        gServerFds[0] = cntl[0]; gServerFds[1] = dgram[0];
+        gClientFds[0] = cntl[1]; gClientFds[1] = dgram[1];
+
+        NSData *map = [NSData dataWithContentsOfFile: @(o.mapPath)];
+        if (!map) SimFail(o.mapPath);
+        struct Domination domination = { kOpenGame, 0 };
+        if (setupserverlocal(dgram[0], 0, map.bytes, map.length, NULL, 0, 0, 0, kDominationGameType, &domination)) SimFail("setupserverlocal");
+        if (serveraddlocalplayer(cntl[0])) SimFail("serveraddlocalplayer");
+        if (startclientlocal(cntl[1], dgram[1], o.playerName, NULL)) SimFail("startclientlocal");
+
+        // The join blocks while it waits for the server, so it runs on its
+        // own thread. The game clock does not move during the join.
+        pthread_t joinThread;
+        if (pthread_create(&joinThread, NULL, SimJoinThread, NULL)) SimFail("pthread_create");
+        while (!atomic_load(&gJoinDone)) {
+            struct timeval wait = { 0, 1000 };
+            if (serverpollio(&wait) == -1) SimFail("serverpollio");
+        }
+        pthread_join(joinThread, NULL);
+        if (gJoinResult != 0) SimFail("join");
+        if (clientrecvpending()) SimFail("clientrecvpending");
+
+        NSURL *robotURL = o.robotPath
+            ? [NSURL fileURLWithPath: @(o.robotPath)]
+            : [[NSBundle mainBundle].executableURL.URLByDeletingLastPathComponent URLByAppendingPathComponent: @"Standard Autopilot.xbolorobot"];
+        gRobot = [GSRobot robotWithURL: robotURL];
+        NSError *error = nil;
+        if (!gRobot || ![gRobot loadSynchronousWithError: &error]) {
+            fprintf(stdout, "xbolo-sim: cannot load the robot %s: %s\n", robotURL.path.UTF8String, error.localizedDescription.UTF8String ?: "");
+            return 1;
+        }
+
+        gTrace = SimOpen(&o, "trace.jsonl");
+        gEvents = SimOpen(&o, "events.jsonl");
+        SimMetrics metrics = { 0 };
+        metrics.traceHash = 14695981039346656037ull;
+
+        lockclient();
+        gJoined = YES;
+        metrics.deathsAtStart = client.deaths;
+        if (gEvents) fprintf(gEvents, "{\"tick\":0,\"event\":\"join\",\"player\":%d}\n", client.player);
+        for (int i = 0; i < client.nbases; i++) SimRecordBase(i, YES);
+        for (int i = 0; i < client.npills; i++) SimRecordPill(i, YES);
+        unlockclient();
+
+        NSDate *start = [NSDate date];
+        for (gTick = 0; gTick < o.ticks; gTick++) {
+            @autoreleasepool {
+                SimPollServer();
+                if (servertick()) SimFail("servertick");
+                SimPollServer();
+                SimPollClient();
+                gPendingCommand = nil;
+                if (clienttick()) SimFail("clienttick");
+                GSRobotCommandState *command = gPendingCommand;
+                if (command) [gRobot applyCommand: command];
+                SimPollClient();
+                SimRecordTick(&metrics, command, &o);
+            }
+        }
+        double wallSeconds = -start.timeIntervalSinceNow;
+
+        if (gTrace) fclose(gTrace);
+        if (gEvents) fclose(gEvents);
+        FILE *summary = SimOpen(&o, "summary.json");
+        SimWriteSummary(summary ?: stdout, &o, &metrics, wallSeconds);
+        if (summary) {
+            fclose(summary);
+            SimWriteSummary(stdout, &o, &metrics, wallSeconds);
+        }
+    }
+    return 0;
+}
