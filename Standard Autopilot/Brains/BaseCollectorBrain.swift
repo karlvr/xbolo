@@ -248,8 +248,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Don't stand still while deciding — if we're in danger, keep moving.
         // If we're on a friendly base, decelerate (refuel while thinking).
         let onFriendlyBase = world.tile(at: tankTile) == .friendlyBaseTile
-        let inDanger = !world.isDeepForest(at: tankTile)
-            && (world.nearestHostilePillDistance(to: tankTile) ?? .infinity) <= 5.0
+        let inDanger = !world.pillsThreatening(tankTile).isEmpty
 
         if onFriendlyBase {
             cmd.decelerate = true  // Park on base to refuel
@@ -734,19 +733,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return unreachableTargets[base.pos] == nil
         }
 
-        // Prioritize: neutral bases first (easy capture), then hostile bases
-        let neutrals = world.neutralBases
-            .filter(isReachable)
-            .sorted { $0.pos.floatDistance(to: tankTile) < $1.pos.floatDistance(to: tankTile) }
-        if let nearest = neutrals.first {
-            return nearest
+        // Prefer neutral bases (easy capture) to hostile bases. Among them,
+        // prefer near bases that no pillbox covers: each covering pillbox
+        // counts as 40 more tiles.
+        func cost(_ base: BaseInfo) -> Float {
+            return base.pos.floatDistance(to: tankTile) + 40.0 * Float(world.pillsThreatening(base.pos).count)
         }
-
-        let hostiles = world.hostileBases
-            .filter(isReachable)
-            .sorted { $0.pos.floatDistance(to: tankTile) < $1.pos.floatDistance(to: tankTile) }
-        if let nearest = hostiles.first {
-            return nearest
+        if let best = world.neutralBases.filter(isReachable).min(by: { cost($0) < cost($1) }) {
+            return best
+        }
+        if let best = world.hostileBases.filter(isReachable).min(by: { cost($0) < cost($1) }) {
+            return best
         }
 
         // All known bases are blacklisted or none exist — return nil

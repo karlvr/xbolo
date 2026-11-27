@@ -1,14 +1,19 @@
 {
-  "description": "Play Everard Island alone for 10 minutes: capture as many of its 11 neutral bases as possible.",
+  "description": "Play Everard Island alone for 10 minutes: capture at least 3 of its 11 neutral bases with at most 3 deaths.",
   "mapFile": "../../Shared/Resources/Everard Island.bmap",
   "ticks": 30000,
   "seeds": [
     1,
     2,
-    3
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
   ],
   "expect": {
-    "captures": 1,
+    "captures": 3,
     "maxDeaths": 3
   }
 }

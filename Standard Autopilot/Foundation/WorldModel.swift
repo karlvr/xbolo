@@ -78,6 +78,17 @@ class WorldModel {
     private(set) var hasBoat: Bool = false
 
     private var tiles: UnsafeMutablePointer<GSTileType>?
+
+    /// The distance in tiles at which a pillbox fires at a tank.
+    static let pillRange: Float = 8.0
+    /// The distance in tiles within which a pillbox fires at a tank in forest.
+    static let pillForestRange: Float = 2.0
+
+    /// The danger of each tile that the pathfinder asked for. It stays valid
+    /// while the pills and the boat do not change.
+    private var dangerCache: [TilePos: Float] = [:]
+    /// The pills and the boat that `dangerCache` was made for.
+    private var dangerSignature: [Int] = []
     private var width: Int = 0
     private var height: Int = 0
 
@@ -122,6 +133,13 @@ class WorldModel {
                     }
                 }
             }
+        }
+
+        let signature = pills.flatMap { [$0.pos.x, $0.pos.y, $0.ownership == .hostile ? 1 : 0, $0.armorLevel] }
+            + [hasBoat ? 1 : 0]
+        if signature != dangerSignature {
+            dangerCache.removeAll(keepingCapacity: true)
+            dangerSignature = signature
         }
     }
 
@@ -251,14 +269,7 @@ class WorldModel {
     /// Checks line-of-sight so a pillbox behind a wall doesn't count as a threat.
     /// Falls back to nearest if all are threatened.
     func nearestSafeFriendlyBase(to pos: TilePos) -> BaseInfo? {
-        let pillRange: Float = 7.0
-        let safeBases = friendlyBases.filter { base in
-            !pills.contains { pill in
-                pill.ownership == .hostile
-                && pill.pos.floatDistance(to: base.pos) <= pillRange
-                && pillboxCanSee(pill: pill, target: base.pos)
-            }
-        }
+        let safeBases = friendlyBases.filter { pillsThreatening($0.pos).isEmpty }
         if let nearest = safeBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) }) {
             return nearest
         }
@@ -276,31 +287,33 @@ class WorldModel {
     /// tiles. Used as a multiplier on movement cost: slow terrain near pillboxes
     /// costs proportionally more (you're exposed longer on slow terrain).
     func dangerCost(at pos: TilePos) -> Float {
-        let deepForest = isDeepForest(at: pos)
-        let edgeForest = !deepForest && isForestTile(at: pos)
-        let onWater = isWaterTile(at: pos)
-        let forestVisRange: Float = 2.0
-        let pillDangerRange: Float = 5.0
-        // On a boat, getting shot means losing the boat and drowning.
-        // Much worse than just taking armor damage on land.
-        let maxPenalty: Float = (hasBoat && onWater) ? 5.0 : 1.5
-
-        var totalPenalty: Float = 0
-        for pill in pills where pill.ownership == .hostile {
-            let dist = pill.pos.floatDistance(to: pos)
-            if dist > pillDangerRange { continue }
-
-            // Deep forest: fully hidden beyond 2 tiles
-            if deepForest && dist > forestVisRange { continue }
-            // Edge forest: partially hidden — reduced penalty
-            if edgeForest && dist > forestVisRange {
-                totalPenalty += maxPenalty * 0.3 * (1.0 - dist / pillDangerRange)
-                continue
-            }
-
-            totalPenalty += maxPenalty * (1.0 - dist / pillDangerRange)
+        if let cached = dangerCache[pos] {
+            return cached
         }
-        return totalPenalty
+        // On a boat, one hit sinks the boat, and the tank drowns in deep water.
+        let weight: Float = (hasBoat && isWaterTile(at: pos)) ? 20.0 : 2.0
+        var total: Float = 0
+        for pill in pillsThreatening(pos) {
+            let dist = pill.pos.floatDistance(to: pos)
+            total += weight * (1.0 - dist / (Self.pillRange + 1.0))
+        }
+        dangerCache[pos] = total
+        return total
+    }
+
+    /// Returns the live hostile pillboxes that can fire at a tank on `pos`:
+    /// within `pillRange`, with no wall in between (walls stop shells), and
+    /// with the tank not hidden in deep forest more than `pillForestRange`
+    /// away. This follows pilllogic() in client.c.
+    func pillsThreatening(_ pos: TilePos) -> [PillInfo] {
+        let hidden = isDeepForest(at: pos)
+        return pills.filter { pill in
+            guard pill.ownership == .hostile, pill.armorLevel > 0 else { return false }
+            let dist = pill.pos.floatDistance(to: pos)
+            guard dist <= Self.pillRange else { return false }
+            if hidden && dist > Self.pillForestRange { return false }
+            return pillboxCanSee(pill: pill, target: pos)
+        }
     }
 
     /// Whether a tile is water (river, sea, boat).
