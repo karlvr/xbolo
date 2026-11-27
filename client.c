@@ -3920,7 +3920,7 @@ float builderspeed(int x, int y, int player) {
 
   case kForestTerrain:  /* forest */
   case kMinedForestTerrain:  /* mined forest */
-    return BUILDERMAXSPEED*0.5;
+    return BUILDERMAXSPEED*BUILDERFORESTFACTOR;
 
   case kGrassTerrain0:  /* grass */
   case kGrassTerrain1:  /* grass */
@@ -3977,7 +3977,7 @@ float buildertargetspeed(int x, int y) {
 
   case kForestTerrain:  /* forest */
   case kMinedForestTerrain:  /* mined forest */
-    return BUILDERMAXSPEED*0.5;
+    return BUILDERMAXSPEED*BUILDERFORESTFACTOR;
 
   case kGrassTerrain0:  /* grass */
   case kGrassTerrain1:  /* grass */

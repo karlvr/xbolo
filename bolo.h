@@ -103,7 +103,12 @@
 #define ACCEL               (BOATMAXSPEED * TICKSPERSEC / TICKS_FOR_COMPLETE_STOP)  /* squares per second per second */
 #define ANGULARACCEL        (12.5663706143592)  /* radians per second per second */
 #define BUILDERMAXSPEED     ROADMAXSPEED
-#define PARACHUTESPEED      RUBBLEMAXSPEED
+/* A new builder drifts down to the tank at 0.12 pixels a tick, as in Mac
+ * Bolo. */
+#define PARACHUTESPEED      (0.375)
+/* The builder walks in forest at this part of its road speed, as in Mac
+ * Bolo: 0.46 pixels a tick against 1.0. */
+#define BUILDERFORESTFACTOR (0.46)
 #define MAXANGULARVELOCITY  (2.5)
 /* The turn rate on crater, rubble, swamp and river, in radians per second.
  * Mac Bolo turns 1/16 of a circle there in 24 to 28 ticks, against 8 on
