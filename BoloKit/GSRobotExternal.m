@@ -33,11 +33,25 @@
 
 @end
 
+@implementation GSRobotOutgoingMessage
+- (instancetype)initWithText: (NSString *)text recipients: (GSRobotMessageRecipients)recipients
+{
+  if (self = [super init]) {
+    _text = [text copy];
+    _recipients = recipients;
+  }
+  return self;
+}
+
+@end
+
 @implementation GSRobotCommandState
 - (instancetype)init
 {
   if (self = [super init]) {
     _playersToAllyWith = @[];
+    _playersToLeaveAllianceWith = @[];
+    _messagestosend = @[];
   }
   return self;
 }

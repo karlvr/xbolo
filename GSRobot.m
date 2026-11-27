@@ -608,6 +608,37 @@ static BOOL GSRobotIsAllied(int owner)
     }
 }
 
+// Returns the engine's message type for the recipients of a robot message.
+static int GSRobotMessageTypeForRecipients(GSRobotMessageRecipients recipients)
+{
+    switch(recipients)
+    {
+        case GSRobotMessageAllies:
+            return MSGALLIES;
+        case GSRobotMessageNearby:
+            return MSGNEARBY;
+        default:
+            return MSGEVERYONE;
+    }
+}
+
+// Returns the bit mask of the connected players with these names.
+// Call this with the client locked.
+static uint16_t GSRobotPlayersWithNames(NSArray<NSString*> *names)
+{
+    uint16_t players = 0;
+    for(NSString *name in names)
+    {
+        const char *cname = name.UTF8String;
+        for(int i = 0; i < MAX_PLAYERS; i++)
+        {
+            if(client.players[i].connected && strncmp(client.players[i].name, cname, MAXNAME) == 0)
+                players |= 1 << i;
+        }
+    }
+    return players;
+}
+
 static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
 {
     switch(type)
@@ -685,26 +716,22 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
         buildercommand(commandState.buildercommand, p);
         unlockclient();
     }
-
-    if((commandState.playersToAllyWith).count)
+    
+    if(commandState.playersToAllyWith.count || commandState.playersToLeaveAllianceWith.count)
     {
         lockclient();
-        uint16_t players = 0;
-        int i;
-        for(NSString *name in commandState.playersToAllyWith)
-        {
-            const char *cname = name.UTF8String;
-            for(i = 0; i < MAX_PLAYERS; i++)
-            {
-                if(client.players[i].connected)
-                    if(strncmp(client.players[i].name, cname, MAXNAME) == 0)
-                        players |= 1 << i;
-            }
-        }
-        if(players)
-            requestalliance(players);
+        uint16_t join = GSRobotPlayersWithNames(commandState.playersToAllyWith);
+        uint16_t leave = GSRobotPlayersWithNames(commandState.playersToLeaveAllianceWith);
+        if(join)
+            requestalliance(join);
+        if(leave)
+            leavealliance(leave);
         unlockclient();
     }
+    
+    // sendmessage locks the client itself.
+    for(GSRobotOutgoingMessage *message in commandState.messagestosend)
+        sendmessage(message.text.UTF8String, GSRobotMessageTypeForRecipients(message.recipients));
 }
 
 - (nullable NSDictionary<NSString*, id> *)debugInfo

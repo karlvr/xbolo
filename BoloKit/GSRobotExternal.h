@@ -310,6 +310,17 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 #undef Shell
 #endif
 
+//! A chat message for a robot to send. New in interface version 3.
+@interface GSRobotOutgoingMessage: NSObject
+- (instancetype)initWithText: (NSString *)text recipients: (GSRobotMessageRecipients)recipients;
+- (instancetype)init NS_UNAVAILABLE;
+//! The players who receive the message.
+@property (readonly) GSRobotMessageRecipients recipients;
+//! The text of the message. The game cuts a text that is 256 bytes or more in
+//! UTF-8.
+@property (readonly, copy) NSString *text;
+@end
+
 @interface GSRobotCommandState: NSObject
 - (instancetype)init;
 
@@ -327,6 +338,15 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 
 //! NSStrings containing player names
 @property (copy) NSArray<NSString*> *playersToAllyWith;
+
+// The properties below are new in interface version 3.
+
+//! The names of the players to leave the alliance with, as in
+//! \c playernames. A robot cannot leave the alliance with itself.
+@property (copy) NSArray<NSString*> *playersToLeaveAllianceWith;
+//! The chat messages to send, in order. Other players see each message as a
+//! message from this player, so send messages only when a player would.
+@property (copy) NSArray<GSRobotOutgoingMessage*> *messagestosend;
 
 @end
 
