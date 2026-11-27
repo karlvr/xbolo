@@ -55,11 +55,25 @@ let kMaxRange: Float = 7.0
 // MARK: - Thresholds for brain decision-making
 
 let kLowShellsThreshold = 5
-/// The armour at which the brain retreats to refuel. A respawn gives full
-/// stocks after 3 seconds, so in a game with opponents a long trip to a base
-/// costs more than the risk of a death. This armour still takes two hits,
-/// about 4 seconds of a calm pillbox's fire.
-let kCriticalArmorThreshold = 10
+
+/// How much risk the brain takes for time. Use `alone` in a game without
+/// opponents, and `withOpponents` in a race for bases.
+struct RiskProfile {
+    /// The armour at which the brain retreats to refuel.
+    let retreatArmour: Int
+    /// The highest factor by which a damaged tank fears pillbox fire more
+    /// than a tank with full armour.
+    let maxArmourFactor: Float
+
+    /// A calm pillbox hits about every 2 seconds for 5 armour, so a retreat
+    /// at 15 armour leaves a few seconds to get away.
+    static let alone = RiskProfile(retreatArmour: 15, maxArmourFactor: 8)
+    /// A respawn gives full stocks after 3 seconds, so in a race for bases a
+    /// long trip to a base or a long detour costs more than the risk of a
+    /// death. 10 armour still takes two hits, about 4 seconds of a calm
+    /// pillbox's fire.
+    static let withOpponents = RiskProfile(retreatArmour: 10, maxArmourFactor: 2)
+}
 
 // MARK: - Direction helpers
 

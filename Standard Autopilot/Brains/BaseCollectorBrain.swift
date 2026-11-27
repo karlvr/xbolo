@@ -720,7 +720,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                     state = .retreatingToRefuel
                     return
                 }
-                if gameState.tankarmor >= Int32(kCriticalArmorThreshold) + emptyBaseLeaveMargin {
+                if gameState.tankarmor >= Int32(world.risk.retreatArmour) + emptyBaseLeaveMargin {
                     NSLog("[Brain] Base at (%d, %d) is empty and there is no other — going on", base.pos.x, base.pos.y)
                     state = .scanning
                     return
@@ -838,7 +838,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Returns true when the tank needs to refuel and a friendly base exists
     /// to refuel on. Without such a base, the brain goes on and avoids danger.
     func shouldRetreat(gameState: GSRobotGameState) -> Bool {
-        return gameState.tankarmor <= Int32(kCriticalArmorThreshold)
+        return gameState.tankarmor <= Int32(world.risk.retreatArmour)
             && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
     }
 

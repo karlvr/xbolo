@@ -213,8 +213,12 @@ class WorldModel {
     /// seen. A pillbox that a tank carries does not count. While this is
     /// more than 0, exploration can find more targets.
     private(set) var unseenTargets = 0
+    /// The risk that the brain takes: more when a player who is not an ally
+    /// is in the game.
+    private(set) var risk = RiskProfile.alone
     /// How much more the brain fears pillbox fire than at full armour: 1 at
-    /// full armour (40), 4 at 10 armour and at most 8.
+    /// full armour (40), 4 at 10 armour, and at most the highest factor of
+    /// `risk`.
     private(set) var armourFactor: Float = 1
 
     private var tiles: UnsafeMutablePointer<GSTileType>?
@@ -240,7 +244,9 @@ class WorldModel {
         width = Int(gameState.worldwidth)
         height = Int(gameState.worldheight)
         hasBoat = gameState.tankhasboat != 0
-        armourFactor = Float(kMaxArmor) / Float(max(gameState.tankarmor, 5))
+        let playerList = UnsafeBufferPointer(start: gameState.players, count: Int(gameState.playerscount))
+        risk = playerList.contains { $0.connected && !$0.allied } ? .withOpponents : .alone
+        armourFactor = min(Float(kMaxArmor) / Float(max(gameState.tankarmor, 5)), risk.maxArmourFactor)
 
         bases.removeAll()
         pills.removeAll()
@@ -267,7 +273,6 @@ class WorldModel {
         let tankList = UnsafeBufferPointer(start: gameState.tanks, count: Int(gameState.tankscount))
         let tankPlayers = UnsafeBufferPointer(start: gameState.tankplayers, count: Int(gameState.tankscount))
         let tankSpeeds = UnsafeBufferPointer(start: gameState.tankspeeds, count: Int(gameState.tankscount))
-        let playerList = UnsafeBufferPointer(start: gameState.players, count: Int(gameState.playerscount))
         for i in 0..<tankList.count {
             let player = Int(tankPlayers[i])
             if player < playerList.count && playerList[player].allied { continue }
