@@ -5189,6 +5189,20 @@ ERRHANDLER(0, -1)
 END
 }
 
+/* Returns the number of pillbox shells that fly at this player's tank. */
+static int pillshellsinflight(void) {
+  struct ListNode *node;
+  int count = 0;
+
+  for (node = nextlist(&client.players[client.player].shells); node != NULL; node = nextlist(node)) {
+    if (((struct Shell *)ptrlist(node))->pill) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
 int pilllogic(Vec2f old) {
 TRY
   if (client.players[client.player].dead) {
@@ -5211,7 +5225,7 @@ TRY
         diff = sub2f(client.players[client.player].tank, pill);
         mag = mag2f(diff);
 
-        if (!foresthidden(client.players[client.player].tank) && mag <= 8.0) {
+        if (!foresthidden(client.players[client.player].tank) && mag <= PILLRANGE) {
           int j;
 
           for (j = 0; j < MAX_PLAYERS; j++) {
@@ -5230,7 +5244,7 @@ TRY
           if (!(j < MAX_PLAYERS)) {
             client.pills[i].counter++;
 
-            if (client.pills[i].counter >= client.pills[i].speed) {
+            if (client.pills[i].counter >= client.pills[i].speed && pillshellsinflight() < MAXPILLSHELLS) {
               struct Shell *shell;
               Vec2f vel, compi, compj;
               int col;

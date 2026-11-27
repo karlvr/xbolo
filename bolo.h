@@ -81,6 +81,10 @@
  * PILLSHELLREACH from it, as in Mac Bolo. */
 #define PILLSHELLSTART      (0.5)
 #define PILLSHELLREACH      (8.5)
+/* A pillbox fires at the nearest hostile tank within PILLRANGE squares, but
+ * not while MAXPILLSHELLS pillbox shells fly at that tank, as in Mac Bolo. */
+#define PILLRANGE           (8.5)
+#define MAXPILLSHELLS       (12)
 
 #define SHELLRATE           (4)
 #define DRANGE              (TICKSPERSEC / 6.0) /* 1 tile per 12 ticks */
