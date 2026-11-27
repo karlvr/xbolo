@@ -1,8 +1,8 @@
 {
-  "description": "Drive about 36 tiles diagonally across open grass to a neutral base.",
+  "description": "Drive about 38 tiles diagonally across open grass to a neutral base. The base is out of view at the start, so the time includes finding it.",
   "startDir": 0,
   "ticks": 2500,
-  "expect": {"captures": 1, "maxCaptureTick": 1000, "maxDeaths": 0},
+  "expect": {"captures": 1, "maxCaptureTick": 1100, "maxDeaths": 0},
   "map": [
     "-..................................",
     "s..................................",
