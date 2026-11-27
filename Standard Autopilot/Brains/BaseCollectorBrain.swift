@@ -172,6 +172,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             wasAlive = false
             return cmd
         }
+        if !wasAlive {
+            // The tank spawned here, at the start or after a death.
+            spawnPoints.insert(tilePosFromVec2f(gameState.tankposition))
+        }
         wasAlive = true
 
         replanCounter += 1
@@ -1113,7 +1117,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         let candidates = world.pills.filter { pill in
             guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil else { return false }
             if pill.armorLevel == 0 { return true }
-            guard includeLive && hasRefuelBase && readyToFight else { return false }
+            guard includeLive && hasRefuelBase && readyToFight,
+                  !spawnPoints.contains(where: { $0.floatDistance(to: pill.pos) <= spawnSafetyDistance }) else { return false }
             let interval = pillHeat.fireInterval(of: pill.number)
             return interval >= minInterval
                 || (interval >= pillFinishMinInterval && pill.armorLevel <= expectedSortieHits(interval: interval))
@@ -1246,6 +1251,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var lastPlacement: (spot: TilePos, pillCount: Int32)?
     /// The tiles where the builder could not put a pillbox down.
     private var failedPlacements: Set<TilePos> = []
+    /// The tiles where the tank spawned. The game spawns the tank at the
+    /// starts of the map, in a boat.
+    private var spawnPoints: Set<TilePos> = []
+    /// The distance from a spawn point within which the brain does not
+    /// attack a live pillbox. A tank that spawns in a boat in the range of a
+    /// hot pillbox dies before it can leave the range.
+    private let spawnSafetyDistance: Float = 9.0
 
     /// Uses the builder while the tank waits on a friendly base out of the
     /// range of hostile pillboxes. The builder puts carried pillboxes down
