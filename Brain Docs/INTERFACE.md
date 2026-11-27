@@ -1,0 +1,214 @@
+# XBolo Robot Interface
+
+This page specifies the interface between XBolo and a robot, at interface
+version 3. The header `BoloKit/GSRobotExternal.h` is the reference for each
+field. This page gives the rules that apply to all the fields, and the facts
+about the game that a robot needs.
+
+## The rule
+
+A robot gets the information that a player sees on the screen and in the
+status panels, as exact numbers. A robot does not get information that a
+player cannot see. For example, a robot does not get hidden mines, the
+current state of tiles out of view, or the position of a pillbox that a tank
+carries.
+
+The rule keeps robots fair to people. It also keeps the interface close to
+the brain interface of the original Bolo, which gave a brain the same view
+that a player had.
+
+When you add a field, apply this test: can a player see this value, or work it
+out from the screen? If not, do not add it.
+
+## A robot bundle
+
+A robot is a `.xbolorobot` bundle. Its principal class conforms to
+`GSRobotProtocol` (`GSRobot` in Objective-C):
+
+- `init` is the designated initializer.
+- `minimumRobotInterfaceVersionRequired` is the lowest interface version that
+  the robot can use. XBolo does not load a robot that requires a version
+  higher than `GS_ROBOT_CURRENT_INTERFACE_VERSION`.
+- `stepXBoloRobot(with:)` gets a `GSRobotGameState` and returns a
+  `GSRobotCommandState`.
+- `debugInfo()` is optional. It returns property-list values that describe
+  the robot's decisions, for tools such as the simulator.
+
+Version 3 adds fields and does not change the fields of version 2. A robot
+that requires version 2 works without changes.
+
+## When a robot steps
+
+**In the app**, the client loop calls the robot once for each game tick (50
+times a second). The robot runs on its own thread. If the robot is slower
+than the game, it gets the newest state and skips the states between. The
+`tick` field shows the skipped ticks. Chat messages are not lost when the
+robot skips a state. XBolo applies the commands when the robot returns them.
+
+**In the simulator**, the robot steps on the game's thread, once for each
+tick, and the simulator applies the commands on the same tick. A run with the
+same seed gives the same result every time.
+
+A robot must return quickly. In the app, a slow robot plays with old
+information. In the simulator, a slow robot makes the test runs slow.
+
+The pointers in a game state are valid only during the call that gets the
+state. Copy the values that you keep.
+
+## Map, positions and angles
+
+- The map is 256 × 256 tiles. Tile (0, 0) is at the top left. X increases to
+  the right (east) and y increases downward (south).
+- `visibletiles[y * 256 + x]` is the tile at (x, y), as the player last saw
+  it. A tile that the player has not seen is `kUnknownTile`.
+- `visiblenow[y * 256 + x]` is 1 where the player sees the tile now.
+- A position is in tiles, as a float. The centre of tile (x, y) is
+  (x + 0.5, y + 0.5).
+- An angle is in radians from 0 to 2π. The angle increases counterclockwise
+  from east, and north is −y. So north is π/2 and the unit vector of angle a
+  is (cos a, −sin a).
+- A heading is a step of π/8 from 0 to 15, counterclockwise from east. So 0 is
+  east, 4 is north, 8 is west and 12 is south.
+
+## Inputs
+
+### The player's tank
+
+| Field | Meaning |
+|---|---|
+| `tankposition` | The centre of the tank. |
+| `tankangle` | The exact angle of the tank and its gun. Shells fire along this angle. |
+| `tankheading` | The heading that the tank moves along: the step nearest to `tankangle`. |
+| `tankspeed` | The speed along `tankheading`, in tiles per second. |
+| `tankturnspeed` | The turn rate, in radians per second. Positive turns left (counterclockwise). |
+| `tankobstructed` | True when a solid tile or the shore stopped the tank on the last tick. |
+| `tankhidden` | True when forest hides the tank from pillboxes more than 2 tiles away. |
+| `tankalive` | False while the tank explodes and waits to respawn. |
+| `tankarmor`, `tankshells`, `tankmines`, `tanktrees` | The stocks, 0 to 40. Armour 0 is alive: the next hit kills the tank. |
+| `tankhasboat` | 1 when the tank is in a boat. |
+| `tankpillcount` | The number of pillboxes that the tank carries. |
+| `kills`, `deaths` | The counts in this game. A change in `deaths` shows a respawn. |
+| `playernumber` | The number of this player, 0 to 15. |
+
+### The gun
+
+| Field | Meaning |
+|---|---|
+| `gunrange` | The distance to the point where shells land, 1 to 7 tiles. |
+| `gunsightposition` | That point. |
+| `gunready` | True when the tank fires on the next tick that it holds `fire`. |
+
+### The builder
+
+| Field | Meaning |
+|---|---|
+| `builderstate` | 0 when the builder is dead (a parachute comes), 1 in the tank, 2 out of the tank. |
+| `builderposition` | The position of the builder, when it is not in the tank. |
+| `buildertargetx`, `buildertargety` | The tile that the builder goes to, when it is out of the tank. |
+
+### Other tanks, shells and builders
+
+These lists contain only the objects that the player sees now.
+
+| Field | Meaning |
+|---|---|
+| `tanks`, `tankscount` | The other tanks, without this player's tank. |
+| `tankplayers`, `tankspeeds` | For each tank in `tanks`: its player number and its speed. |
+| `shells`, `shellscount` | The shells in flight, with their position and exact angle. |
+| `builders`, `builderscount` | The builders out of their tanks, also this player's builder. |
+| `builderplayers` | For each builder in `builders`: its player number. |
+
+### Pillboxes, bases and players
+
+These lists have one element for each pillbox, base or player slot, in number
+order. A player sees the owners in the status panels, so the lists give the
+owner of each pillbox and base also when the player has not seen it on the
+map.
+
+| Field | Meaning |
+|---|---|
+| `pills`, `pillscount` | Each pillbox: its tile and armour where the map shows it, its owner, `friendly` and `carried`. |
+| `bases`, `basescount` | Each base: its tile when the player has seen it, its owner and `friendly`. |
+| `players`, `playerscount` | Each player slot: `connected`, and `allied` with this player. |
+| `playernames` | The name in each player slot, or an empty string. |
+| `nearestbase` | The nearest friendly base within 8 tiles, as the base panel shows it, or −1. |
+| `nearestbaseshells`, `nearestbasemines`, `nearestbasearmour` | The stocks of `nearestbase`, 0 to 90. |
+| `hiddenmines` | True when the game hides the mines that a player has not seen. |
+
+An owner is a player number, or −1 for neutral. `friendly` and `allied` are
+true for this player and for allies. An alliance has two sides: both players
+must ask for it.
+
+### Messages and time
+
+| Field | Meaning |
+|---|---|
+| `chatmessages` | The chat messages since the previous state, oldest first, with sender, recipients and text. They include this player's own messages. |
+| `messages` | Version 2: the chat lines as "name: text", without this player's own lines. Use `chatmessages`. |
+| `tick` | The number of the game tick. It increases by 1 on each tick. |
+
+## Outputs
+
+| Field | Effect |
+|---|---|
+| `accelerate`, `decelerate` | Hold the accelerate or the brake key. |
+| `left`, `right` | Hold a turn key. |
+| `gunup`, `gundown` | Change the gun range. |
+| `fire` | Fire when the gun is ready. |
+| `mine` | Lay a mine under the tank. |
+| `buildercommand`, `builderx`, `buildery` | Send the builder to a tile to plant a tree, build a road, a wall or a pillbox, or lay a mine. `BUILDERNILL` does nothing. |
+| `playersToAllyWith` | Ask for an alliance with these players, by name. |
+| `playersToLeaveAllianceWith` | Leave the alliance with these players, by name. Version 3. |
+| `messagestosend` | Send these chat messages, to everyone, to allies or to nearby players. Version 3. |
+
+Each command sets all the keys: the keys that it holds are down, and the other
+keys are up. The keys stay so until the next command. So a robot must set each
+key that it holds in each command.
+
+Other players see a robot's messages as messages from the player. Send a
+message only when a player would. The game cuts a text of 256 bytes or more.
+
+## Game facts for robots
+
+The game engine (`bolo.h`, `client.c`, `server.c`) is the reference. These
+facts affect most robots:
+
+- **Turns.** The turn rate is 2.5 rad/s on road, grass and in a boat, 1.25 in
+  forest, and 0.625 on swamp and rubble. The rate is 0 when the robot does not
+  turn, so a turn does not continue after the robot stops turning.
+- **Speed.** The tank keeps its speed until it brakes: there is no friction.
+  It accelerates and brakes at about 2.44 tiles/s². The top speed is 3.125
+  tiles/s on road, on bases and in a boat, 2.34 on grass, 1.17 in forest and
+  0.59 on swamp, rubble, craters and river without a boat.
+- **Movement and aim.** The tank moves along `tankheading`, one of 16 steps.
+  Shells fire along the exact `tankangle`. So a tank can drive along one step
+  and aim between steps.
+- **Shells.** Shells move at 7 tiles/s and land at the gun range. The gun
+  reloads in about 13 ticks, so it fires 4 shells a second at most.
+- **Pillboxes.** A pillbox fires at a tank within 8 tiles that it can see. It
+  cannot see a tank that forest hides (`tankhidden`) when the tank is more
+  than 2 tiles away. Walls stop its shells. A pillbox aims ahead of a moving
+  tank. A calm pillbox fires every 100 ticks. Each hit on it halves the
+  interval, down to 6 ticks, and it calms by 1 tick for each 32 ticks.
+- **Damage.** A hit costs the tank 5 armour and its boat. The tank dies when
+  its armour goes below 0.
+- **Shore.** The shore pushes a boat back at 1.5625 tiles/s. A boat lands only
+  when the tank is faster than that.
+- **Starts.** Every start is at sea, in a boat.
+
+## Known quirks
+
+These come from version 2. Version 3 keeps them, so that old robots work:
+
+- `tankdirection` and `Tank.direction` round down. For most angles they are
+  one step lower than the nearest step. Use `tankheading` and `tankangle`.
+- `Tank.friendly` is true when the other player asked for an alliance with
+  this player, also when this player did not agree. Use `players[...].allied`
+  with `tankplayers`.
+- In Swift, the `BOOL` fields of `Tank` and `Builder` are `ObjCBool`. Use
+  `.boolValue`. The structs of version 3 use C `bool`, so their fields are
+  `Bool`.
+- `builderdirection` is `atan2` of (tank − builder) in map coordinates, where
+  y increases downward. So it increases clockwise, unlike `tankangle`. Use
+  `builderposition`.
+- The `shells` list holds 256 shells at most.

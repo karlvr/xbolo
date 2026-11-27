@@ -2,115 +2,61 @@
 
 ## Overview
 
-This document describes the AI brain system for XBolo tank game. Brains are
-implemented as `.xbolorobot` bundles that conform to the `GSRobotProtocol`.
+A brain is a robot: a `.xbolorobot` bundle whose principal class conforms to
+`GSRobotProtocol`. [INTERFACE.md](INTERFACE.md) specifies the interface: the
+fields that a robot gets and sets, the conventions for positions and angles,
+and the facts about the game that a robot needs.
 
-## Robot Plugin Interface
+The Standard Autopilot bundle holds the brains of this project. Its principal
+class is `BaseCollectorBrain`. `StandardAutopilot.swift` is the original
+sample robot, and the bundle does not use it.
 
-Each brain is a Swift class that:
-1. Inherits from `NSObject` and conforms to `GSRobotProtocol`
-2. Implements `stepXBoloRobot(with:) -> GSRobotCommandState` called every game tick (50 Hz)
-3. Receives a `GSRobotGameState` snapshot and returns commands
+## Layers
 
-### GSRobotGameState (Input)
+The brain has two layers:
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `worldwidth`, `worldheight` | `Int` | Always 256x256 |
-| `visibletiles` | `UnsafeMutablePointer<GSTileType>` | 256x256 row-major tile array |
-| `tankposition` | `Vec2f` | Tank's floating-point position (x, y) in tile coords |
-| `gunsightposition` | `Vec2f` | Where the gun is currently aimed |
-| `tankdirection` | `Int` | 0-15 (16 compass directions) |
-| `tankarmor` | `Int` | 0-40 |
-| `tankshells` | `Int` | 0-40 |
-| `tankmines` | `Int` | 0-40 |
-| `tanktrees` | `Int` | 0-40 |
-| `tankhasboat` | `Int` | 0 or 1 |
-| `tankpillcount` | `Int` | Number of pills carried on board |
-| `builderstate` | `Int` | 0=dead, 1=in tank, 2=out of tank |
-| `builderdirection` | `Float` | Radians (only valid if builderstate == 2) |
-| `tanks` | `UnsafeMutablePointer<Tank>` | Visible enemy/ally tanks |
-| `tankscount` | `Int` | Number of visible tanks |
-| `shells` | `UnsafeMutablePointer<Shell>` | Visible shells in flight |
-| `shellscount` | `Int` | Number of visible shells |
-| `builders` | `UnsafeMutablePointer<Builder>` | Visible builders |
-| `builderscount` | `Int` | Number of visible builders |
-| `messages` | `[String]?` | Chat messages received |
+- **Foundation** holds parts that any brain can use. They do not decide what
+  to do. They find out about the world and carry out a decision.
+- **Brains** hold the decisions. A brain is a state machine on top of the
+  foundation parts.
 
-### GSRobotCommandState (Output)
+### Foundation
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `accelerate` | `Bool` | Move forward |
-| `decelerate` | `Bool` | Brake |
-| `left` | `Bool` | Turn left |
-| `right` | `Bool` | Turn right |
-| `gunup` | `Bool` | Increase gun range |
-| `gundown` | `Bool` | Decrease gun range |
-| `fire` | `Bool` | Shoot |
-| `mine` | `Bool` | Place a mine |
-| `buildercommand` | `GSBuilderOperation` | BUILDERNILL, BUILDERTREE, BUILDERROAD, BUILDERWALL, BUILDERPILL, BUILDERMINE |
-| `builderx`, `buildery` | `Int` | Builder target tile |
-| `playersToAllyWith` | `[String]` | Player names to request alliance with |
+| File | Purpose |
+|---|---|
+| `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
+| `WorldModel.swift` | The map as the player knows it: terrain classes, bases, pillboxes, the danger from hostile pillboxes, and the nearest safe tiles and bases. |
+| `Navigation.swift` | A* path search over the map, with costs for terrain and danger. |
+| `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
+| `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
+| `Aiming.swift` | Chooses the gun range and the fire key for a target. |
+| `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
 
-### Key Tile Types
+### Base Collector brain
 
-- **Terrain**: kWallTile, kRiverTile, kSwampTile, kCraterTile, kRoadTile, kForestTile, kRubbleTile, kGrassTile
-- **Mined terrain**: kMinedSwampTile through kMinedGrassTile
-- **Bases**: kFriendlyBaseTile, kHostileBaseTile, kNeutralBaseTile
-- **Pillboxes**: kFriendlyPill00-15Tile, kHostilePill00-15Tile (armour encoded in tile number)
-- **Unknown**: kUnknownTile (fog of war)
+`BaseCollectorBrain` captures bases. Its states are:
 
-## Game Constants
+| State | Behaviour |
+|---|---|
+| `scanning` | Choose a target base. The cost of a base is its distance plus a cost for each hostile pillbox that covers it. |
+| `navigatingToBase` | Follow the path to the target base. |
+| `attackingBase` | Shoot a hostile base until the brain can capture it. |
+| `retreatingToRefuel` | Go to the nearest safe friendly base when armour or shells are low. |
+| `refueling` | Stay on a friendly base until the stocks are full. |
+| `exploring` | Go to the nearest area that the player has not seen, when the brain knows no target. |
+| `escaping` | Leave the range of hostile pillboxes when the brain has nothing to do. |
 
-| Constant | Value | Description |
-|----------|-------|-------------|
-| TICKSPERSEC | 50 | Game ticks per second |
-| MAXSHELLS | 40 | Max shells carried |
-| MAXARMOUR | 40 | Max armor |
-| MAXMINES | 40 | Max mines carried |
-| MAXTREES | 40 | Max trees carried |
-| SHELLVEL | 7.0 | Shell speed (tiles/sec) |
-| BOATMAXSPEED / ROADMAXSPEED | 3.125 | Fastest ground speed (tiles/sec) |
-| GRASSMAXSPEED | 2.34375 | Speed on grass |
-| FORESTMAXSPEED | 1.171875 | Speed in forest |
-| RUBBLEMAXSPEED | 0.5859375 | Speed on rubble |
+When the brain has nothing to do, it parks: it refuels on a safe base, or it
+leaves the range of hostile pillboxes, or it brakes.
 
-## Direction System
+## Simulator
 
-The `tankdirection` field uses 0-15 representing 16 compass directions:
-- 0 = North (up, -Y)
-- 4 = East (+X)
-- 8 = South (+Y)
-- 12 = West (-X)
+The simulator (`Simulator/`) runs the game engine and one robot without the
+app. It runs faster than real time and gives the same result for the same
+seed. It writes a trace, events, a summary and a picture of each run. The
+scenarios in `Simulator/Scenarios` and `Simulator/Islands` test a robot, and
+`run-scenarios.py` compares the results with an earlier run.
+[Simulator/README.md](../Simulator/README.md) describes how to use it.
 
-Internally, angles are in radians where 0 = East, PI/2 = North (mathematical convention).
-The conversion in GSRobot.m is: `tankdirection = gunAngle * 8 / PI - 0.5`
-
-## Coordinate System
-
-- World is 256x256 tiles
-- Position (0,0) is top-left
-- X increases rightward, Y increases downward
-- Tank positions are floating-point within tile grid
-- Tile at position (x, y) is accessed as `visibletiles[y * 256 + x]`
-
-## Visibility
-
-- Tiles outside view range show as `kUnknownTile`
-- Fog of war means you can only see terrain/units near your tank
-- Previously seen tiles are remembered (fog shows last-known state)
-
-## Refueling
-
-- Drive onto a friendly base to refuel armor, shells, mines
-- Refuel rates: armor every 46 ticks, shells every 7 ticks, mines every 7 ticks
-- Must stay on the base tile to continue refueling
-
-## Builder
-
-- Builder starts inside tank (state 1)
-- Send builder out with a command + target tile
-- Builder walks to target, performs task, walks back
-- Builder is vulnerable while outside
-- Builder must return before next command
+Use the simulator for each change to a brain. A change that makes one
+scenario better can make another worse, and only a full run shows that.
