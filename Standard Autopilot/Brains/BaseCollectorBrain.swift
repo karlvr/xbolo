@@ -53,8 +53,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var replanCounter = 0
     private var pathFailCount = 0
     private var lastTankTile = TilePos(x: -1, y: -1)
-    private var lastTankPos = Vec2f(x: -1, y: -1)
-    private var stuckTickCount = 0
+    private var progress = ProgressTracker()
+    private var lastCommandAccelerated = false
     private var lastArmor: Int32 = -1
     private var lastHadBoat = false
     private var unreachableTargets: [TilePos: Int] = [:]  // pos -> tick when it was blacklisted
@@ -70,7 +70,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private let unreachableCooldown = 500  // Re-try unreachable targets after ~10 seconds
     private let chunkSize = 16  // Exploration chunk size in tiles
     private let maxExploreFailures = 3  // Give up on an explore target after this many failures
-    private let stuckThreshold = 300  // ~6 seconds without moving = stuck
 
     public override required init() {
         super.init()
@@ -97,6 +96,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 resetBrainState()
             }
             lastArmor = gameState.tankarmor
+            lastCommandAccelerated = false
             return cmd
         }
 
@@ -128,34 +128,28 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             NSLog("[Brain] Respawn detected at (%d, %d)", tankTile.x, tankTile.y)
             resetBrainState()
         }
-        // Detect being stuck: if the tank hasn't moved meaningfully for a while,
-        // abandon the current target. Use sub-tile position so slow movement
-        // on swamp/forest (which doesn't cross tile boundaries quickly) still
-        // counts as progress.
-        let tankPos = gameState.tankposition
-        let moved = lastTankPos.x >= 0 && distance(tankPos, lastTankPos) > 0.1
-        if !moved {
-            stuckTickCount += 1
-            if stuckTickCount >= stuckThreshold && state != .scanning {
-                NSLog("[Brain] Stuck for %d ticks at (%d, %d) — abandoning current goal",
-                      stuckTickCount, tankTile.x, tankTile.y)
-                if let target = targetBase {
-                    unreachableTargets[target.pos] = tickCount
-                }
-                if let target = exploreTarget {
-                    exploredChunks.insert(chunkFor(target))
-                    exploreTarget = nil
-                }
-                stuckTickCount = 0
-                currentPath = nil
-                state = .scanning
+        // Detect being stuck: if the tank drives but makes no progress,
+        // abandon the current target.
+        let stuck = progress.update(position: gameState.tankposition,
+                                    tick: gameState.tick,
+                                    tryingToMove: lastCommandAccelerated,
+                                    obstructed: gameState.tankobstructed)
+        if stuck && state != .scanning {
+            NSLog("[Brain] Stuck at (%d, %d)%@ — abandoning current goal",
+                  tankTile.x, tankTile.y, gameState.tankobstructed ? " against terrain" : "")
+            if let target = targetBase {
+                unreachableTargets[target.pos] = tickCount
             }
-        } else {
-            stuckTickCount = 0
+            if let target = exploreTarget {
+                exploredChunks.insert(chunkFor(target))
+                exploreTarget = nil
+            }
+            progress.reset()
+            currentPath = nil
+            state = .scanning
         }
 
         lastTankTile = tankTile
-        lastTankPos = tankPos
         lastArmor = gameState.tankarmor
 
         // Check for critical situations that override current state
@@ -192,6 +186,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 //              cmd.accelerate ? 1 : 0, cmd.decelerate ? 1 : 0,
 //              cmd.left ? 1 : 0, cmd.right ? 1 : 0)
 
+        lastCommandAccelerated = cmd.accelerate && !cmd.decelerate
         return cmd
     }
 
@@ -657,7 +652,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         refuelBase = nil
         replanCounter = 0
         pathFailCount = 0
-        stuckTickCount = 0
+        progress.reset()
         unreachableTargets.removeAll()
         exploreTarget = nil
         exploreFailCount = 0
