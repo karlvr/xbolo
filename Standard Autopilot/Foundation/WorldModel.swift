@@ -175,8 +175,36 @@ class WorldModel {
         }
     }
     /// Tiles that stopped the tank although the map shows them as passable,
-    /// such as a hostile base with armour. Paths do not use them.
-    var blockedTiles: Set<TilePos> = []
+    /// such as a hostile base with armour or the tile of an enemy tank, and
+    /// the step count at which each tile opens again. Paths do not use them.
+    private(set) var blockedTiles: [TilePos: Int] = [:]
+
+    /// Closes `tile` to paths until the step count `until`. A tile that is
+    /// closed for longer stays closed for longer.
+    func block(_ tile: TilePos, until: Int) {
+        blockedTiles[tile] = max(blockedTiles[tile] ?? until, until)
+    }
+
+    /// Opens the blocked tiles whose time is over at the step count `now`.
+    func openBlockedTiles(at now: Int) {
+        if blockedTiles.contains(where: { $0.value <= now }) {
+            blockedTiles = blockedTiles.filter { $0.value > now }
+        }
+    }
+
+    /// Returns true when the straight line from `from` to the centre of
+    /// `target` crosses a blocked tile, `target` included.
+    func lineCrossesBlockedTile(from: Vec2f, to target: TilePos) -> Bool {
+        guard !blockedTiles.isEmpty else { return false }
+        let end = target.vec2f
+        let steps = max(Int(distance(from, end) / 0.1), 1)
+        for i in 0...steps {
+            let t = Float(i) / Float(steps)
+            let pos = tilePosFromVec2f(Vec2f(x: from.x + (end.x - from.x) * t, y: from.y + (end.y - from.y) * t))
+            if blockedTiles[pos] != nil { return true }
+        }
+        return false
+    }
 
     /// The danger of a tile within `deathSpotRadius` tiles of a death spot.
     static let deathSpotDanger: Float = 10.0
@@ -284,7 +312,7 @@ class WorldModel {
     /// expensive/deadly but boat tiles are attractive (pick up a boat).
     /// `inBoat` gives the boat status to plan for; the default is the tank's.
     func movementCost(at pos: TilePos, inBoat: Bool? = nil) -> Float? {
-        if blockedTiles.contains(pos) { return nil }
+        if blockedTiles[pos] != nil { return nil }
         let t = tile(at: pos)
 
         if inBoat ?? hasBoat {

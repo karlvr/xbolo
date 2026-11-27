@@ -108,10 +108,16 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var failedBoatSites: Set<TilePos> = []
     /// The position of the tank on this step.
     var lastTankPosition = Vec2f(x: 0, y: 0)
-    /// The tick at which each tile in `world.blockedTiles` was blocked.
-    var blockedTileTicks: [TilePos: Int] = [:]
-    /// The ticks for which a blocked tile stays closed to paths (a minute).
-    let blockedTileDuration = 3000
+    /// The steps for which a hostile base that stopped the tank stays closed
+    /// to paths (a minute).
+    let blockedBaseDuration = 3000
+    /// The steps for which the tile of an enemy tank that stopped the tank
+    /// stays closed to paths (10 seconds). A tank moves, so its tile opens
+    /// sooner than a base.
+    let blockedTankDuration = 500
+    /// The greatest distance in tiles between the centres of two tanks that
+    /// touch, with a margin.
+    let touchingTankDistance: Float = 1.0
     /// The armour in each friendly base when the player last saw its
     /// stocks, by base number. The status panel shows the stocks of the
     /// nearest friendly base. A base refills slowly, so an empty base stays
@@ -172,10 +178,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         replanCounter += 1
         tankShells = gameState.tankshells
         lastTankPosition = gameState.tankposition
-        for (tile, tick) in blockedTileTicks where tickCount - tick > blockedTileDuration {
-            world.blockedTiles.remove(tile)
-            blockedTileTicks[tile] = nil
-        }
+        world.openBlockedTiles(at: tickCount)
         if gameState.nearestbase >= 0 {
             baseArmour[Int(gameState.nearestbase)] = gameState.nearestbasearmour
         }
@@ -217,8 +220,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // on its way, so close this one to paths for a while.
             if let next = currentPath?.nextWaypoint(from: tankTile), world.tile(at: next) == .hostileBaseTile {
                 NSLog("[Brain] A hostile base at (%d, %d) blocks the way", next.x, next.y)
-                world.blockedTiles.insert(next)
-                blockedTileTicks[next] = tickCount
+                world.block(next, until: tickCount + blockedBaseDuration)
+            }
+            // An enemy tank also stops the tank, for example on a road
+            // between walls or in front of a base. Close its tile to paths
+            // for a short time, so that the path goes around it.
+            for enemy in world.enemyTanks where distance(enemy.position, gameState.tankposition) < touchingTankDistance {
+                let tile = tilePosFromVec2f(enemy.position)
+                if tile != tankTile {
+                    NSLog("[Brain] An enemy tank at (%d, %d) blocks the way", tile.x, tile.y)
+                    world.block(tile, until: tickCount + blockedTankDuration)
+                }
             }
             if state == .attackingPill {
                 if let attack = pillAttack, let pill = world.pill(number: attack.pill) {
@@ -645,15 +657,23 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Near the base, brake in time to stop on it: a tank that slides
         // past a base on the coast drowns.
         if distToBase <= stoppingDistance(speed: gameState.tankspeed) + 2.0
-            && world.shellPathIsClear(from: gameState.tankposition, to: base.pos) {
+            && world.shellPathIsClear(from: gameState.tankposition, to: base.pos)
+            && !world.lineCrossesBlockedTile(from: gameState.tankposition, to: base.pos) {
             let steer = steering.steerToward(target: base.pos.vec2f, gameState: gameState, stopAtTarget: true)
             applySteeringToCmd(steer, cmd: cmd)
             return
         }
 
-        // Replan periodically (not every tick — A* is expensive)
-        if replanCounter >= replanInterval {
-            planPathToTarget(from: tankTile, to: base.pos)
+        // Replan periodically (not every tick — A* is expensive). When no
+        // path leads to this base, for example because an enemy tank blocks
+        // it, refuel on another one.
+        if replanCounter >= replanInterval && !planPathToTarget(from: tankTile, to: base.pos),
+           let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases.union([base.number])) {
+            NSLog("[Brain] No path to the base at (%d, %d) — refuelling at (%d, %d)",
+                  base.pos.x, base.pos.y, other.pos.x, other.pos.y)
+            refuelBase = other
+            replanCounter = replanInterval
+            return
         }
 
         // Follow path to friendly base
