@@ -317,8 +317,8 @@ class WorldModel {
         return friendlyBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
     }
 
-    /// Check if a hostile pillbox has line-of-sight to a position (no walls in between).
-    /// Uses Bresenham-style stepping to avoid missing diagonal tiles.
+    /// Returns true when no wall stands between `pill` and `target`. Uses
+    /// Bresenham-style stepping to avoid missing diagonal tiles.
     private func pillboxCanSee(pill: PillInfo, target: TilePos) -> Bool {
         var x = pill.pos.x
         var y = pill.pos.y
@@ -659,22 +659,21 @@ class WorldModel {
         return t == .seaTile || t == .minedSeaTile
     }
 
-    /// Whether a tile is water (river, sea, boat).
+    /// Returns true when `pos` is water: river, sea or a boat.
     func isWaterTile(at pos: TilePos) -> Bool {
         let t = tile(at: pos)
         return t == .riverTile || t == .seaTile || t == .minedSeaTile || t == .boatTile
     }
 
-    /// Whether a tile is forest terrain.
+    /// Returns true when `pos` is forest, with or without a mine.
     func isForestTile(at pos: TilePos) -> Bool {
         let t = tile(at: pos)
         return t == .forestTile || t == .minedForestTile
     }
 
-    /// Whether the tank is well-hidden in deep forest at the given tile.
-    /// The game engine's forestvis() checks all 8 neighbors: if any adjacent
-    /// tile is NOT forest, visibility increases based on proximity to that edge.
-    /// The tank is only truly hidden (forestvis ≈ 0) when ALL 8 neighbors are forest.
+    /// Returns true when forest hides a tank anywhere on `pos`: the tile and
+    /// all 8 neighbours are forest. The game engine's forestvis() makes a tank
+    /// visible near a neighbour that is not forest.
     func isDeepForest(at pos: TilePos) -> Bool {
         guard isForestTile(at: pos) else { return false }
         for dy in -1...1 {
@@ -688,7 +687,8 @@ class WorldModel {
         return true
     }
 
-    /// Whether a hostile pillbox is within the given range of a position.
+    /// Returns the distance from `pos` to the nearest hostile pillbox, or nil
+    /// when the player knows none.
     func nearestHostilePillDistance(to pos: TilePos) -> Float? {
         let hostilePills = pills.filter { $0.ownership == .hostile }
         guard let nearest = hostilePills.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) }) else {

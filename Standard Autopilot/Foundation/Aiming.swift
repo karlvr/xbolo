@@ -156,7 +156,7 @@ class AimingController {
         return aimAtStationary(target: tank.position, gameState: gameState)
     }
 
-    /// Check if a target position is roughly in our line of fire.
+    /// Returns true when the gun points within `arcRadians` of `target`.
     func isTargetInFiringArc(target: Vec2f, gameState: GSRobotGameState, arcRadians: Float = .pi / 6) -> Bool {
         let desiredAngle = angleTo(from: gameState.tankposition, to: target)
         let angleDiff = abs(normalizeAngle(desiredAngle - gameState.tankangle))
