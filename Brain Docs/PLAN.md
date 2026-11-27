@@ -14,8 +14,8 @@
 6. **Opponents and islands.** Several robots in one simulated game, tank
    fights, paths with boats to other islands, and boats built on rivers.
 7. **Duel statistics.** 256 duels in 4 minutes, the bases held over the game
-   with standard errors, the source of each hit, and the retreat at 10
-   armour that these showed.
+   with standard errors, the source of each hit, and the faster risk
+   profile for games with opponents that these showed.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the brain, and
 [PROGRESS.md](PROGRESS.md) gives the results and the open problems.

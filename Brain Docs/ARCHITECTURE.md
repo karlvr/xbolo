@@ -54,7 +54,7 @@ Its states are:
 | `scanning` | Choose a target base. The cost of a base is its distance plus a cost for each hostile pillbox that covers it. |
 | `navigatingToBase` | Follow the path to the target base. |
 | `attackingBase` | Shoot a hostile base until the brain can capture it. |
-| `retreatingToRefuel` | Go to the nearest safe friendly base when the armour is 10 or less, or when the shells run out during an attack on a base. |
+| `retreatingToRefuel` | Go to the nearest safe friendly base when the armour is low, or when the shells run out during an attack on a base. |
 | `refueling` | Stay on a friendly base until the stocks are full. |
 | `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
 | `escaping` | Leave the range of hostile pillboxes. |
@@ -68,9 +68,12 @@ tank fires at an enemy tank in its line of fire. The brain attacks a hostile
 base only when no live hostile pillbox covers it, because a hit on a base
 heats its owner's pillboxes near it.
 
-A respawn gives full stocks after 3 seconds, so in a game with opponents a
-long trip to a base costs more than the risk of a death. The brain retreats
-at 10 armour, which still takes two hits.
+The brain takes more risk in a game with opponents. A respawn gives full
+stocks after 3 seconds, so in a race for bases a long trip to a base or a
+long detour costs more than the risk of a death. With opponents, the brain
+retreats at 10 armour, which still takes two hits, and a damaged tank fears
+pillboxes at most twice as much as an undamaged one. Alone, it retreats at
+15 armour, and a damaged tank fears pillboxes up to 8 times as much.
 
 When the tank stops moving while it drives, the brain gives up its goal and
 closes the tile that stopped it to paths: a hostile base for a minute, or
@@ -111,9 +114,10 @@ a boat on a river that reaches the sea, for 20 trees.
 ### Danger
 
 The danger of a tile comes from the live hostile pillboxes that can fire at
-it: more for a hot pillbox, much more for a damaged tank, and most for a
-boat, which one hit sinks. Tiles near the last 8 places where the tank died
-count as dangerous too, so that a respawn does not take a fatal path again.
+it: more for a hot pillbox, much more for a damaged tank (less in a game
+with opponents), and most for a boat, which one hit sinks. Tiles near the
+last 8 places where the tank died count as dangerous too, so that a respawn
+does not take a fatal path again.
 
 ### Builder and walls
 

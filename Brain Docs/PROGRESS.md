@@ -25,13 +25,13 @@ This report covers the work on the robot brain on the branch
 | Test | Original brain | Now |
 |---|---|---|
 | Small scenarios | 0 of 12 pass | 32 of 32 runs pass, in 19 scenarios |
-| Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 5 deaths |
-| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 57 pillboxes, 25 deaths |
+| Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 6 deaths |
+| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 59 pillboxes, 18 deaths |
 | 12 islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, all 12 pass |
-| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 48 of 75 pillboxes, 8 deaths |
-| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 51 of 91 pillboxes, 15 deaths |
+| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 47 of 75 pillboxes, 6 deaths |
+| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 47 of 91 pillboxes, 13 deaths |
 
-The robot captures all 11 bases of Everard Island in a median of 4.6
+The robot captures all 11 bases of Everard Island in a median of 4.3
 minutes.
 
 ## Duels
@@ -47,13 +47,14 @@ clear.
 
 | Robot | Opponent | Deaths | Opponent deaths | Bases at the end | Bases held, difference per game |
 |---|---|---|---|---|---|
-| Before the retreat change | With boats and repairs | 557 | 405 | 1434 against 1342 | +0.16 ± 0.19 |
-| Now | With boats and repairs | 619 | 460 | 1453 against 1340 | +0.39 ± 0.18 |
-| Now | Before fights | 235 | 714 | 1525 against 1261 | +0.80 ± 0.17 |
+| Before the risk changes | With boats and repairs | 557 | 405 | 1434 against 1342 | +0.16 ± 0.19 |
+| Retreat at 10 armour | With boats and repairs | 619 | 460 | 1453 against 1340 | +0.39 ± 0.18 |
+| Now | With boats and repairs | 683 | 458 | 1526 against 1267 | +0.64 ± 0.18 |
+| Now | Before fights | 278 | 740 | 1552 against 1244 | +0.86 ± 0.17 |
 
-On 128 other seeds, the robot now holds +0.62 ± 0.19 bases per game more
+On 128 other seeds, the robot now holds +0.83 ± 0.18 bases per game more
 than the robot with boats and repairs, against +0.16 ± 0.18 before the
-retreat change.
+risk changes.
 
 ## What changed
 
@@ -108,9 +109,12 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   to bases on the coast, no refuelling on an empty base, more danger near
   the places where the tank died, and a hostile base that stops the tank
   closes for a minute.
-- **Retreats.** The tank retreats to refuel at 10 armour, not 15. A respawn
-  gives full stocks after 3 seconds, so in a game with opponents a long trip
-  to a base costs more than the risk of a death.
+- **Risk with opponents.** In a game with opponents, the tank retreats to
+  refuel at 10 armour, not 15, and a damaged tank fears pillboxes at most
+  twice as much as an undamaged one, not 8 times. A respawn gives full
+  stocks after 3 seconds, so in a race for bases a long trip to a base or a
+  long detour costs more than the risk of a death. Alone, the brain plays as
+  before.
 - **Blocked ways.** An enemy tank that stops the tank, for example on a road
   between walls or in front of a base, closes its tile to paths for 10
   seconds, so that the path goes around it. Before, two tanks could push
@@ -137,8 +141,9 @@ status panel. This report does not change that.
 
 ## What hits the tank
 
-In 128 duels against the robot with boats and repairs, the `hit` events
-show these sources of the 5,327 hits on the robot:
+In 128 duels of the robot with the retreat at 10 armour against the robot
+with boats and repairs, the `hit` events show these sources of the 5,327
+hits on the robot:
 
 | Source | Share of hits |
 |---|---|
@@ -175,11 +180,15 @@ near pillboxes, because the danger cost of a path is low at full armour.
 - **Speed before safety in duels.** In duels, a robot that spends less time
   on the way to bases holds more bases, even when it dies more. A retreat
   at 10 armour holds more bases, and a retreat at 20 holds fewer. A higher
-  danger weight for paths saves armour but holds fewer bases. Alone on a
-  map with pillboxes, the retreat at 10 armour costs deaths: 25 against 18
-  in 8 games of 30 minutes on Everard Island, with the same captures, and
-  the capture of all bases takes 4.6 minutes, not 4.3. A real game has
-  opponents, so the brain retreats at 10 armour.
+  danger weight for paths saves armour but holds fewer bases, and a lower
+  highest factor for a damaged tank holds more.
+- **Two risk profiles.** Alone, the faster profile costs deaths: the factor
+  of at most 2 gave 10 deaths against 5 in 8 games of 10 minutes on Everard
+  Island, and 3 runs broke their limits of deaths. Without opponents, time
+  counts less, so the brain takes the faster profile only when a player
+  who is not an ally is in the game. The retreat at 10 armour alone made no
+  clear difference: 59 deaths against 57 over all the sets without
+  opponents.
 - **Alone against duels.** A change must not lose in duels, because a real
   game has opponents. The explorer that goes where the most unknown map is
   near made Everard Island 21% faster alone and made no clear difference in
@@ -212,6 +221,8 @@ changes the robot with the retreat at 10 armour, whose own result is
 | With retreat at 10: attack a base down to 1 shell, not 5 | +0.40 | 555 |
 | With retreat at 10: start sorties at 25 armour, not 35 | +0.38 | 617 |
 | With retreat at 10: choose the target base by path cost | +0.20 | 585 |
+| With retreat at 10: a damaged tank fears pillboxes at most 4 times as much | +0.47 | 626 |
+| With retreat at 10: a damaged tank fears pillboxes as much as an undamaged one | +0.58 | 705 |
 
 The turns to dodge shells removed some tank hits during retreats, but more
 pillbox hits came instead. The retreat at 5 armour is not clearly better
@@ -224,9 +235,7 @@ rule for explored chunks.
 ## Open problems
 
 - **Retreats.** A robot spends about 36% of a duel on the way to a base and
-  on it, 13% of it to get shells with armour left.
-- **Deaths alone.** With the retreat at 10 armour, the robot dies more on
-  maps with pillboxes and without opponents.
+  on it, 13% of the duel to get shells with armour left.
 - **Tank fights.** In duels between equal robots, most deaths come from
   the enemy tank during a retreat. A tank cannot see the armour of the
   enemy, so it cannot tell when to fight on. The fight settings make no
