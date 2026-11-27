@@ -1359,7 +1359,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // A hit on a base heats the pillboxes of its owner near it, so attack
         // a hostile base only when no live hostile pillbox covers it. Take
         // those pillboxes first.
-        if let best = world.hostileBases.filter({ isReachable($0) && world.pillsInRange($0.pos).isEmpty })
+        // A hostile base takes shells, so without them the brain does other
+        // things until it can refuel.
+        if tankShells > Int32(kLowShellsThreshold),
+           let best = world.hostileBases.filter({ isReachable($0) && world.pillsInRange($0.pos).isEmpty })
             .min(by: { cost($0) < cost($1) }) {
             return best
         }

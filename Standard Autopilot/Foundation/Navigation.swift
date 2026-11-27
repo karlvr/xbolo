@@ -160,6 +160,12 @@ class Pathfinder {
                     if grid.isClosed(neighborIndex) { continue }
 
                     let isDiagonal = dx != 0 && dy != 0
+                    // A hostile base with armour stops the tanks of other
+                    // sides, so a path passes it by. It can end on one: the
+                    // tank drives onto it when it has shot its armour down.
+                    if world.tile(at: neighbor) == .hostileBaseTile && neighborIndex % kLayerSize != goalTileIndex {
+                        continue
+                    }
                     // A wall to break is entered straight and on foot, so
                     // that the tank can shoot it from the tile before.
                     guard let cost = world.movementCost(at: neighbor, inBoat: inBoat && neighborIsWater)
