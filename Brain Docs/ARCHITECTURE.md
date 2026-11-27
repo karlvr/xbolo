@@ -35,7 +35,18 @@ The brain has two layers:
 
 ### Base Collector brain
 
-`BaseCollectorBrain` captures bases. Its states are:
+`BaseCollectorBrain` captures bases. `BaseCollectorBrain.swift` holds its
+state machine, its goals and refuelling, and these files add the rest:
+
+| File | Purpose |
+|---|---|
+| `BaseCollectorBrain+Exploration.swift` | Explores the map in chunks of 16 × 16 tiles. |
+| `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
+| `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
+| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them and gets trees. |
+| `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
+
+Its states are:
 
 | State | Behaviour |
 |---|---|
