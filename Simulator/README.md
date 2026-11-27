@@ -104,16 +104,22 @@ Simulator/run-scenarios.py --compare results.json
 ## Duels
 
 `duel.py` plays a duel scenario between two robots in both directions and
-prints the deaths of each robot and the bases that each holds at the end:
+prints the deaths of each robot and the bases that each holds at the end.
+It also prints the mean difference per game between robot A and robot B of
+the bases at the end and of the bases held over the whole game, each with
+its standard error:
 
 ```bash
-Simulator/duel.py --a "path/to/new.xbolorobot" --b "path/to/old.xbolorobot" --seeds 32
+Simulator/duel.py --a "path/to/new.xbolorobot" --b "path/to/old.xbolorobot" --seeds 128
 ```
 
 The second player of a duel tends to hold more bases, so compare robots only
-in both directions. 64 duels give a difference of about 10 bases by chance,
-and a change can help against one robot and hurt against another, so try a
-change against more than one earlier robot.
+in both directions. The bases at the end of one duel vary much: in 64 duels
+the standard error of the difference is about 0.67 bases per game. The
+bases held over the game vary less: in 256 duels, 128 seeds in each
+direction, the standard error is about 0.18. A change can help against one
+robot and hurt against another, so try a change against more than one
+earlier robot. `--first-seed` gives other seeds for a second test.
 
 ## Output
 

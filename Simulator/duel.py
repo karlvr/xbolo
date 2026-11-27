@@ -7,12 +7,17 @@ hold more bases, so only a duel in both directions compares two robots
 fairly. The totals are the deaths of each robot and the bases that each
 holds at the end.
 
+The bases at the end of one duel vary much, so the tool also prints the
+mean difference per game between A and B of the bases that each held over
+the whole game, with its standard error.
+
 Usage:
   Simulator/duel.py --a PATH [--b PATH] [--scenario FILE] [--seeds N]
 """
 import argparse
 import concurrent.futures
 import json
+import math
 import os
 import subprocess
 import tempfile
@@ -27,8 +32,40 @@ def build_sim():
     return out.stdout.strip().splitlines()[-1]
 
 
+def held_difference(run_dir, ticks):
+    """Returns the mean over the game of the bases of the first player minus
+    those of the second, from the base events of a duel."""
+    owners = {}
+    last_tick = 0
+    area = 0.0
+    difference = 0
+    with open(os.path.join(run_dir, "events.jsonl")) as f:
+        for line in f:
+            event = json.loads(line)
+            if event["event"] != "base":
+                continue
+            area += difference * (event["tick"] - last_tick)
+            last_tick = event["tick"]
+            owners[event["base"]] = event["owner"]
+            difference = sum(1 for o in owners.values() if o == "friendly") \
+                - sum(1 for o in owners.values() if o == "hostile")
+    area += difference * max(ticks - last_tick, 0)
+    return area / ticks if ticks else 0.0
+
+
+def mean_and_error(values):
+    """Returns the mean of `values` and the standard error of the mean."""
+    n = len(values)
+    mean = sum(values) / n
+    if n < 2:
+        return mean, 0.0
+    variance = sum((v - mean) ** 2 for v in values) / (n - 1)
+    return mean, math.sqrt(variance / n)
+
+
 def run_one(sim, first, second, scenario, seed, run_dir):
-    """Plays one duel and returns (first deaths, first bases, second deaths, second bases)."""
+    """Plays one duel and returns (first deaths, first bases, second deaths,
+    second bases, held difference of the first player)."""
     os.makedirs(run_dir, exist_ok=True)
     command = [sim, "--scenario", scenario, "--seed", str(seed), "--out", run_dir, "--opponents", "1"]
     if first:
@@ -40,7 +77,8 @@ def run_one(sim, first, second, scenario, seed, run_dir):
         summary = json.load(f)
     with open(os.path.join(run_dir, "opponent-1.json")) as f:
         opponent = json.load(f)
-    return summary["deaths"], summary["bases"]["friendly"], opponent["deaths"], summary["bases"]["hostile"]
+    held = held_difference(run_dir, summary["ticks"])
+    return summary["deaths"], summary["bases"]["friendly"], opponent["deaths"], summary["bases"]["hostile"], held
 
 
 def main():
@@ -67,18 +105,27 @@ def main():
         return order, run_one(sim, first, second, args.scenario, seed, os.path.join(out_dir, f"{order}-{seed}"))
 
     totals = {"A": [0, 0], "B": [0, 0]}
+    end_differences = []
+    held_differences = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for order, (d1, b1, d2, b2) in pool.map(play, jobs):
+        for order, (d1, b1, d2, b2, held) in pool.map(play, jobs):
             a, b = ("A", "B") if order == "ab" else ("B", "A")
             totals[a][0] += d1
             totals[a][1] += b1
             totals[b][0] += d2
             totals[b][1] += b2
+            sign = 1 if order == "ab" else -1
+            end_differences.append(sign * (b1 - b2))
+            held_differences.append(sign * held)
 
     print(f"{len(jobs)} duels. Runs in {out_dir}")
     for name in ("A", "B"):
         deaths, bases = totals[name]
         print(f"{name}: {deaths} deaths, {bases} bases held at the end")
+    end_mean, end_error = mean_and_error(end_differences)
+    held_mean, held_error = mean_and_error(held_differences)
+    print(f"A minus B per game: {end_mean:+.2f} ± {end_error:.2f} bases at the end, "
+          f"{held_mean:+.2f} ± {held_error:.2f} bases held over the game")
 
 
 if __name__ == "__main__":
