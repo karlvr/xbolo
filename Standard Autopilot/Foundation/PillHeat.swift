@@ -55,4 +55,10 @@ struct PillHeatTracker {
     func fireInterval(of number: Int) -> Float {
         return intervals[number] ?? Self.calmInterval
     }
+
+    /// Returns the numbers of the pillboxes whose estimated fire interval is
+    /// shorter than `interval` ticks.
+    func pills(firingFasterThan interval: Float) -> Set<Int> {
+        return Set(intervals.filter { $0.value < interval }.keys)
+    }
 }

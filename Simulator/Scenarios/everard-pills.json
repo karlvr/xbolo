@@ -1,0 +1,11 @@
+{
+  "description": "Play Everard Island alone for 30 minutes: capture all 11 bases and at least 4 of its 16 neutral pillboxes with at most 5 deaths.",
+  "mapFile": "../../Shared/Resources/Everard Island.bmap",
+  "ticks": 90000,
+  "seeds": [1, 2, 3, 4],
+  "expect": {
+    "captures": 11,
+    "pillCaptures": 4,
+    "maxDeaths": 5
+  }
+}

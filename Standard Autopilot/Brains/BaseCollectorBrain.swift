@@ -127,6 +127,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var pillHeat = PillHeatTracker()
     /// The shells of the tank on this step.
     private var tankShells: Int32 = 0
+    /// The armour in each friendly base when the player last saw its
+    /// stocks, by base number. The status panel shows the stocks of the
+    /// nearest friendly base. A base refills slowly, so an empty base stays
+    /// nearly empty for a long time.
+    private var baseArmour: [Int: Int32] = [:]
+    /// The armour below which a base counts as empty.
+    private let emptyBaseArmour: Int32 = 5
 
 
     // How often to recalculate path (ticks)
@@ -169,10 +176,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         replanCounter += 1
         tankShells = gameState.tankshells
+        if gameState.nearestbase >= 0 {
+            baseArmour[Int(gameState.nearestbase)] = gameState.nearestbasearmour
+        }
 
         // Update world model
         world.update(from: gameState)
         pillHeat.update(pills: world.pills, tick: gameState.tick)
+        world.hotPills = pillHeat.pills(firingFasterThan: hotPillInterval)
 
         // Boat status changed — water costs flip, so force a replan
         let currentHasBoat = gameState.tankhasboat != 0
@@ -362,9 +373,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: false) {
             // A dead pillbox only needs the tank to drive over it.
             startPillAttack(pill)
-        } else if !(explorationExhaustedTick.map({ tickCount - $0 < reexploreInterval }) ?? false) {
-            // Explore the map to find more bases before the long fights with
-            // live pillboxes.
+        } else if world.unseenTargets > 0
+                    && !(explorationExhaustedTick.map({ tickCount - $0 < reexploreInterval }) ?? false) {
+            // Explore the map to find the bases and pillboxes that the player
+            // has not seen, before the long fights with live pillboxes.
             explorationExhaustedTick = nil
             transitionToExploring(tankTile: tankTile)
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) {
@@ -386,7 +398,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Waits safely when the brain has nothing to do: it refuels on a friendly
     /// base that no pillbox covers, or leaves pillbox range, or stops.
     private func park(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
-        if let base = world.nearestSafeFriendlyBase(to: tankTile) {
+        if let base = refuelBaseCandidate(near: tankTile) {
             refuelBase = base
             if tankTile == base.pos {
                 // Already parked on the base, which refuels the tank. Stay in
@@ -560,7 +572,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private func handleRetreating(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         guard let base = refuelBase else {
             // No friendly base known - scan for one
-            if let fb = world.nearestSafeFriendlyBase(to: tankTile) {
+            if let fb = refuelBaseCandidate(near: tankTile) {
                 refuelBase = fb
             } else {
                 // No friendly base at all - just keep fighting
@@ -574,8 +586,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         // Check if we've arrived
         // A base refuels a tank on its tile.
-        if tankTile == base.pos && distToBase < 0.8 {
+        if tankTile == base.pos && gameState.tankspeed < 1.0 {
             state = .refueling
+            return
+        }
+
+        // Near the base, brake in time to stop on it: a tank that slides
+        // past a base on the coast drowns.
+        if distToBase <= stoppingDistance(speed: gameState.tankspeed) + 2.0
+            && world.shellPathIsClear(from: gameState.tankposition, to: base.pos) {
+            let steer = steering.steerToward(target: base.pos.vec2f, gameState: gameState, stopAtTarget: true)
+            applySteeringToCmd(steer, cmd: cmd)
             return
         }
 
@@ -613,6 +634,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             if world.base(at: base.pos)?.ownership != .friendly {
                 // Base was captured from us!
                 state = .scanning
+                return
+            }
+
+            // When this base has no armour left, refuel on another one.
+            if emptyBases.contains(base.number) && gameState.tankarmor < Int32(kMaxArmor - 2),
+               let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases) {
+                NSLog("[Brain] Base at (%d, %d) is empty — refuelling at (%d, %d)",
+                      base.pos.x, base.pos.y, other.pos.x, other.pos.y)
+                refuelBase = other
+                currentPath = nil
+                replanCounter = replanInterval
+                state = .retreatingToRefuel
                 return
             }
         }
@@ -875,8 +908,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private let pillCeaseMaxDepth: Float = 1.5
     /// The shortest estimated fire interval, in ticks, at which the brain
     /// starts an attack on a live pillbox. A hot pillbox hits the tank many
-    /// times before the tank can fire, so the brain waits for it to cool.
+    /// times before the tank can fire, so the brain waits for it to cool. A
+    /// cooler pillbox gives more hits for the armour of one sortie, so with
+    /// few bases to refuel on, the brain waits longer.
     private let pillAttackMinInterval: Float = 60
+    /// The shortest interval when the tank can refuel on 2 or more bases.
+    private let pillAttackMinIntervalManyBases: Float = 30
+    /// The shortest interval for a sortie that can kill the pillbox.
+    private let pillFinishMinInterval: Float = 20
+    /// The fire interval, in ticks, below which a pillbox counts as hot for
+    /// the danger of paths.
+    private let hotPillInterval: Float = 50
     /// The armour and shells that the tank needs to start an attack on a live
     /// pillbox. With less, the brain refuels first.
     private let pillAttackMinArmour = 35
@@ -1060,10 +1102,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         let hasRefuelBase = world.nearestSafeFriendlyBase(to: tankTile) != nil
         let readyToFight = gameState.tankarmor >= Int32(pillAttackMinArmour)
             && gameState.tankshells >= Int32(pillAttackMinShells)
+        let refuelBases = world.friendlyBases.filter {
+            !emptyBases.contains($0.number) && world.pillsThreatening($0.pos).isEmpty
+        }.count
+        let minInterval = refuelBases >= 2 ? pillAttackMinIntervalManyBases : pillAttackMinInterval
         let candidates = world.pills.filter { pill in
             guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil else { return false }
             if pill.armorLevel == 0 { return true }
-            return includeLive && hasRefuelBase && readyToFight && pillHeat.fireInterval(of: pill.number) >= pillAttackMinInterval
+            guard includeLive && hasRefuelBase && readyToFight else { return false }
+            let interval = pillHeat.fireInterval(of: pill.number)
+            return interval >= minInterval
+                || (interval >= pillFinishMinInterval && pill.armorLevel <= expectedSortieHits(interval: interval))
         }
         func cost(_ pill: PillInfo) -> Float {
             if pill.armorLevel == 0 {
@@ -1076,6 +1125,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return pill.pos.floatDistance(to: tankTile) + 2.0 * Float(pill.armorLevel) + 40.0 * Float(covering)
         }
         return candidates.min(by: { cost($0) < cost($1) })
+    }
+
+    /// Returns about how many hits a sortie lands on a pillbox whose fire
+    /// interval is `interval` ticks at the start: about 8 on a calm pillbox,
+    /// and fewer on a hot one, because each hit halves the interval.
+    private func expectedSortieHits(interval: Float) -> Int {
+        return Int(2 * log2(max(interval, PillHeatTracker.hottestInterval) / PillHeatTracker.hottestInterval))
     }
 
     // MARK: - State Reset
@@ -1106,9 +1162,22 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         return needsFuel && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
     }
 
+    /// The numbers of the friendly bases that were nearly out of armour when
+    /// the player last saw their stocks.
+    private var emptyBases: Set<Int> {
+        Set(baseArmour.filter { $0.value < emptyBaseArmour }.keys)
+    }
+
+    /// Returns the nearest safe friendly base to refuel on: one with armour
+    /// if there is one, else the nearest safe friendly base.
+    private func refuelBaseCandidate(near tankTile: TilePos) -> BaseInfo? {
+        return world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases)
+            ?? world.nearestSafeFriendlyBase(to: tankTile)
+    }
+
     private func transitionToRetreat(tankTile: TilePos) {
         state = .retreatingToRefuel
-        refuelBase = world.nearestSafeFriendlyBase(to: tankTile)
+        refuelBase = refuelBaseCandidate(near: tankTile)
         currentPath = nil
         replanCounter = replanInterval // Force immediate replan
     }

@@ -82,6 +82,20 @@ class WorldModel {
     private(set) var hostileBases: [BaseInfo] = []
     private(set) var neutralBases: [BaseInfo] = []
     private(set) var hasBoat: Bool = false
+    /// The numbers of the pillboxes that fire much faster than a calm one,
+    /// because a tank hit them recently. Set this before the pathfinder
+    /// runs.
+    var hotPills: Set<Int> = [] {
+        didSet {
+            if hotPills != oldValue { dangerCache.removeAll(keepingCapacity: true) }
+        }
+    }
+    /// How much more a hot pillbox counts in `dangerCost` than a calm one.
+    static let hotPillDangerFactor: Float = 4.0
+    /// The number of bases and pillboxes whose tiles the player has not
+    /// seen. A pillbox that a tank carries does not count. While this is
+    /// more than 0, exploration can find more targets.
+    private(set) var unseenTargets = 0
     /// How much more the brain fears pillbox fire than at full armour: 1 at
     /// full armour (40), 4 at 10 armour and at most 8.
     private(set) var armourFactor: Float = 1
@@ -118,6 +132,8 @@ class WorldModel {
         // The lists in the game state give each base and pillbox that the
         // player has seen, with the owner as the status panels show it.
         let baseList = UnsafeBufferPointer(start: gameState.bases, count: Int(gameState.basescount))
+        let pillList = UnsafeBufferPointer(start: gameState.pills, count: Int(gameState.pillscount))
+        unseenTargets = baseList.filter { $0.x < 0 }.count + pillList.filter { $0.x < 0 && !$0.carried }.count
         for (number, base) in baseList.enumerated() where base.x >= 0 {
             let ownership: BaseInfo.Ownership = base.friendly ? .friendly : (base.owner < 0 ? .neutral : .hostile)
             let info = BaseInfo(number: number, pos: TilePos(x: Int(base.x), y: Int(base.y)), ownership: ownership)
@@ -128,7 +144,6 @@ class WorldModel {
             case .neutral: neutralBases.append(info)
             }
         }
-        let pillList = UnsafeBufferPointer(start: gameState.pills, count: Int(gameState.pillscount))
         for (number, pill) in pillList.enumerated() where pill.x >= 0 {
             pills.append(PillInfo(number: number, pos: TilePos(x: Int(pill.x), y: Int(pill.y)),
                                   ownership: pill.friendly ? .friendly : .hostile, armorLevel: Int(pill.armour)))
@@ -278,8 +293,9 @@ class WorldModel {
     /// Find the nearest friendly base that isn't under fire from hostile pillboxes.
     /// Checks line-of-sight so a pillbox behind a wall doesn't count as a threat.
     /// Falls back to nearest if all are threatened.
-    func nearestSafeFriendlyBase(to pos: TilePos) -> BaseInfo? {
-        let safeBases = friendlyBases.filter { pillsThreatening($0.pos).isEmpty }
+    /// Bases whose numbers are in `excluding` do not count.
+    func nearestSafeFriendlyBase(to pos: TilePos, excluding: Set<Int> = []) -> BaseInfo? {
+        let safeBases = friendlyBases.filter { !excluding.contains($0.number) && pillsThreatening($0.pos).isEmpty }
         return safeBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
     }
 
@@ -323,12 +339,14 @@ class WorldModel {
             return cached
         }
         // On a boat, one hit sinks the boat, and the tank drowns in deep water.
-        // On land, a damaged tank fears each hit more.
-        let weight: Float = (hasBoat && isWaterTile(at: pos)) ? 20.0 : 2.0 * armourFactor
+        // On land, a damaged tank fears each hit much more: it has fewer hits
+        // left, and a hit costs it more of them.
+        let weight: Float = (hasBoat && isWaterTile(at: pos)) ? 20.0 : 2.0 * armourFactor * armourFactor
         var total: Float = 0
         for pill in pillsThreatening(pos) {
             let dist = pill.pos.floatDistance(to: pos)
-            total += weight * (1.0 - dist / (Self.pillRange + 1.0))
+            let heat = hotPills.contains(pill.number) ? Self.hotPillDangerFactor : 1.0
+            total += weight * heat * (1.0 - dist / (Self.pillRange + 1.0))
         }
         dangerCache[pos] = total
         return total
