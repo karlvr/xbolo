@@ -14,6 +14,7 @@
 // both define the tile names.
 #import "GSRobot.h"
 #import "SimImage.h"
+#import "SimScenario.h"
 #include "bolo.h"
 #include "client.h"
 #include "server.h"
@@ -34,6 +35,7 @@
 // The settings of one simulator run, from the command line.
 typedef struct {
     const char *mapPath;
+    const char *scenarioPath;
     const char *robotPath;
     const char *outDir;
     const char *playerName;
@@ -46,11 +48,13 @@ typedef struct {
 static void SimUsage(void)
 {
     fprintf(stderr,
-            "usage: xbolo-sim --map FILE [options]\n"
+            "usage: xbolo-sim (--map FILE | --scenario FILE) [options]\n"
             "  --map FILE        the map to play (.bmap)\n"
+            "  --scenario FILE   a scenario (.json) with a map, a time limit and expectations\n"
             "  --robot PATH      the robot bundle (default: Standard Autopilot.xbolorobot next to this tool)\n"
             "  --seed N          the random seed (default 1)\n"
-            "  --ticks N         the number of game ticks to run, 50 per second (default 30000)\n"
+            "  --ticks N         the number of game ticks to run, 50 per second (default: the\n"
+            "                    scenario's ticks, or 30000)\n"
             "  --out DIR         write trace.jsonl, events.jsonl, summary.json and robot.log to DIR\n"
             "  --trace-every N   write every Nth tick to the trace (default 1)\n"
             "  --frames N        write a picture around the tank every N ticks to DIR/frames\n"
@@ -59,11 +63,12 @@ static void SimUsage(void)
 
 static SimOptions SimParseOptions(int argc, const char *argv[])
 {
-    SimOptions o = { NULL, NULL, NULL, "Robot", 1, 30000, 1, 0 };
+    SimOptions o = { NULL, NULL, NULL, NULL, "Robot", 1, 0, 1, 0 };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
         if (strcmp(a, "--map") == 0 && v) { o.mapPath = v; i++; }
+        else if (strcmp(a, "--scenario") == 0 && v) { o.scenarioPath = v; i++; }
         else if (strcmp(a, "--robot") == 0 && v) { o.robotPath = v; i++; }
         else if (strcmp(a, "--seed") == 0 && v) { o.seed = (uint32_t)strtoul(v, NULL, 10); i++; }
         else if (strcmp(a, "--ticks") == 0 && v) { o.ticks = atoi(v); i++; }
@@ -73,13 +78,17 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
         else if (strcmp(a, "--frames") == 0 && v) { o.framesEvery = MAX(0, atoi(v)); i++; }
         else { SimUsage(); exit(2); }
     }
-    if (!o.mapPath) { SimUsage(); exit(2); }
+    if (!o.mapPath == !o.scenarioPath) { SimUsage(); exit(2); }
     return o;
 }
 
+// The original stderr, for the simulator's own errors, when the robot's log
+// goes to a file.
+static FILE *gErrors;
+
 static void SimFail(const char *what)
 {
-    fprintf(stderr, "xbolo-sim: %s failed: %s\n", what, strerror(errno));
+    fprintf(gErrors ?: stderr, "xbolo-sim: %s failed: %s\n", what, strerror(errno));
     exit(1);
 }
 
@@ -238,7 +247,7 @@ static void SimPollClient(void)
         int status = clientpollio(&zero);
         if (status == -1) SimFail("clientpollio");
         if (status != kClientIORunning) {
-            fprintf(stderr, "xbolo-sim: the client stopped (%d)\n", status);
+            fprintf(gErrors ?: stderr, "xbolo-sim: the client stopped (%d)\n", status);
             exit(1);
         }
     } while (SimReadable(gClientFds) && ++passes < 64);
@@ -371,7 +380,8 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
     m->lastAlive = alive;
 }
 
-static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, double wallSeconds)
+static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, double wallSeconds,
+                            SimScenario *scenario, NSArray<NSString *> *failures)
 {
     int friendly = 0, hostile = 0, neutral = 0;
     lockclient();
@@ -386,8 +396,19 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
     int kills = client.kills;
     unlockclient();
 
-    fprintf(f, "{\n  \"map\": ");
-    SimWriteJSONString(f, o->mapPath);
+    fprintf(f, "{\n");
+    if (scenario) {
+        fprintf(f, "  \"scenario\": ");
+        SimWriteJSONString(f, scenario.name.UTF8String);
+        fprintf(f, ",\n  \"passed\": %s,\n  \"failures\": [", failures.count ? "false" : "true");
+        for (NSUInteger i = 0; i < failures.count; i++) {
+            if (i) fputs(", ", f);
+            SimWriteJSONString(f, failures[i].UTF8String);
+        }
+        fprintf(f, "],\n");
+    }
+    fprintf(f, "  \"map\": ");
+    SimWriteJSONString(f, o->mapPath ?: o->scenarioPath);
     fprintf(f, ",\n  \"robot\": ");
     SimWriteJSONString(f, o->robotPath ? o->robotPath : "Standard Autopilot");
     fprintf(f, ",\n  \"seed\": %u,\n  \"ticks\": %d,\n  \"gameSeconds\": %.1f,\n", o->seed, gTick, gTick / (double)TICKSPERSEC);
@@ -485,6 +506,7 @@ int main(int argc, const char *argv[])
         if (o.outDir) {
             mkdir(o.outDir, 0755);
             // The robot logs with NSLog, which writes to stderr.
+            gErrors = fdopen(dup(STDERR_FILENO), "w");
             char path[PATH_MAX];
             snprintf(path, sizeof(path), "%s/robot.log", o.outDir);
             if (!freopen(path, "w", stderr)) SimFail("robot.log");
@@ -502,8 +524,23 @@ int main(int argc, const char *argv[])
         gServerFds[0] = cntl[0]; gServerFds[1] = dgram[0];
         gClientFds[0] = cntl[1]; gClientFds[1] = dgram[1];
 
-        NSData *map = [NSData dataWithContentsOfFile: @(o.mapPath)];
-        if (!map) SimFail(o.mapPath);
+        SimScenario *scenario = nil;
+        NSData *map = nil;
+        if (o.scenarioPath) {
+            NSError *scenarioError = nil;
+            scenario = [SimScenario scenarioWithContentsOfFile: @(o.scenarioPath) error: &scenarioError];
+            if (!scenario) {
+                fprintf(stdout, "xbolo-sim: %s\n", scenarioError.localizedDescription.UTF8String);
+                return 1;
+            }
+            map = scenario.mapData;
+            if (o.ticks <= 0) o.ticks = scenario.ticks;
+        }
+        else {
+            map = [NSData dataWithContentsOfFile: @(o.mapPath)];
+            if (!map) SimFail(o.mapPath);
+        }
+        if (o.ticks <= 0) o.ticks = 30000;
         struct Domination domination = { kOpenGame, 0 };
         if (setupserverlocal(dgram[0], 0, map.bytes, map.length, NULL, 0, 0, 0, kDominationGameType, &domination)) SimFail("setupserverlocal");
         if (serveraddlocalplayer(cntl[0])) SimFail("serveraddlocalplayer");
@@ -573,11 +610,26 @@ int main(int argc, const char *argv[])
         if (gTrace) fclose(gTrace);
         if (gEvents) fclose(gEvents);
         SimWriteMap(&o, &metrics);
+        NSMutableArray<NSNumber *> *captureTicks = [NSMutableArray array];
+        for (int i = 0; i < gCaptureCount; i++) [captureTicks addObject: @(gCaptureTicks[i])];
+        lockclient();
+        int deaths = client.deaths - metrics.deathsAtStart;
+        unlockclient();
+        NSArray<NSString *> *failures = scenario ? [scenario failuresForCaptureTicks: captureTicks deaths: deaths] : @[];
+
         FILE *summary = SimOpen(&o, "summary.json");
-        SimWriteSummary(summary ?: stdout, &o, &metrics, wallSeconds);
         if (summary) {
+            SimWriteSummary(summary, &o, &metrics, wallSeconds, scenario, failures);
             fclose(summary);
-            SimWriteSummary(stdout, &o, &metrics, wallSeconds);
+        }
+        if (scenario) {
+            printf("RESULT %s seed=%u %s captures=%d firstCapture=%d deaths=%d stalled=%d obstructed=%d distance=%.1f%s%s\n",
+                   scenario.name.UTF8String, o.seed, failures.count ? "FAIL" : "PASS", gCaptureCount,
+                   gCaptureCount ? gCaptureTicks[0] : -1, deaths, metrics.stalledTicks, metrics.obstructedTicks,
+                   metrics.distance, failures.count ? " - " : "", [failures componentsJoinedByString: @"; "].UTF8String);
+        }
+        else {
+            SimWriteSummary(stdout, &o, &metrics, wallSeconds, nil, failures);
         }
     }
     return 0;

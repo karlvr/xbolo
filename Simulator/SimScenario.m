@@ -1,0 +1,166 @@
+//
+//  SimScenario.m
+//  XBolo Sim
+//
+
+#import "SimScenario.h"
+#include "bmap.h"
+#include "terrain.h"
+
+@implementation SimScenario {
+    // The expectations, or -1 when the scenario does not give one.
+    int _expectedCaptures;
+    int _maxCaptureTick;
+    int _maxDeaths;
+}
+
+static NSError *SimScenarioError(NSString *path, NSString *message)
+{
+    return [NSError errorWithDomain: @"SimScenario" code: 1
+                           userInfo: @{ NSLocalizedDescriptionKey: [NSString stringWithFormat: @"%@: %@", path, message] }];
+}
+
+static int SimInt(id value, int fallback)
+{
+    return [value respondsToSelector: @selector(intValue)] ? [value intValue] : fallback;
+}
+
+// Converts a text map to the .bmap format. Returns nil with an error for an
+// unknown character or a map that does not fit. saveMap() takes terrain
+// values from terrain.h, not tiles.
+static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int originY, int startDir, NSString *path, NSError **error)
+{
+    static GSTile terrain[WIDTH][WIDTH];
+    for (int y = 0; y < WIDTH; y++)
+        for (int x = 0; x < WIDTH; x++)
+            terrain[y][x] = defaultTile(x, y) == kSeaTile ? kSeaTerrain : kMinedSeaTerrain;
+
+    struct BMAP_PillInfo pills[MAX_PILLS];
+    struct BMAP_BaseInfo bases[MAX_BASES];
+    struct BMAP_StartInfo starts[MAX_STARTS];
+    int npills = 0, nbases = 0, nstarts = 0;
+
+    for (NSUInteger row = 0; row < rows.count; row++) {
+        NSString *line = rows[row];
+        for (NSUInteger column = 0; column < line.length; column++) {
+            int x = originX + (int)column, y = originY + (int)row;
+            if (x < X_MIN_MINE || x > X_MAX_MINE || y < Y_MIN_MINE || y > Y_MAX_MINE) {
+                if (error) *error = SimScenarioError(path, @"the map does not fit inside the mine border");
+                return nil;
+            }
+            unichar c = [line characterAtIndex: column];
+            int t;
+            switch (c) {
+                case '#': t = kWallTerrain; break;
+                case '=': t = kRoadTerrain; break;
+                case '.': t = kGrassTerrain0; break;
+                case 'T': t = kForestTerrain; break;
+                case '~': t = kRiverTerrain; break;
+                case '%': t = kSwampTerrain0; break;
+                case 'o': t = kCraterTerrain; break;
+                case ':': t = kRubbleTerrain0; break;
+                case ' ': case '-': t = kSeaTerrain; break;
+                case 'b': t = kBoatTerrain; break;
+                case 'm': t = kMinedGrassTerrain; break;
+                case 'B': case 'H':
+                    if (nbases == MAX_BASES) { if (error) *error = SimScenarioError(path, @"too many bases"); return nil; }
+                    // A hostile base belongs to a player who is not in the game.
+                    bases[nbases++] = (struct BMAP_BaseInfo){ x, y, c == 'H' ? 1 : NEUTRAL, MAX_BASE_ARMOUR, MAX_BASE_SHELLS, MAX_BASE_MINES };
+                    t = kRoadTerrain;
+                    break;
+                case 'P':
+                    if (npills == MAX_PILLS) { if (error) *error = SimScenarioError(path, @"too many pills"); return nil; }
+                    pills[npills++] = (struct BMAP_PillInfo){ x, y, NEUTRAL, MAX_PILL_ARMOUR, MAX_PILL_SPEED };
+                    t = kGrassTerrain0;
+                    break;
+                case 'S': case 's':
+                    if (nstarts == MAX_STARTS) { if (error) *error = SimScenarioError(path, @"too many starts"); return nil; }
+                    starts[nstarts++] = (struct BMAP_StartInfo){ x, y, startDir };
+                    t = c == 'S' ? kGrassTerrain0 : kSeaTerrain;
+                    break;
+                default:
+                    if (error) *error = SimScenarioError(path, [NSString stringWithFormat: @"unknown map character '%C' at row %lu", c, (unsigned long)row + 1]);
+                    return nil;
+            }
+            terrain[y][x] = t;
+        }
+    }
+    if (nstarts == 0) {
+        if (error) *error = SimScenarioError(path, @"the map has no start (S or s)");
+        return nil;
+    }
+
+    struct BMAP_Preamble preamble;
+    memcpy(preamble.ident, MAP_FILE_IDENT, MAP_FILE_IDENT_LEN);
+    preamble.version = CURRENT_MAP_VERSION;
+    preamble.npills = npills;
+    preamble.nbases = nbases;
+    preamble.nstarts = nstarts;
+    void *data = NULL;
+    ssize_t size = saveMap(&data, &preamble, pills, bases, starts, terrain);
+    if (size < 0 || !data) {
+        if (error) *error = SimScenarioError(path, @"saveMap failed");
+        return nil;
+    }
+    return [NSData dataWithBytesNoCopy: data length: (NSUInteger)size freeWhenDone: YES];
+}
+
++ (nullable instancetype)scenarioWithContentsOfFile:(NSString *)path error:(NSError **)error
+{
+    NSData *json = [NSData dataWithContentsOfFile: path options: 0 error: error];
+    if (!json) return nil;
+    NSDictionary *d = [NSJSONSerialization JSONObjectWithData: json options: 0 error: error];
+    if (![d isKindOfClass: [NSDictionary class]]) {
+        if (error && !*error) *error = SimScenarioError(path, @"the file is not a JSON object");
+        return nil;
+    }
+
+    SimScenario *s = [SimScenario new];
+    s->_name = path.lastPathComponent.stringByDeletingPathExtension;
+    s->_summary = [d[@"description"] isKindOfClass: [NSString class]] ? d[@"description"] : @"";
+    s->_ticks = SimInt(d[@"ticks"], 0);
+    NSArray *seeds = [d[@"seeds"] isKindOfClass: [NSArray class]] ? d[@"seeds"] : nil;
+    s->_seeds = seeds.count ? seeds : @[ @1 ];
+
+    NSDictionary *expect = [d[@"expect"] isKindOfClass: [NSDictionary class]] ? d[@"expect"] : @{};
+    s->_expectedCaptures = SimInt(expect[@"captures"], -1);
+    s->_maxCaptureTick = SimInt(expect[@"maxCaptureTick"], -1);
+    s->_maxDeaths = SimInt(expect[@"maxDeaths"], -1);
+
+    if ([d[@"mapFile"] isKindOfClass: [NSString class]]) {
+        NSString *mapPath = [path.stringByDeletingLastPathComponent stringByAppendingPathComponent: d[@"mapFile"]];
+        s->_mapData = [NSData dataWithContentsOfFile: mapPath options: 0 error: error];
+        if (!s->_mapData) return nil;
+    }
+    else if ([d[@"map"] isKindOfClass: [NSArray class]]) {
+        NSArray *origin = [d[@"origin"] isKindOfClass: [NSArray class]] ? d[@"origin"] : @[ @100, @100 ];
+        s->_mapData = SimMapFromText(d[@"map"], SimInt(origin[0], 100), SimInt(origin[1], 100),
+                                     SimInt(d[@"startDir"], 0), path, error);
+        if (!s->_mapData) return nil;
+    }
+    else {
+        if (error) *error = SimScenarioError(path, @"the scenario needs map or mapFile");
+        return nil;
+    }
+    return s;
+}
+
+- (NSArray<NSString *> *)failuresForCaptureTicks:(NSArray<NSNumber *> *)captureTicks deaths:(int)deaths
+{
+    NSMutableArray<NSString *> *failures = [NSMutableArray array];
+    if (_expectedCaptures >= 0 && (int)captureTicks.count < _expectedCaptures) {
+        [failures addObject: [NSString stringWithFormat: @"captured %lu of %d bases", (unsigned long)captureTicks.count, _expectedCaptures]];
+    }
+    if (_maxCaptureTick >= 0 && _expectedCaptures > 0 && (int)captureTicks.count >= _expectedCaptures) {
+        int tick = captureTicks[_expectedCaptures - 1].intValue;
+        if (tick > _maxCaptureTick) {
+            [failures addObject: [NSString stringWithFormat: @"capture %d at tick %d, after %d", _expectedCaptures, tick, _maxCaptureTick]];
+        }
+    }
+    if (_maxDeaths >= 0 && deaths > _maxDeaths) {
+        [failures addObject: [NSString stringWithFormat: @"%d deaths, more than %d", deaths, _maxDeaths]];
+    }
+    return failures;
+}
+
+@end

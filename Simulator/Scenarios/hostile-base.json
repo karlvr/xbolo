@@ -1,0 +1,15 @@
+{
+  "description": "Shoot a hostile base until it has no armour, then drive onto it to capture it.",
+  "startDir": 0,
+  "ticks": 6000,
+  "expect": {"captures": 1, "maxCaptureTick": 4000, "maxDeaths": 0},
+  "map": [
+    "........................",
+    ".S......................",
+    "........................",
+    "........................",
+    "..................H.....",
+    "........................",
+    "........................"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Follow a road corridor one tile wide between walls, with four right-angle turns, to a neutral base.",
+  "startDir": 0,
+  "ticks": 2500,
+  "expect": {"captures": 1, "maxCaptureTick": 1300, "maxDeaths": 0},
+  "map": [
+    "######################",
+    "#S=====###############",
+    "######=###############",
+    "######=###############",
+    "######======##########",
+    "###########=##########",
+    "###########=##########",
+    "###########=======B###",
+    "######################"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "description": "Drive east along a road, turn around the end of a wall and drive back west to a neutral base.",
+  "startDir": 0,
+  "ticks": 2500,
+  "expect": {"captures": 1, "maxCaptureTick": 1100, "maxDeaths": 0},
+  "map": [
+    "........................",
+    ".S====================..",
+    "######################..",
+    ".B====================..",
+    "........................"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Choose between a short way through forest and a longer road around it to reach a neutral base.",
+  "startDir": 0,
+  "ticks": 3000,
+  "expect": {"captures": 1, "maxCaptureTick": 1200, "maxDeaths": 0},
+  "map": [
+    "..............................",
+    ".=============================",
+    ".=...........................=",
+    ".=..........TTTTTTT..........=",
+    ".S..........TTTTTTT.........B=",
+    ".=..........TTTTTTT..........=",
+    ".=...........................=",
+    ".=============================",
+    ".............................."
+  ]
+}

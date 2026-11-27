@@ -31,6 +31,39 @@ xbolo-sim --map "Shared/Resources/Everard Island.bmap" --seed 1 --ticks 30000 --
 | `--frames N` | Write a picture of the 40 × 40 tiles around the tank every N ticks to `frames/`. |
 | `--name NAME` | The player name. The default is Robot. |
 
+## Scenarios
+
+A scenario is a JSON file in `Scenarios/` with a map, a number of ticks, the
+seeds to run and the results to expect. The map is either a `.bmap` file
+(`mapFile`) or a small text map (`map`), with one character per tile:
+
+| Character | Tile | Character | Tile |
+|---|---|---|---|
+| `#` | wall | `-` or space | sea |
+| `=` | road | `b` | boat |
+| `.` | grass | `m` | mined grass |
+| `T` | forest | `B` | neutral base |
+| `~` | river | `H` | hostile base |
+| `%` | swamp | `P` | neutral pill |
+| `o` | crater | `S` | start on grass |
+| `:` | rubble | `s` | start at sea |
+
+`origin` places the top left character on the map (the default is 100, 100),
+and `startDir` is the start direction, 0 to 15 (0 is east, 4 is north).
+`expect` can give `captures`, `maxCaptureTick` and `maxDeaths`.
+
+```bash
+xbolo-sim --scenario Simulator/Scenarios/corridor-turns.json --out runs/corridor
+```
+
+With `--scenario`, the tool checks the expectations and prints one `RESULT`
+line. `run-scenarios.py` runs all scenarios in parallel and prints a table:
+
+```bash
+Simulator/run-scenarios.py --save results.json
+Simulator/run-scenarios.py --compare results.json
+```
+
 ## Output
 
 - `summary.json`: the bases at the end, the captures and their ticks, deaths,

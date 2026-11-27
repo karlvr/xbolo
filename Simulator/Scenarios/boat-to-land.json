@@ -1,0 +1,19 @@
+{
+  "description": "Start at sea in a boat, sail up a river and capture a neutral base next to the river.",
+  "startDir": 4,
+  "ticks": 2500,
+  "expect": {"captures": 1, "maxCaptureTick": 1000, "maxDeaths": 0},
+  "map": [
+    "..............",
+    "......B.......",
+    "......~.......",
+    "......~.......",
+    "......~.......",
+    "......~.......",
+    ".....~~.......",
+    "......~.......",
+    "--------------",
+    "--------------",
+    "------s-------"
+  ]
+}

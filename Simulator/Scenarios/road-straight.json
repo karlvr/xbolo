@@ -1,0 +1,11 @@
+{
+  "description": "Drive 23 tiles east along a straight road and capture a neutral base.",
+  "startDir": 0,
+  "ticks": 1500,
+  "expect": { "captures": 1, "maxCaptureTick": 700, "maxDeaths": 0 },
+  "map": [
+    "...........................",
+    "..S=====================B..",
+    "..........................."
+  ]
+}
