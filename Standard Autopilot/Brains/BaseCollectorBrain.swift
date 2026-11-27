@@ -534,12 +534,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         let distToTarget = distance(gameState.tankposition, target.pos.vec2f)
 
-        // Position ourselves at firing range (not too close to the base)
+        // Stop within firing range. A tank cannot drive backwards, so a tank
+        // nearer than that stays and fires: a hostile base stops the shell
+        // even when the tank is next to it.
         let idealRange: Float = 4.0
-        if distToTarget < idealRange - 1.0 {
-            // Too close, back up a bit
-            cmd.decelerate = true
-        } else if distToTarget > idealRange + 1.5 {
+        if distToTarget > idealRange + 1.5 {
             // Too far, move closer
             let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState)
             applySteeringToCmd(steer, cmd: cmd)
@@ -561,8 +560,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.decelerate = true
         }
 
-        // Aim and fire at the base
-        let aimResult = aiming.aimAtStationary(target: target.pos.vec2f, gameState: gameState)
+        // Aim and fire at the base. A hostile base with armour stops shells.
+        let aimResult = aiming.aimAtSolid(tile: target.pos, gameState: gameState)
         cmd.gunup = aimResult.gunup
         cmd.gundown = aimResult.gundown
         cmd.fire = aimResult.fire
