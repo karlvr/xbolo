@@ -37,6 +37,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var pathfinder: Pathfinder!
     private let steering = SteeringController()
     private let aiming = AimingController()
+    private let dodger = ShellDodger()
 
     // State
     private var state: BrainState = .scanning {
@@ -183,14 +184,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.decelerate = true
         }
 
-        // Dodge incoming shells — but not if we're hidden in deep forest.
-        // The tank is only truly hidden when ALL 8 neighboring tiles are also
-        // forest. Edge forest tiles are still visible to pillboxes.
-        let inDeepForest = world.isDeepForest(at: tankTile)
-        let nearHostilePill = (world.nearestHostilePillDistance(to: tankTile) ?? .infinity) <= 2.0
-        if !inDeepForest || nearHostilePill {
-            applyShellDodging(cmd: cmd, gameState: gameState)
-        }
+        // Change speed when a shell will hit the tank.
+        applyShellDodging(cmd: cmd, gameState: gameState)
 
 //        NSLog("[Cmd] accel=%d decel=%d left=%d right=%d",
 //              cmd.accelerate ? 1 : 0, cmd.decelerate ? 1 : 0,
@@ -774,54 +769,20 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     // MARK: - Shell Dodging
 
+    /// Changes the speed when a shell will hit the tank, and keeps the turn
+    /// commands of the steering.
     private func applyShellDodging(cmd: GSRobotCommandState, gameState: GSRobotGameState) {
-        let shells = UnsafeBufferPointer(start: gameState.shells, count: Int(gameState.shellscount))
-        let tankPos = gameState.tankposition
-
-        // Find the most threatening shell (closest that's heading toward us)
-        var bestShell: Shell?
-        var bestDist: Float = .infinity
-
-        for shell in shells {
-            let shellDist = distance(tankPos, shell.position)
-            if shellDist > 6.0 { continue } // Shells travel at 7 tiles/sec
-
-            // Check if shell is heading roughly toward us
-            let shellToTank = angleTo(from: shell.position, to: tankPos)
-            let angleDiff = abs(normalizeAngle(shellToTank - shell.direction))
-
-            // Tighter angle check at longer range, wider at close range
-            let angleThreshold: Float = shellDist < 2.0 ? .pi / 3 : .pi / 6
-            if angleDiff < angleThreshold && shellDist < bestDist {
-                bestDist = shellDist
-                bestShell = shell
-            }
-        }
-
-        guard let shell = bestShell else { return }
-
-        // Dodge perpendicular to the shell's direction.
-        // REPLACE all steering to avoid conflicting commands.
-        cmd.accelerate = false
-        cmd.decelerate = false
-        cmd.left = false
-        cmd.right = false
-
-        let perpAngle = shell.direction + .pi / 2
-        let dodgeX = cosf(perpAngle)
-        let dodgeY = -sinf(perpAngle)
-        let offsetX = tankPos.x - shell.position.x
-        let offsetY = tankPos.y - shell.position.y
-
-        // Dot product to see which side we're on — dodge away
-        let dot = offsetX * dodgeX + offsetY * dodgeY
-
-        if dot >= 0 {
-            cmd.left = true
+        let current: ShellDodger.SpeedChange
+        if cmd.accelerate && !cmd.decelerate {
+            current = .accelerate
+        } else if cmd.decelerate && !cmd.accelerate {
+            current = .brake
         } else {
-            cmd.right = true
+            current = .keep
         }
-        cmd.accelerate = true
+        guard let change = dodger.dodge(gameState: gameState, current: current) else { return }
+        cmd.accelerate = change == .accelerate
+        cmd.decelerate = change == .brake
     }
 
     // MARK: - Helpers
