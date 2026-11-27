@@ -15,6 +15,7 @@
 
 #include <stdint.h>
 #include <netinet/in.h>
+#include <sys/time.h>
 
 /** the number of received chat messages that the client keeps */
 #define MAXCHATHISTORY (32)
@@ -371,6 +372,23 @@ int startclient(const char *hostname, uint16_t tcpport, const char playername[],
 
 /** call to stop running client */
 int stopclient(void);
+
+/** results of clientpollio() */
+enum {
+  kClientIORunning = 0,   /**< the game goes on */
+  kClientIOStopped,       /**< the main thread asked the client to stop */
+  kClientIODisconnected,  /**< the connection to the server ended */
+};
+
+/**
+ * Waits up to timeout for I/O on the client sockets and handles the I/O that
+ * is ready. Returns one of the kClientIO values, or -1 on error. The client
+ * is unlocked on return.
+ */
+int clientpollio(struct timeval *timeout);
+
+/** runs one game tick of the client; returns 0, or -1 on error */
+int clienttick(void);
 
 /* used to lock struct Client client for reading */
 int lockclient(void);

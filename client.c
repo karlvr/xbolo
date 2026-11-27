@@ -991,6 +991,140 @@ ERRHANDLER(nfds, -1)
 END
 }
 
+int clientpollio(struct timeval *timeout) {
+  int nfds;
+  fd_set readfds;
+  fd_set writefds;
+  int status = kClientIORunning;
+  int gotlock = 0;
+
+TRY
+  if ((nfds = selectclient(&readfds, &writefds, timeout)) == -1) LOGFAIL(errno)
+
+  /* time to quit */
+  if (FD_ISSET(client.mainpipe[0], &readfds)) {
+    status = kClientIOStopped;
+    SUCCESS
+  }
+
+  /* we have i/o */
+  if (nfds > 0) {
+    if (FD_ISSET(client.dgramsock, &readfds)) {
+      /* process dgram packets */
+      if (lockclient()) LOGFAIL(errno)
+      gotlock = 1;
+
+      if (dgramclient()) LOGFAIL(errno)
+
+      if (unlockclient()) LOGFAIL(errno)
+      gotlock = 0;
+    }
+
+    if (FD_ISSET(client.cntlsock, &readfds)) {
+      ssize_t r;
+
+      if ((r = recvbuf(&client.recvbuf, client.cntlsock)) == -1) {
+        if (errno == ECONNRESET) {
+          CLEARERRLOG
+          /* process remaining buf and disconnect */
+          if (lockclient()) LOGFAIL(errno)
+          gotlock = 1;
+
+          if (recvclient()) {
+            if (errno != EAGAIN) {
+              LOGFAIL(errno)
+            }
+            else {
+              CLEARERRLOG
+            }
+          }
+          if (printmessage(MSGGAME, "disconnected")) LOGFAIL(errno)
+
+          status = kClientIODisconnected;
+          SUCCESS
+        }
+        else {
+          LOGFAIL(errno)
+        }
+      }
+      else if (r == 0) {  /* socket closed. */
+        /* process remaining buf and disconnect */
+        if (lockclient()) LOGFAIL(errno)
+        gotlock = 1;
+
+        if (recvclient()) {
+          if (errno != EAGAIN) {
+            LOGFAIL(errno)
+          }
+          else {
+            CLEARERRLOG
+          }
+        }
+        if (printmessage(MSGGAME, "disconnected")) LOGFAIL(errno)
+
+        status = kClientIODisconnected;
+        SUCCESS
+      }
+      else {
+        /* process buf */
+        if (lockclient()) LOGFAIL(errno)
+        gotlock = 1;
+
+        if (recvclient()) {  /* returns errno of EAGAIN until exit, disconnected, kick or ban received for this player */
+          if (errno != EAGAIN) {
+            LOGFAIL(errno)
+          }
+          else {
+            CLEARERRLOG
+          }
+        }
+        else {  /* player has exited, disconnected, kicked or banned */
+          if (printmessage(MSGGAME, "disconnected")) LOGFAIL(errno)
+
+          status = kClientIODisconnected;
+          SUCCESS
+        }
+
+        if (unlockclient()) LOGFAIL(errno)
+        gotlock = 0;
+      }
+    }
+
+    if (FD_ISSET(client.cntlsock, &writefds)) {
+      if (sendbuf(&client.sendbuf, client.cntlsock) == -1) LOGFAIL(errno)
+    }
+  }
+
+CLEANUP
+  if (gotlock) {
+    unlockclient();
+  }
+
+ERRHANDLER(status, -1)
+END
+}
+
+int clienttick() {
+  int gotlock = 0;
+
+TRY
+  if (lockclient()) LOGFAIL(errno)
+  gotlock = 1;
+
+  if (runclient()) LOGFAIL(errno)
+
+  if (unlockclient()) LOGFAIL(errno)
+  gotlock = 0;
+
+CLEANUP
+  if (gotlock) {
+    unlockclient();
+  }
+
+ERRHANDLER(0, -1)
+END
+}
+
 void *clientmainthread(void *arg) {
   int i;
   uint64_t currenttime;
@@ -1033,114 +1167,21 @@ TRY
   /* main loop */
   for (;;) {
     if ((currenttime = getcurrenttime()) < nexttick) {
-      int nfds;
-      fd_set readfds;
-      fd_set writefds;
       struct timeval timeout;
+      int status;
 
       timeout.tv_sec = 0;
       timeout.tv_usec = (int)((nexttick - currenttime)/1000);
 
-      if ((nfds = selectclient(&readfds, &writefds, &timeout)) == -1) LOGFAIL(errno)
+      if ((status = clientpollio(&timeout)) == -1) LOGFAIL(errno)
 
-      /* time to quit */
-      if (FD_ISSET(client.mainpipe[0], &readfds)) {
+      /* time to quit, or disconnected */
+      if (status != kClientIORunning) {
         break;
-      }
-
-      /* we have i/o */
-      if (nfds > 0) {
-        if (FD_ISSET(client.dgramsock, &readfds)) {
-          /* process dgram packets */
-          if (lockclient()) LOGFAIL(errno)
-          gotlock = 1;
-
-          if (dgramclient()) LOGFAIL(errno)
-
-          if (unlockclient()) LOGFAIL(errno)
-          gotlock = 1;
-        }
-
-        if (FD_ISSET(client.cntlsock, &readfds)) {
-          ssize_t r;
-
-          if ((r = recvbuf(&client.recvbuf, client.cntlsock)) == -1) {
-            if (errno == ECONNRESET) {
-              CLEARERRLOG
-              /* process remaining buf and disconnect */
-              if (lockclient()) LOGFAIL(errno)
-              gotlock = 1;
-
-              if (recvclient()) {
-                if (errno != EAGAIN) {
-                  LOGFAIL(errno)
-                }
-                else {
-                  CLEARERRLOG
-                }
-              }
-              if (printmessage(MSGGAME, "disconnected")) LOGFAIL(errno)
-
-              break;
-            }
-            else {
-              LOGFAIL(errno)
-            }
-          }
-          else if (r == 0) {  /* socket closed. */
-            /* process remaining buf and disconnect */
-            if (lockclient()) LOGFAIL(errno)
-            gotlock = 1;
-
-            if (recvclient()) {
-              if (errno != EAGAIN) {
-                LOGFAIL(errno)
-              }
-              else {
-                CLEARERRLOG
-              }
-            }
-            if (printmessage(MSGGAME, "disconnected")) LOGFAIL(errno)
-
-            break;
-          }
-          else {
-            /* process buf */
-            if (lockclient()) LOGFAIL(errno)
-            gotlock = 1;
-
-            if (recvclient()) {  /* returns errno of EAGAIN until exit, disconnected, kick or ban received for this player */
-              if (errno != EAGAIN) {
-                LOGFAIL(errno)
-              }
-              else {
-                CLEARERRLOG
-              }
-            }
-            else {  /* player has exited, disconnected, kicked or banned */
-              if (printmessage(MSGGAME, "disconnected")) LOGFAIL(errno)
-              break;
-            }
-
-            if (unlockclient()) LOGFAIL(errno)
-            gotlock = 0;
-          }
-        }
-
-        if (FD_ISSET(client.cntlsock, &writefds)) {
-          ssize_t r;
-          if ((r = sendbuf(&client.sendbuf, client.cntlsock)) == -1) LOGFAIL(errno)
-        }
       }
     }
     else {
-      if (lockclient()) LOGFAIL(errno)
-      gotlock = 1;
-
-      if (runclient()) LOGFAIL(errno)
-
-      if (unlockclient()) LOGFAIL(errno)
-      gotlock = 0;
+      if (clienttick()) LOGFAIL(errno)
 
       currenttime = getcurrenttime();
       nexttick = nexttick + (1000000000ull/TICKSPERSEC);

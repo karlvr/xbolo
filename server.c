@@ -953,8 +953,10 @@ TRY
   nfds = MAX(nfds, server.mainpipe[0]);
   
   /* read on dgram sock */
-  FD_SET(server.dgramsock, readfds);
-  nfds = MAX(nfds, server.dgramsock);
+  if (server.dgramsock != -1) {
+    FD_SET(server.dgramsock, readfds);
+    nfds = MAX(nfds, server.dgramsock);
+  }
   
   /* read/write player control socks */
   for (i = 0; i < MAX_PLAYERS; i++) {
@@ -979,7 +981,7 @@ TRY
   }
   
   /* accept on listen sock if we don't already have a joining player */
-  if (server.joiningplayer.cntlsock == -1) {
+  if (server.joiningplayer.cntlsock == -1 && server.listensock != -1) {
     FD_SET(server.listensock, readfds);
     nfds = MAX(nfds, server.listensock);
   }
@@ -1621,6 +1623,212 @@ ERRHANDLER(0, -1)
 END
 }
 
+int serverpollio(struct timeval *timeout) {
+  int i;
+  int nfds;
+  fd_set readfds;
+  fd_set writefds;
+  int status = kServerIORunning;
+  int gotlock = 0;
+
+TRY
+  if (lockserver()) LOGFAIL(errno)
+  gotlock = 1;
+
+  if ((nfds = selectserver(&readfds, &writefds, timeout)) == -1) LOGFAIL(errno)
+
+  /* time to quit */
+  if (FD_ISSET(server.mainpipe[0], &readfds)) {
+    for (i = 0; i < MAX_PLAYERS; i++) {
+      if (server.players[i].cntlsock != -1) {
+        if (removeplayer(i)) LOGFAIL(errno)
+      }
+    }
+
+    status = kServerIOStopped;
+    SUCCESS
+  }
+
+  /* we have i/o */
+  if (nfds > 0) {
+    /* read dgram sock */
+    if (server.dgramsock != -1 && FD_ISSET(server.dgramsock, &readfds)) {
+      if (dgramserver()) LOGFAIL(errno)
+    }
+
+    /* read player socks */
+    for (i = 0; i < MAX_PLAYERS; i++) {
+      if (server.players[i].cntlsock != -1) {
+        if (FD_ISSET(server.players[i].cntlsock, &readfds)) {
+          ssize_t r;
+
+          if ((r = recvbuf(&server.players[i].recvbuf, server.players[i].cntlsock)) == -1) {
+            if (errno == ECONNRESET) {
+              CLEARERRLOG
+
+              /* parse received data */
+              if (recvplayerserver(i) == -1) {
+                /* player exited abnomrally */
+                if (removeplayer(i)) LOGFAIL(errno)
+                if (sendsrplayerdisc(i)) LOGFAIL(errno)
+              }
+              else {
+                /* player exited normally */
+                if (removeplayer(i)) LOGFAIL(errno)
+                if (sendsrplayerexit(i)) LOGFAIL(errno)
+              }
+
+              if (server.pauseonplayerexit) {
+                server.pause = -1;
+                sendsrpause(255);
+              }
+            }
+            else {
+              LOGFAIL(errno)
+            }
+          }
+          else if (r == 0) {  /* socket closed, disconnect player */
+            /* parse received data */
+            if (recvplayerserver(i) == -1) {
+              /* player exited abnomrally */
+              if (removeplayer(i)) LOGFAIL(errno)
+              if (sendsrplayerdisc(i)) LOGFAIL(errno)
+            }
+            else {
+              /* player exited normally */
+              if (removeplayer(i)) LOGFAIL(errno)
+              if (sendsrplayerexit(i)) LOGFAIL(errno)
+            }
+
+            if (server.pauseonplayerexit) {
+              server.pause = -1;
+              sendsrpause(255);
+            }
+          }
+          else {
+            /* parse data */
+            if (recvplayerserver(i) == -1) {
+              /* error occured */
+              if (errno != EAGAIN) {  /* a unrecoverable error occured */
+                if (removeplayer(i)) LOGFAIL(errno)
+                if (sendsrplayerdisc(i)) LOGFAIL(errno)
+
+                if (server.pauseonplayerexit) {
+                  server.pause = -1;
+                  sendsrpause(255);
+                }
+
+                CLEARERRLOG
+              }
+            }
+            else {
+              /* player exited normally */
+              if (removeplayer(i)) LOGFAIL(errno)
+              if (sendsrplayerexit(i)) LOGFAIL(errno)
+
+              if (server.pauseonplayerexit) {
+                server.pause = -1;
+                sendsrpause(255);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    /* write player socks */
+    for (i = 0; i < MAX_PLAYERS; i++) {
+      if (server.players[i].cntlsock != -1 && server.players[i].sendbuf.nbytes > 0) {
+        if (sendbuf(&server.players[i].sendbuf, server.players[i].cntlsock) == -1) {
+          if (errno != EPIPE) {  /* receving data code will disconnect player next time through the loop */
+            LOGFAIL(errno)
+          }
+        }
+      }
+    }
+
+    /* read joining player sock */
+    if (server.joiningplayer.cntlsock != -1 && FD_ISSET(server.joiningplayer.cntlsock, &readfds)) {
+      ssize_t r;
+
+      if ((r = recvbuf(&server.joiningplayer.recvbuf, server.joiningplayer.cntlsock)) == -1) {
+        if (errno == ECONNRESET) {
+          CLEARERRLOG
+          if (closesock(&server.joiningplayer.cntlsock)) LOGFAIL(errno)
+        }
+        else {
+          LOGFAIL(errno)
+        }
+      }
+      else if (r == 0) {
+        if (closesock(&server.joiningplayer.cntlsock)) LOGFAIL(errno)
+      }
+      else {
+        if (joinplayerserver()) LOGFAIL(errno)
+      }
+    }
+
+    /* write joining player sock */
+    if (server.joiningplayer.cntlsock != -1 && FD_ISSET(server.joiningplayer.cntlsock, &writefds)) {
+      if (sendbuf(&server.joiningplayer.sendbuf, server.joiningplayer.cntlsock) == -1) LOGFAIL(errno)
+      if (joinplayerserver()) LOGFAIL(errno)
+    }
+
+    /* accept new connections */
+    if (server.listensock != -1 && FD_ISSET(server.listensock, &readfds)) {
+      socklen_t addrlen;
+      addrlen = sizeof(struct sockaddr_in);
+      if ((server.joiningplayer.cntlsock = accept(server.listensock, (void *)&server.joiningplayer.addr, &addrlen)) == -1) LOGFAIL(errno)
+
+      /* Set receive timeout to prevent a slow or malicious client from
+         blocking the server thread indefinitely with MSG_WAITALL */
+      {
+        struct timeval rcvtimeout;
+        rcvtimeout.tv_sec = 30;
+        rcvtimeout.tv_usec = 0;
+        if (setsockopt(server.joiningplayer.cntlsock, SOL_SOCKET, SO_RCVTIMEO, &rcvtimeout, sizeof(rcvtimeout)) == -1) LOGFAIL(errno)
+      }
+    }
+
+    /* send buf to tracker sock */
+    if (server.tracker.sock != -1 && FD_ISSET(server.tracker.sock, &writefds)) {
+      if (sendbuf(&server.tracker.sendbuf, server.tracker.sock) == -1) LOGFAIL(errno)
+    }
+  }
+
+  if (unlockserver()) LOGFAIL(errno)
+  gotlock = 0;
+
+CLEANUP
+  if (gotlock) {
+    unlockserver();
+  }
+
+ERRHANDLER(status, -1)
+END
+}
+
+int servertick() {
+  int gotlock = 0;
+
+TRY
+  if (lockserver()) LOGFAIL(errno)
+  gotlock = 1;
+
+  if (runserver()) LOGFAIL(errno)
+
+  if (unlockserver()) LOGFAIL(errno)
+  gotlock = 0;
+
+CLEANUP
+  if (gotlock) {
+    unlockserver();
+  }
+
+ERRHANDLER(0, -1)
+END
+}
+
 void *servermainthread(void *arg) {
   int i;
   uint64_t currenttime;
@@ -1664,188 +1872,21 @@ TRY
     }
 
     if ((currenttime = getcurrenttime()) < nexttick) {
-      int nfds;
-      fd_set readfds;
-      fd_set writefds;
       struct timeval timeout;
+      int status;
 
       timeout.tv_sec = 0;
       timeout.tv_usec = (int)((nexttick - currenttime)/1000);
 
-      if (lockserver()) LOGFAIL(errno)
-      gotlock = 1;
-
-      if ((nfds = selectserver(&readfds, &writefds, &timeout)) == -1) LOGFAIL(errno)
+      if ((status = serverpollio(&timeout)) == -1) LOGFAIL(errno)
 
       /* time to quit */
-      if (FD_ISSET(server.mainpipe[0], &readfds)) {
-        for (i = 0; i < MAX_PLAYERS; i++) {
-          if (server.players[i].cntlsock != -1) {
-            if (removeplayer(i)) LOGFAIL(errno)
-          }
-        }
-
+      if (status != kServerIORunning) {
         break;
       }
-
-      /* we have i/o */
-      if (nfds > 0) {
-        /* read dgram sock */
-        if (FD_ISSET(server.dgramsock, &readfds)) {
-          if (dgramserver()) LOGFAIL(errno)
-        }
-
-        /* read player socks */
-        for (i = 0; i < MAX_PLAYERS; i++) {
-          if (server.players[i].cntlsock != -1) {
-            if (FD_ISSET(server.players[i].cntlsock, &readfds)) {
-              ssize_t r;
-
-              if ((r = recvbuf(&server.players[i].recvbuf, server.players[i].cntlsock)) == -1) {
-                if (errno == ECONNRESET) {
-                  CLEARERRLOG
-
-                  /* parse received data */
-                  if (recvplayerserver(i) == -1) {
-                    /* player exited abnomrally */
-                    if (removeplayer(i)) LOGFAIL(errno)
-                    if (sendsrplayerdisc(i)) LOGFAIL(errno)
-                  }
-                  else {
-                    /* player exited normally */
-                    if (removeplayer(i)) LOGFAIL(errno)
-                    if (sendsrplayerexit(i)) LOGFAIL(errno)
-                  }
-
-                  if (server.pauseonplayerexit) {
-                    server.pause = -1;
-                    sendsrpause(255);
-                  }
-                }
-                else {
-                  LOGFAIL(errno)
-                }
-              }
-              else if (r == 0) {  /* socket closed, disconnect player */
-                /* parse received data */
-                if (recvplayerserver(i) == -1) {
-                  /* player exited abnomrally */
-                  if (removeplayer(i)) LOGFAIL(errno)
-                  if (sendsrplayerdisc(i)) LOGFAIL(errno)
-                }
-                else {
-                  /* player exited normally */
-                  if (removeplayer(i)) LOGFAIL(errno)
-                  if (sendsrplayerexit(i)) LOGFAIL(errno)
-                }
-
-                if (server.pauseonplayerexit) {
-                  server.pause = -1;
-                  sendsrpause(255);
-                }
-              }
-              else {
-                /* parse data */
-                if (recvplayerserver(i) == -1) {
-                  /* error occured */
-                  if (errno != EAGAIN) {  /* a unrecoverable error occured */
-                    if (removeplayer(i)) LOGFAIL(errno)
-                    if (sendsrplayerdisc(i)) LOGFAIL(errno)
-
-                    if (server.pauseonplayerexit) {
-                      server.pause = -1;
-                      sendsrpause(255);
-                    }
-
-                    CLEARERRLOG
-                  }
-                }
-                else {
-                  /* player exited normally */
-                  if (removeplayer(i)) LOGFAIL(errno)
-                  if (sendsrplayerexit(i)) LOGFAIL(errno)
-
-                  if (server.pauseonplayerexit) {
-                    server.pause = -1;
-                    sendsrpause(255);
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        /* write player socks */
-        for (i = 0; i < MAX_PLAYERS; i++) {
-          if (server.players[i].cntlsock != -1 && server.players[i].sendbuf.nbytes > 0) {
-            if (sendbuf(&server.players[i].sendbuf, server.players[i].cntlsock) == -1) {
-              if (errno != EPIPE) {  /* receving data code will disconnect player next time through the loop */
-                LOGFAIL(errno)
-              }
-            }
-          }
-        }
-
-        /* read joining player sock */
-        if (server.joiningplayer.cntlsock != -1 && FD_ISSET(server.joiningplayer.cntlsock, &readfds)) {
-          ssize_t r;
-
-          if ((r = recvbuf(&server.joiningplayer.recvbuf, server.joiningplayer.cntlsock)) == -1) {
-            if (errno == ECONNRESET) {
-              CLEARERRLOG
-              if (closesock(&server.joiningplayer.cntlsock)) LOGFAIL(errno)
-            }
-            else {
-              LOGFAIL(errno)
-            }
-          }
-          else if (r == 0) {
-            if (closesock(&server.joiningplayer.cntlsock)) LOGFAIL(errno)
-          }
-          else {
-            if (joinplayerserver()) LOGFAIL(errno)
-          }
-        }
-
-        /* write joining player sock */
-        if (server.joiningplayer.cntlsock != -1 && FD_ISSET(server.joiningplayer.cntlsock, &writefds)) {
-          if (sendbuf(&server.joiningplayer.sendbuf, server.joiningplayer.cntlsock) == -1) LOGFAIL(errno)
-          if (joinplayerserver()) LOGFAIL(errno)
-        }
-
-        /* accept new connections */
-        if (FD_ISSET(server.listensock, &readfds)) {
-          socklen_t addrlen;
-          addrlen = sizeof(struct sockaddr_in);
-          if ((server.joiningplayer.cntlsock = accept(server.listensock, (void *)&server.joiningplayer.addr, &addrlen)) == -1) LOGFAIL(errno)
-
-          /* Set receive timeout to prevent a slow or malicious client from
-             blocking the server thread indefinitely with MSG_WAITALL */
-          {
-            struct timeval rcvtimeout;
-            rcvtimeout.tv_sec = 30;
-            rcvtimeout.tv_usec = 0;
-            if (setsockopt(server.joiningplayer.cntlsock, SOL_SOCKET, SO_RCVTIMEO, &rcvtimeout, sizeof(rcvtimeout)) == -1) LOGFAIL(errno)
-          }
-        }
-
-        /* send buf to tracker sock */
-        if (server.tracker.sock != -1 && FD_ISSET(server.tracker.sock, &writefds)) {
-          if (sendbuf(&server.tracker.sendbuf, server.tracker.sock) == -1) LOGFAIL(errno)
-        }
-      }
-
-      if (unlockserver()) LOGFAIL(errno)
-      gotlock = 0;
     }
     else {
-      if (lockserver()) LOGFAIL(errno)
-      gotlock = 1;
-
-      if (runserver()) LOGFAIL(errno)
-
-      if (unlockserver()) LOGFAIL(errno)
-      gotlock = 0;
+      if (servertick()) LOGFAIL(errno)
 
       currenttime = getcurrenttime();
       nexttick = nexttick + (1000000000ull/TICKSPERSEC);

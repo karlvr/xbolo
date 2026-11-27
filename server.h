@@ -17,6 +17,7 @@
 
 #include <stdint.h>
 #include <pthread.h>
+#include <sys/time.h>
 
 #define TRACKERUPDATESECONDS (60)
 
@@ -361,6 +362,22 @@ int startserverthreadwithtracker(
 int stopserver(void);
 int lockserver(void);
 int unlockserver(void);
+
+/* results of serverpollio() */
+enum {
+  kServerIORunning = 0,   /* the game goes on */
+  kServerIOStopped,       /* the main thread asked the server to stop */
+};
+
+/*
+ * Waits up to timeout for I/O on the server sockets and handles the I/O that
+ * is ready. Returns one of the kServerIO values, or -1 on error. The server
+ * is unlocked on return.
+ */
+int serverpollio(struct timeval *timeout);
+
+/* runs one game tick of the server; returns 0, or -1 on error */
+int servertick(void);
 
 int togglejoinserver(void);
 int kickplayer(int player);
