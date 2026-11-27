@@ -891,8 +891,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// when its shells reach the pillbox.
     private let pillFiringDistance: Float = 7.0
     /// The least armour at which the tank stops firing. It stops earlier
-    /// when it needs more hits to be pushed out of range.
+    /// when it needs more hits to be pushed out of range, but not earlier
+    /// than at `pillCeaseMaxArmour`.
     private let pillCeaseArmour = 15
+    private let pillCeaseMaxArmour = 30
     /// The distance that one hit pushes the tank, about.
     private let pillHitPush: Float = 0.35
     /// The distance from a pillbox that its shells reach, with a margin.
@@ -1029,8 +1031,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.fire = aim.fire
             // Stop firing while the armour still covers the hits that push
             // the tank out of the reach of the pillbox's shells.
+            // Deeper in the range, the tank drives out (see endPillSortie), so
+            // it never keeps more than pillCeaseMaxArmour for the way out.
             let exitHits = Int32(max(0, ((pillShellReach - dist) / pillHitPush).rounded(.up)))
-            let ceaseArmour = max(Int32(pillCeaseArmour), 5 * exitHits + 5)
+            let ceaseArmour = min(Int32(pillCeaseMaxArmour), max(Int32(pillCeaseArmour), 5 * exitHits + 5))
             if gameState.tankarmor <= ceaseArmour || gameState.tankshells <= Int32(kLowShellsThreshold) {
                 endPillSortie(&attack, pill: pill, dist: dist, gameState: gameState, tankTile: tankTile)
             }
