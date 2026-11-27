@@ -1,0 +1,706 @@
+# XcodeGen spec for XBolo. Run `mise exec -- xcodegen generate` to create
+# XBolo.xcodeproj with the XcodeGen version that mise.toml pins.
+# The generated project is not in git: edit this file, not the project.
+name: XBolo
+options:
+  settingPresets: none
+  developmentLanguage: en
+  createIntermediateGroups: true
+  defaultConfig: Release
+  xcodeVersion: "14.0"
+attributes:
+  ORGANIZATIONNAME: Robert Chrzanowski
+configs:
+  Debug: debug
+  Release: release
+projectReferences:
+  Port Map:
+    path: Third-party/TCMPortMapper/Port Map.xcodeproj
+
+settings:
+  base:
+    ALWAYS_SEARCH_USER_PATHS: NO
+    CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: YES
+    CLANG_ANALYZER_NONNULL: YES
+    CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION: YES_AGGRESSIVE
+    CLANG_CXX_LANGUAGE_STANDARD: gnu++0x
+    CLANG_ENABLE_MODULES: YES
+    CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING: YES
+    CLANG_WARN_BOOL_CONVERSION: YES
+    CLANG_WARN_COMMA: YES
+    CLANG_WARN_CONSTANT_CONVERSION: YES
+    CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS: YES
+    CLANG_WARN_DIRECT_OBJC_ISA_USAGE: YES_ERROR
+    CLANG_WARN_DOCUMENTATION_COMMENTS: YES
+    CLANG_WARN_EMPTY_BODY: YES
+    CLANG_WARN_ENUM_CONVERSION: YES
+    CLANG_WARN_INFINITE_RECURSION: YES
+    CLANG_WARN_INT_CONVERSION: YES
+    CLANG_WARN_NON_LITERAL_NULL_CONVERSION: YES
+    CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF: YES
+    CLANG_WARN_OBJC_LITERAL_CONVERSION: YES
+    CLANG_WARN_OBJC_ROOT_CLASS: YES_ERROR
+    CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: YES
+    CLANG_WARN_RANGE_LOOP_ANALYSIS: YES
+    CLANG_WARN_STRICT_PROTOTYPES: YES
+    CLANG_WARN_SUSPICIOUS_MOVE: YES
+    CLANG_WARN_UNGUARDED_AVAILABILITY: YES_AGGRESSIVE
+    CLANG_WARN_UNREACHABLE_CODE: YES
+    CLANG_WARN__DUPLICATE_METHOD_MATCH: YES
+    COMBINE_HIDPI_IMAGES: YES
+    CURRENT_PROJECT_VERSION: "1978"
+    DEAD_CODE_STRIPPING: YES
+    ENABLE_STRICT_OBJC_MSGSEND: YES
+    GCC_C_LANGUAGE_STANDARD: gnu99
+    GCC_NO_COMMON_BLOCKS: YES
+    GCC_WARN_64_TO_32_BIT_CONVERSION: YES
+    GCC_WARN_ABOUT_RETURN_TYPE: YES_ERROR
+    GCC_WARN_MISSING_PARENTHESES: NO
+    GCC_WARN_TYPECHECK_CALLS_TO_PRINTF: YES
+    GCC_WARN_UNDECLARED_SELECTOR: YES
+    GCC_WARN_UNINITIALIZED_AUTOS: YES_AGGRESSIVE
+    GCC_WARN_UNUSED_VALUE: NO
+    GCC_WARN_UNUSED_VARIABLE: YES
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    MARKETING_VERSION: "0.4.2"
+    MTL_FAST_MATH: YES
+    SDKROOT: macosx
+    SWIFT_VERSION: "5.0"
+  configs:
+    Debug:
+      COPY_PHASE_STRIP: YES
+      DEBUG_INFORMATION_FORMAT: dwarf
+      ENABLE_TESTABILITY: YES
+      GCC_OPTIMIZATION_LEVEL: "0"
+      GCC_PREPROCESSOR_DEFINITIONS:
+        - "DEBUG=1"
+        - "USE_SIMD_H=1"
+        - "$(inherited)"
+      GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS: NO
+      GCC_TREAT_WARNINGS_AS_ERRORS: NO
+      GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS: YES
+      GCC_WARN_ABOUT_MISSING_NEWLINE: NO
+      GCC_WARN_ABOUT_MISSING_PROTOTYPES: NO
+      GCC_WARN_ABOUT_POINTER_SIGNEDNESS: YES
+      GCC_WARN_ALLOW_INCOMPLETE_PROTOCOL: YES
+      GCC_WARN_FOUR_CHARACTER_CONSTANTS: NO
+      GCC_WARN_INITIALIZER_NOT_FULLY_BRACKETED: NO
+      GCC_WARN_PEDANTIC: NO
+      GCC_WARN_SHADOW: NO
+      GCC_WARN_SIGN_COMPARE: NO
+      GCC_WARN_UNKNOWN_PRAGMAS: NO
+      GCC_WARN_UNUSED_FUNCTION: NO
+      GCC_WARN_UNUSED_LABEL: NO
+      GCC_WARN_UNUSED_PARAMETER: NO
+      MTL_ENABLE_DEBUG_INFO: INCLUDE_SOURCE
+      ONLY_ACTIVE_ARCH: YES
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    Release:
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+      GCC_PREPROCESSOR_DEFINITIONS:
+        - "USE_SIMD_H=1"
+        - "$(inherited)"
+      MTL_ENABLE_DEBUG_INFO: NO
+      ONLY_ACTIVE_ARCH: NO
+      SWIFT_COMPILATION_MODE: wholemodule
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+
+# The game client sources that the Mac and iPhone apps share.
+targetTemplates:
+  GameClient:
+    sources:
+      - Shared
+      - Resources
+      - { path: bmap.c, group: Engine }
+      - { path: bmap_client.c, group: Engine }
+      - { path: bmap_server.c, group: Engine }
+      - { path: bolo.c, group: Engine }
+      - { path: buf.c, group: Engine }
+      - { path: client.c, group: Engine }
+      - { path: errchk.c, group: Engine }
+      - { path: images.c, group: Engine }
+      - { path: io.c, group: Engine }
+      - { path: list.c, group: Engine }
+      - { path: rect.c, group: Engine }
+      - { path: resolver.c, group: Engine }
+      - { path: server.c, group: Engine }
+      - { path: string.c, group: Engine }
+      - { path: terrain.c, group: Engine }
+      - { path: tiles.c, group: Engine }
+      - { path: timing.c, group: Engine }
+      - { path: vector.c, group: Engine }
+
+targets:
+  Mac OS X:
+    type: application
+    platform: macOS
+    productName: XBolo
+    templates: [GameClient]
+    sources:
+      - path: Mac OS X
+        excludes: [.claude]
+      - { path: GSRobot.m, group: XBolo }
+      - { path: GSRobot.h, group: XBolo }
+      - { path: XBolo-Info.plist, group: XBolo, buildPhase: none }
+      - { path: XBolo.scriptSuite, group: XBolo }
+      # XcodeGen makes localized variant groups only for files that it finds in a
+      # folder source. So these two sources use the root folder with includes.
+      - path: .
+        name: en.lproj
+        group: XBolo
+        includes: [en.lproj/*]
+        excludes: [en.lproj/MainMenu.xib, .claude]
+      - path: .
+        name: en.lproj
+        group: XBolo
+        includes: [en.lproj/MainMenu.xib]
+        excludes: [.claude]
+        buildPhase: none
+      - { path: bmap.h, group: Engine }
+      - { path: bmap_client.h, group: Engine }
+      - { path: bmap_server.h, group: Engine }
+      - { path: bolo.h, group: Engine }
+      - { path: buf.h, group: Engine }
+      - { path: client.h, group: Engine }
+      - { path: errchk.h, group: Engine }
+      - { path: images.h, group: Engine }
+      - { path: io.h, group: Engine }
+      - { path: list.h, group: Engine }
+      - { path: rect.h, group: Engine }
+      - { path: resolver.h, group: Engine }
+      - { path: server.h, group: Engine }
+      - { path: string.h, group: Engine }
+      - { path: terrain.h, group: Engine }
+      - { path: tiles.h, group: Engine }
+      - { path: timing.h, group: Engine }
+      - { path: vector.h, group: Engine }
+    dependencies:
+      - target: BoloKit
+      - target: Port Map/TCMPortMapper
+      - target: newQLGenerator
+      - target: XBolo Quick Look Plug-in
+        copy:
+          destination: wrapper
+          subpath: Contents/Library/QuickLook
+      - sdk: Carbon.framework
+      - sdk: Cocoa.framework
+      - sdk: Foundation.framework
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: XBolo
+        CLANG_ENABLE_OBJC_ARC: YES
+        CODE_SIGN_IDENTITY: "-"
+        COMBINE_HIDPI_IMAGES: YES
+        COPY_PHASE_STRIP: YES
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "\"$(SRCROOT)\""
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - INTERNAL_GSROBOT_INCLUDE
+          - "$(inherited)"
+        INFOPLIST_FILE: XBolo-Info.plist
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.arcade-games
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+        LIBRARY_SEARCH_PATHS: ""
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        OTHER_LDFLAGS: ""
+        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo
+        PRODUCT_NAME: XBolo
+        SDKROOT: macosx
+        SWIFT_OBJC_BRIDGING_HEADER: Mac OS X/Mac OS X-Bridging-Header.h
+        WRAPPER_EXTENSION: app
+      configs:
+        Debug:
+          DEPLOYMENT_POSTPROCESSING: NO
+          ENABLE_HARDENED_RUNTIME: NO
+          GCC_DYNAMIC_NO_PIC: NO
+          GCC_GENERATE_DEBUGGING_SYMBOLS: YES
+          GCC_WARN_ABOUT_INVALID_OFFSETOF_MACRO: YES
+          GCC_WARN_HIDDEN_VIRTUAL_FUNCTIONS: NO
+          GCC_WARN_NON_VIRTUAL_DESTRUCTOR: NO
+          GENERATE_PKGINFO_FILE: NO
+          ONLY_ACTIVE_ARCH: YES
+          SKIP_INSTALL: NO
+          WARNING_CFLAGS: "-Wall"
+        Release:
+          DEAD_CODE_STRIPPING: YES
+          ENABLE_HARDENED_RUNTIME: YES
+          WARNING_CFLAGS: "-Wmost"
+
+  iPhone:
+    type: application
+    platform: iOS
+    productName: XBolo
+    templates: [GameClient]
+    sources:
+      - path: iPhone
+        excludes: [Main.storyboard]
+      - { path: iPhone/Main.storyboard, buildPhase: none } # in the project, not built
+    dependencies:
+      - target: MapThumbnails
+      - target: newQLGenerator
+      - sdk: Foundation.framework
+      - sdk: UIKit.framework
+    settings:
+      base:
+        ALWAYS_SEARCH_USER_PATHS: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: XBolo
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_OBJC_WEAK: YES
+        CODE_SIGN_IDENTITY: iPhone Developer
+        DEVELOPMENT_TEAM: "9A5PCU4FSD"
+        GCC_PRECOMPILE_PREFIX_HEADER: YES
+        GCC_PREFIX_HEADER: iPhone/XBolo_Prefix.pch
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - NOBSERVER
+          - "$(inherited)"
+        INFOPLIST_FILE: iPhone/iPhone-Info.plist
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.arcade-games
+        IPHONEOS_DEPLOYMENT_TARGET: "12.0"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo
+        PRODUCT_NAME: XBolo
+        SDKROOT: iphoneos
+        SWIFT_OBJC_BRIDGING_HEADER: iPhone/iPhone-Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "2"
+      configs:
+        Debug:
+          COPY_PHASE_STRIP: NO
+          GCC_DYNAMIC_NO_PIC: NO
+        Release:
+          COPY_PHASE_STRIP: YES
+
+  XBolo Tracker:
+    type: tool
+    platform: macOS
+    sources:
+      - { path: tracker.c, group: XBolo Tracker }
+      - { path: tracker.h, group: XBolo Tracker }
+      - { path: errchk.c, group: Engine }
+      - { path: io.c, group: Engine }
+      - { path: list.c, group: Engine }
+    settings:
+      base:
+        CLANG_ENABLE_OBJC_WEAK: YES
+        CODE_SIGN_IDENTITY: "-"
+        GCC_MODEL_TUNING: G5
+        GCC_VERSION: com.apple.compilers.llvm.clang.1_0
+        INSTALL_PATH: "$(HOME)/bin"
+        PRODUCT_NAME: XBolo Tracker
+      configs:
+        Debug:
+          COPY_PHASE_STRIP: NO
+          GCC_DYNAMIC_NO_PIC: NO
+          GCC_GENERATE_DEBUGGING_SYMBOLS: YES
+          GCC_OPTIMIZATION_LEVEL: "0"
+          ZERO_LINK: YES
+        Release:
+          COPY_PHASE_STRIP: YES
+          DEAD_CODE_STRIPPING: YES
+          GCC_GENERATE_DEBUGGING_SYMBOLS: NO
+          ZERO_LINK: NO
+
+  Dedicated Host:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Dedicated Host
+        excludes: [build.sh]
+      - { path: Dedicated Host/build.sh, buildPhase: none }
+      - { path: bmap.c, group: Engine }
+      - { path: bmap_server.c, group: Engine }
+      - { path: buf.c, group: Engine }
+      - { path: errchk.c, group: Engine }
+      - { path: io.c, group: Engine }
+      - { path: list.c, group: Engine }
+      - { path: rect.c, group: Engine }
+      - { path: resolver.c, group: Engine }
+      - { path: server.c, group: Engine }
+      - { path: string.c, group: Engine }
+      - { path: terrain.c, group: Engine }
+      - { path: timing.c, group: Engine }
+      - { path: vector.c, group: Engine }
+    dependencies:
+      - sdk: CoreServices.framework
+    settings:
+      base:
+        CLANG_ENABLE_OBJC_WEAK: YES
+        CODE_SIGN_IDENTITY: "-"
+        COPY_PHASE_STRIP: YES
+        GCC_MODEL_TUNING: G5
+        GCC_VERSION: com.apple.compilers.llvm.clang.1_0
+        INSTALL_PATH: "/usr/local/bin"
+        PRODUCT_NAME: Dedicated Host
+      configs:
+        Debug:
+          ALWAYS_SEARCH_USER_PATHS: YES
+          GCC_DYNAMIC_NO_PIC: NO
+          GCC_OPTIMIZATION_LEVEL: "0"
+          GCC_WARN_INITIALIZER_NOT_FULLY_BRACKETED: NO
+          WARNING_CFLAGS: "-Wall"
+        Release:
+          ALWAYS_SEARCH_USER_PATHS: NO
+          DEAD_CODE_STRIPPING: YES
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+          ZERO_LINK: NO
+
+  XBolo Map Editor:
+    type: application
+    platform: macOS
+    sources:
+      - path: Magma
+        excludes: [GSXBoloMapView.m]
+      - path: Magma/GSXBoloMapView.m
+        compilerFlags: [-fno-objc-arc] # this file uses manual reference counting
+      - Shared/Images.xcassets
+      - { path: bmap.c, group: Engine }
+      - { path: buf.c, group: Engine }
+      - { path: errchk.c, group: Engine }
+      - { path: images.c, group: Engine }
+      - { path: list.c, group: Engine }
+      - { path: rect.c, group: Engine }
+      - { path: terrain.c, group: Engine }
+      - { path: tiles.c, group: Engine }
+      - { path: vector.c, group: Engine }
+    dependencies:
+      - target: XBolo Quick Look Plug-in
+        copy:
+          destination: wrapper
+          subpath: Contents/Library/QuickLook
+      - sdk: Cocoa.framework
+    settings:
+      base:
+        ALWAYS_SEARCH_USER_PATHS: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: XBoloMapEditor
+        CLANG_ANALYZER_NONNULL: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_WARN_BOOL_CONVERSION: YES
+        CLANG_WARN_CONSTANT_CONVERSION: YES
+        CLANG_WARN_DIRECT_OBJC_ISA_USAGE: YES_ERROR
+        CLANG_WARN_EMPTY_BODY: YES
+        CLANG_WARN_ENUM_CONVERSION: YES
+        CLANG_WARN_INT_CONVERSION: YES
+        CLANG_WARN_OBJC_ROOT_CLASS: YES_ERROR
+        CLANG_WARN_UNREACHABLE_CODE: YES
+        CLANG_WARN__DUPLICATE_METHOD_MATCH: YES
+        CODE_SIGN_IDENTITY: "-"
+        COMBINE_HIDPI_IMAGES: YES
+        COPY_PHASE_STRIP: NO
+        CURRENT_PROJECT_VERSION: "2"
+        ENABLE_STRICT_OBJC_MSGSEND: YES
+        GCC_NO_COMMON_BLOCKS: YES
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - XBOLO_MAGMA
+          - "$(inherited)"
+        GCC_WARN_64_TO_32_BIT_CONVERSION: YES
+        GCC_WARN_ABOUT_RETURN_TYPE: YES_ERROR
+        GCC_WARN_UNDECLARED_SELECTOR: YES
+        GCC_WARN_UNINITIALIZED_AUTOS: YES_AGGRESSIVE
+        GCC_WARN_UNUSED_FUNCTION: YES
+        INFOPLIST_FILE: Magma/Info.plist
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+        MACOSX_DEPLOYMENT_TARGET: "10.11"
+        MARKETING_VERSION: "1.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.XBolo-Map-Editor
+        PRODUCT_NAME: "$(TARGET_NAME)"
+      configs:
+        Debug:
+          GCC_DYNAMIC_NO_PIC: NO
+          GCC_OPTIMIZATION_LEVEL: "0"
+          MTL_ENABLE_DEBUG_INFO: YES
+        Release:
+          DEAD_CODE_STRIPPING: YES
+          ENABLE_NS_ASSERTIONS: NO
+          MTL_ENABLE_DEBUG_INFO: NO
+
+  Standard Autopilot:
+    type: bundle
+    platform: macOS
+    sources:
+      - Standard Autopilot
+    dependencies:
+      - target: BoloKit
+        link: false
+        embed: false
+    settings:
+      base:
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        CODE_SIGN_IDENTITY: "-"
+        COPY_PHASE_STRIP: NO
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_STRICT_OBJC_MSGSEND: YES
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited)"
+        GCC_WARN_UNUSED_FUNCTION: YES
+        INFOPLIST_FILE: Standard Autopilot/Info.plist
+        INSTALL_PATH: "$(LOCAL_LIBRARY_DIR)/Bundles"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+          - "@loader_path/../Frameworks"
+        MACOSX_DEPLOYMENT_TARGET: "10.11"
+        MARKETING_VERSION: "1.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.github.maddthesane.Standard-Autopilot
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SKIP_INSTALL: YES
+        SWIFT_OBJC_BRIDGING_HEADER: Standard Autopilot/Standard Autopilot-Bridging-Header.h
+        WRAPPER_EXTENSION: xbolorobot
+      configs:
+        Debug:
+          GCC_DYNAMIC_NO_PIC: NO
+        Release:
+          ENABLE_NS_ASSERTIONS: NO
+
+  BoloKit:
+    type: framework
+    platform: macOS
+    sources:
+      - path: BoloKit
+        headerVisibility: public
+    settings:
+      base:
+        CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION: YES_AGGRESSIVE
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++14
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_OBJC_WEAK: YES
+        CLANG_WARN_DOCUMENTATION_COMMENTS: YES
+        CLANG_WARN_UNGUARDED_AVAILABILITY: YES_AGGRESSIVE
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGN_STYLE: Manual
+        COMBINE_HIDPI_IMAGES: YES
+        COPY_PHASE_STRIP: NO
+        CURRENT_PROJECT_VERSION: "1"
+        DEFINES_MODULE: YES
+        DYLIB_COMPATIBILITY_VERSION: "1"
+        DYLIB_CURRENT_VERSION: "1"
+        DYLIB_INSTALL_NAME_BASE: "@rpath"
+        FRAMEWORK_VERSION: A
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        GCC_WARN_UNUSED_FUNCTION: YES
+        INFOPLIST_FILE: BoloKit/Info.plist
+        INSTALL_PATH: "$(LOCAL_LIBRARY_DIR)/Frameworks"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+          - "@loader_path/Frameworks"
+        PRODUCT_BUNDLE_IDENTIFIER: com.github.MaddTheSane.BoloKit
+        PRODUCT_NAME: "$(TARGET_NAME:c99extidentifier)"
+        SKIP_INSTALL: YES
+        VERSIONING_SYSTEM: apple-generic
+        VERSION_INFO_PREFIX: ""
+      configs:
+        Debug:
+          GCC_DYNAMIC_NO_PIC: NO
+        Release:
+          ENABLE_NS_ASSERTIONS: NO
+
+  newQLGenerator:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: newQLGenerator
+        excludes: [PreviewProviderSwift.swift]
+      - { path: newQLGenerator/PreviewProviderSwift.swift, buildPhase: none } # in the project, not built
+      - XBolo Quick Look Plug-in/QLShared.c
+    dependencies:
+      - sdk: Quartz.framework
+        destinationFilters: [macOS]
+    settings:
+      base:
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_OBJC_WEAK: YES
+        CODE_SIGN_ENTITLEMENTS: newQLGenerator/newQLGenerator.entitlements
+        CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": iPhone Developer
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": iPhone Developer
+        CODE_SIGN_STYLE: Automatic
+        COPY_PHASE_STRIP: NO
+        "DEVELOPMENT_TEAM[sdk=iphoneos*]": "9A5PCU4FSD"
+        "DEVELOPMENT_TEAM[sdk=iphonesimulator*]": "9A5PCU4FSD"
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        GCC_WARN_UNUSED_FUNCTION: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: newQLGenerator/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: newQLGenerator
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2022 Robert Chrzanowski. All rights reserved."
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+          - "@executable_path/../../../../Frameworks"
+        "LD_RUNPATH_SEARCH_PATHS[sdk=iphoneos*]":
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+        "LD_RUNPATH_SEARCH_PATHS[sdk=iphonesimulator*]":
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+        MACOSX_DEPLOYMENT_TARGET: "12.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo.newQLGenerator
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SKIP_INSTALL: YES
+        SUPPORTED_PLATFORMS: macosx iphonesimulator iphoneos
+        SWIFT_EMIT_LOC_STRINGS: YES
+        SWIFT_OBJC_BRIDGING_HEADER: newQLGenerator/newQLGenerator-Bridging-Header.h
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Debug:
+          GCC_DYNAMIC_NO_PIC: NO
+        Release:
+          ENABLE_NS_ASSERTIONS: NO
+          VALIDATE_PRODUCT: YES
+
+  MapThumbnails:
+    type: app-extension
+    platform: iOS
+    sources:
+      - MapThumbnails
+      - XBolo Quick Look Plug-in/QLShared.c
+    dependencies:
+      - sdk: QuickLookThumbnailing.framework
+    settings:
+      base:
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_OBJC_WEAK: YES
+        CODE_SIGN_IDENTITY: iPhone Developer
+        CODE_SIGN_STYLE: Automatic
+        COPY_PHASE_STRIP: NO
+        DEVELOPMENT_TEAM: "9A5PCU4FSD"
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        GCC_WARN_UNUSED_FUNCTION: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: MapThumbnails/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: MapThumbnails
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2022 Robert Chrzanowski. All rights reserved."
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo.MapThumbnails
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SDKROOT: iphoneos
+        SKIP_INSTALL: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Debug:
+          GCC_DYNAMIC_NO_PIC: NO
+        Release:
+          ENABLE_NS_ASSERTIONS: NO
+          VALIDATE_PRODUCT: YES
+
+  XBolo Quick Look Plug-in:
+    type: bundle
+    platform: macOS
+    sources:
+      - path: XBolo Quick Look Plug-in
+        excludes: ["*.sh", .claude]
+      - { path: XBolo Quick Look Plug-in/preview.sh, buildPhase: none }
+      - { path: XBolo Quick Look Plug-in/thumbnail.sh, buildPhase: none }
+    dependencies:
+      - sdk: ApplicationServices.framework
+      - sdk: Cocoa.framework
+      - sdk: CoreFoundation.framework
+      - sdk: CoreServices.framework
+      - sdk: QuickLook.framework
+    settings:
+      base:
+        ALWAYS_SEARCH_USER_PATHS: NO
+        CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: YES
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING: YES
+        CLANG_WARN_BOOL_CONVERSION: YES
+        CLANG_WARN_COMMA: YES
+        CLANG_WARN_CONSTANT_CONVERSION: YES
+        CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS: YES
+        CLANG_WARN_EMPTY_BODY: YES
+        CLANG_WARN_ENUM_CONVERSION: YES
+        CLANG_WARN_INFINITE_RECURSION: YES
+        CLANG_WARN_INT_CONVERSION: YES
+        CLANG_WARN_NON_LITERAL_NULL_CONVERSION: YES
+        CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF: YES
+        CLANG_WARN_OBJC_LITERAL_CONVERSION: YES
+        CLANG_WARN_RANGE_LOOP_ANALYSIS: YES
+        CLANG_WARN_STRICT_PROTOTYPES: YES
+        CLANG_WARN_SUSPICIOUS_MOVE: YES
+        CLANG_WARN_UNREACHABLE_CODE: YES
+        CLANG_WARN__DUPLICATE_METHOD_MATCH: YES
+        COMBINE_HIDPI_IMAGES: YES
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+        ENABLE_STRICT_OBJC_MSGSEND: YES
+        GCC_C_LANGUAGE_STANDARD: c99
+        GCC_NO_COMMON_BLOCKS: YES
+        GCC_WARN_64_TO_32_BIT_CONVERSION: YES
+        GCC_WARN_ABOUT_RETURN_TYPE: YES
+        GCC_WARN_UNDECLARED_SELECTOR: YES
+        GCC_WARN_UNINITIALIZED_AUTOS: YES
+        GCC_WARN_UNUSED_FUNCTION: YES
+        GCC_WARN_UNUSED_VARIABLE: YES
+        INFOPLIST_FILE: XBolo Quick Look Plug-in/Info.plist
+        INSTALL_PATH: "/Library/QuickLook"
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        PRODUCT_BUNDLE_IDENTIFIER: "com.gengasw.xbolo.qlgenerator.${PRODUCT_NAME:rfc1034identifier}"
+        PRODUCT_NAME: XBolo Quick Look Plug-in
+        SDKROOT: macosx
+        WRAPPER_EXTENSION: qlgenerator
+      configs:
+        Debug:
+          COPY_PHASE_STRIP: NO
+          ENABLE_TESTABILITY: YES
+          GCC_OPTIMIZATION_LEVEL: "0"
+          ONLY_ACTIVE_ARCH: YES
+
+schemes:
+  Mac OS X:
+    build:
+      targets:
+        Mac OS X: all
+    run:
+      config: Debug
+      enableGPUFrameCaptureMode: disabled
+      environmentVariables:
+        CGBITMAP_CONTEXT_LOG_ERRORS: "1"
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+  Standard Autopilot:
+    build:
+      targets:
+        Standard Autopilot: all
+        Mac OS X: [run] # the scheme runs XBolo.app, which loads the robot from the build folder
+    run:
+      config: Debug
+      executable: Mac OS X
+      commandLineArguments:
+        "-GSStartGameImmediately YES": true
+        "-GSRobotsDir \"$(BUILT_PRODUCTS_DIR)\"": true
+        "-GSAutomaticallyLoadRobot \"Standard Autopilot\"": true
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

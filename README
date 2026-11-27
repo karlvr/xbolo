@@ -17,3 +17,19 @@ XBolo has been developed without the original source code although the look and 
 The source code of XBolo Map Editor is distributed with a MIT License.
 
 All the graphics and sounds are captured from the original Bolo © 1993 Stuart Cheshire.
+
+## Building
+
+XcodeGen (https://github.com/yonaskolb/XcodeGen) generates the Xcode project from `project.yml`. The repository does not contain `XBolo.xcodeproj`. mise (https://mise.jdx.dev) controls the XcodeGen version, which `mise.toml` pins.
+
+1. Install mise, for example with `brew install mise`.
+2. Install the pinned XcodeGen version: `mise install`.
+3. Get the TCMPortMapper submodule: `git submodule update --init`.
+4. Generate the project: `mise exec -- xcodegen generate`.
+5. Open `XBolo.xcodeproj` in Xcode.
+
+If mise is active in your shell, you can use `xcodegen generate` instead of `mise exec -- xcodegen generate`.
+
+Generate the project again after you add, move or remove a file, and after you change `project.yml`. Do not change build settings or target membership in Xcode, because the next generation deletes those changes. Change `project.yml` instead.
+
+To use a different XcodeGen version, change `mise.toml`, for example with `mise use xcodegen@<version>`.
