@@ -117,8 +117,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// nearest friendly base. A base refills slowly, so an empty base stays
     /// nearly empty for a long time.
     var baseArmour: [Int: Int32] = [:]
-    /// The armour below which a base counts as empty.
-    let emptyBaseArmour: Int32 = 5
+    /// The armour below which a base counts as empty. A base refills slowly,
+    /// about 1 armour in 300 ticks, so a base with less than this gives a
+    /// damaged tank its armour too slowly.
+    let emptyBaseArmour: Int32 = 20
 
 
     // How often to recalculate path (ticks)
