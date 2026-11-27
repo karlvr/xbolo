@@ -288,8 +288,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private func park(cmd: GSRobotCommandState, tankTile: TilePos) {
         if let base = world.nearestSafeFriendlyBase(to: tankTile) {
             refuelBase = base
-            state = .retreatingToRefuel
-            replanCounter = replanInterval
+            if base.pos == tankTile {
+                // Already parked on the base.
+                state = .refueling
+                cmd.decelerate = true
+            } else {
+                state = .retreatingToRefuel
+                replanCounter = replanInterval
+            }
         } else if !world.pillsThreatening(tankTile).isEmpty, let safe = world.nearestSafeTile(from: tankTile) {
             escapeTarget = safe
             planPathToTarget(from: tankTile, to: safe)
