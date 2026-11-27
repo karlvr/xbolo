@@ -48,9 +48,12 @@
  * players. This follows Mac Bolo, where each player's 1000-tick timer fills
  * every base. */
 #define REPLENISHBASETICKS  (1000)
-#define REFUELARMOURTICKS   (46)
-#define REFUELSHELLSTICKS   (7)
-#define REFUELMINESTICKS    (7)
+/* A base gives a tank on it 5 armour each REFUELARMOURTICKS, then a shell
+ * each REFUELSHELLSTICKS, then a mine each REFUELMINESTICKS, as in Mac Bolo:
+ * replay logs on one machine show 50, 8 and 8 ticks. */
+#define REFUELARMOURTICKS   (50)
+#define REFUELSHELLSTICKS   (8)
+#define REFUELMINESTICKS    (8)
 #define DRAINTICKS          (15)
 #define TICKS_PER_FRAME     (USEC_PER_SEC / TICKSPERSEC)
 #define ONBOARD             (0xff)
