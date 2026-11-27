@@ -119,6 +119,10 @@ class WorldModel {
             }
         }
     }
+    /// Tiles that stopped the tank although the map shows them as passable,
+    /// such as a hostile base with armour. Paths do not use them.
+    var blockedTiles: Set<TilePos> = []
+
     /// The danger of a tile within `deathSpotRadius` tiles of a death spot.
     static let deathSpotDanger: Float = 10.0
     static let deathSpotRadius: Float = 3.0
@@ -225,6 +229,7 @@ class WorldModel {
     /// expensive/deadly but boat tiles are attractive (pick up a boat).
     /// `inBoat` gives the boat status to plan for; the default is the tank's.
     func movementCost(at pos: TilePos, inBoat: Bool? = nil) -> Float? {
+        if blockedTiles.contains(pos) { return nil }
         let t = tile(at: pos)
 
         if inBoat ?? hasBoat {

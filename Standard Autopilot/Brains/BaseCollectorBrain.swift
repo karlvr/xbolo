@@ -97,6 +97,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var pillHeat = PillHeatTracker()
     /// The shells of the tank on this step.
     var tankShells: Int32 = 0
+    /// The tick at which each tile in `world.blockedTiles` was blocked.
+    var blockedTileTicks: [TilePos: Int] = [:]
+    /// The ticks for which a blocked tile stays closed to paths (a minute).
+    let blockedTileDuration = 3000
     /// The armour in each friendly base when the player last saw its
     /// stocks, by base number. The status panel shows the stocks of the
     /// nearest friendly base. A base refills slowly, so an empty base stays
@@ -151,6 +155,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         replanCounter += 1
         tankShells = gameState.tankshells
+        for (tile, tick) in blockedTileTicks where tickCount - tick > blockedTileDuration {
+            world.blockedTiles.remove(tile)
+            blockedTileTicks[tile] = nil
+        }
         if gameState.nearestbase >= 0 {
             baseArmour[Int(gameState.nearestbase)] = gameState.nearestbasearmour
         }
@@ -192,6 +200,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         if stuck && state != .scanning {
             NSLog("[Brain] Stuck at (%d, %d)%@ — abandoning current goal",
                   tankTile.x, tankTile.y, gameState.tankobstructed ? " against terrain" : "")
+            // A hostile base with armour stops the tank. Paths go through
+            // hostile bases, because a tank captures one with little armour
+            // on its way, so close this one to paths for a while.
+            if let next = currentPath?.nextWaypoint(from: tankTile), world.tile(at: next) == .hostileBaseTile {
+                NSLog("[Brain] A hostile base at (%d, %d) blocks the way", next.x, next.y)
+                world.blockedTiles.insert(next)
+                blockedTileTicks[next] = tickCount
+            }
             if state == .attackingPill {
                 if let attack = pillAttack, let pill = world.pill(number: attack.pill) {
                     unreachableTargets[pill.pos] = tickCount
