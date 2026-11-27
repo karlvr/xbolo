@@ -25,6 +25,8 @@
 {
   if (self = [super init]) {
     _chatmessages = @[];
+    _playernames = @[];
+    _nearestbase = -1;
   }
   return self;
 }

@@ -123,6 +123,20 @@ static NSString *RobotNameForBundlePath(NSString *path)
 
 @end
 
+// Returns a player number for a robot: the owner, or -1 for neutral.
+static int GSRobotOwner(int owner)
+{
+    return owner == NEUTRAL ? -1 : owner;
+}
+
+// Returns YES when `owner` is the local player or an ally of the local player.
+// Call this with the client locked.
+static BOOL GSRobotIsAllied(int owner)
+{
+    if(owner == NEUTRAL) return NO;
+    return (owner == client.player || testalliance(owner, client.player)) ? YES : NO;
+}
+
 @implementation GSRobot
 
 #define NO_NEW_DATA 0
@@ -372,6 +386,8 @@ static NSString *RobotNameForBundlePath(NSString *path)
     gameState.buildertargety = client.players[client.player].buildertarget.y;
     
     struct Tank tanks[MAX_PLAYERS];
+    int tankPlayers[MAX_PLAYERS];
+    float tankSpeeds[MAX_PLAYERS];
     int readi, writei;
     for(readi = 0, writei = 0; readi < MAX_PLAYERS; readi++)
     {
@@ -385,6 +401,8 @@ static NSString *RobotNameForBundlePath(NSString *path)
                                               ? YES : NO);
                     tanks[writei].position = client.players[readi].tank;
                     tanks[writei].direction = client.players[readi].dir * 8 / M_PI - 0.5;
+                    tankPlayers[writei] = readi;
+                    tankSpeeds[writei] = client.players[readi].speed;
                     writei++;
                 }
             }
@@ -416,6 +434,7 @@ static NSString *RobotNameForBundlePath(NSString *path)
     gameState.shellscount = writei;
     
     struct Builder builders[MAX_PLAYERS];
+    int builderPlayers[MAX_PLAYERS];
     for(readi = 0, writei = 0; readi < MAX_PLAYERS; readi++)
     {
         if(client.players[readi].connected)
@@ -426,6 +445,7 @@ static NSString *RobotNameForBundlePath(NSString *path)
                 {
                     builders[writei].isParachute = status == kBuilderParachute;
                     builders[writei].position = client.players[readi].builder;
+                    builderPlayers[writei] = readi;
                     writei++;
                 }
         }
@@ -433,11 +453,75 @@ static NSString *RobotNameForBundlePath(NSString *path)
     
     gameState.builderscount = writei;
     
+    // Pillboxes and bases: the owner as in the status panel, and the tile and
+    // armour as the player saw them on the map.
+    struct GSRobotPill pills[MAX_PILLS];
+    for(int i = 0; i < client.npills; i++)
+    {
+        int x = client.pills[i].x, y = client.pills[i].y;
+        BOOL carried = client.pills[i].armour == ONBOARD;
+        GSTile tile = carried ? kUnknownTile : client.seentiles[y][x];
+        int armour = -1;
+        if(tile >= kFriendlyPill00Tile && tile <= kFriendlyPill15Tile) armour = tile - kFriendlyPill00Tile;
+        else if(tile >= kHostilePill00Tile && tile <= kHostilePill15Tile) armour = tile - kHostilePill00Tile;
+        // The map shows a pillbox only where the player saw one.
+        BOOL seen = armour != -1;
+        pills[i] = (struct GSRobotPill){ seen ? x : -1, seen ? y : -1, armour, GSRobotOwner(client.pills[i].owner),
+                                         GSRobotIsAllied(client.pills[i].owner), carried };
+    }
+    gameState.pillscount = client.npills;
+    
+    struct GSRobotBase bases[MAX_BASES];
+    int nearestBase = -1;
+    float nearestBaseDistance = 8.0;
+    for(int i = 0; i < client.nbases; i++)
+    {
+        int x = client.bases[i].x, y = client.bases[i].y;
+        BOOL seen = client.seentiles[y][x] != kUnknownTile;
+        BOOL allied = GSRobotIsAllied(client.bases[i].owner);
+        bases[i] = (struct GSRobotBase){ seen ? x : -1, seen ? y : -1, GSRobotOwner(client.bases[i].owner), allied };
+        float distance = mag2f(sub2f(gameState.tankposition, make2f(x + 0.5, y + 0.5)));
+        if(allied && distance < nearestBaseDistance)
+        {
+            nearestBase = i;
+            nearestBaseDistance = distance;
+        }
+    }
+    gameState.basescount = client.nbases;
+    gameState.nearestbase = nearestBase;
+    if(nearestBase != -1)
+    {
+        gameState.nearestbaseshells = client.bases[nearestBase].shells;
+        gameState.nearestbasemines = client.bases[nearestBase].mines;
+        gameState.nearestbasearmour = client.bases[nearestBase].armour;
+    }
+    
+    struct GSRobotPlayer players[MAX_PLAYERS];
+    NSMutableArray<NSString*> *names = [NSMutableArray arrayWithCapacity: MAX_PLAYERS];
+    for(int i = 0; i < MAX_PLAYERS; i++)
+    {
+        BOOL connected = client.players[i].connected ? YES : NO;
+        players[i] = (struct GSRobotPlayer){ connected, connected && GSRobotIsAllied(i) };
+        NSString *name = connected ? [[NSString alloc] initWithBytes: client.players[i].name
+                                                               length: strnlen(client.players[i].name, MAXNAME)
+                                                             encoding: NSUTF8StringEncoding] : nil;
+        [names addObject: name ?: @""];
+    }
+    gameState.playerscount = MAX_PLAYERS;
+    gameState.playernames = names;
+    gameState.playernumber = client.player;
+    gameState.hiddenmines = client.hiddenmines ? YES : NO;
+    
     int totalLength = (WIDTH * WIDTH * sizeof(*gameState.visibletiles) +
                        WIDTH * WIDTH * sizeof(*gameState.visiblenow) +
                        gameState.tankscount * sizeof(*gameState.tanks) +
                        gameState.shellscount * sizeof(*gameState.shells) +
-                       gameState.builderscount * sizeof(*gameState.builders));
+                       gameState.builderscount * sizeof(*gameState.builders) +
+                       gameState.tankscount * (sizeof(*gameState.tankplayers) + sizeof(*gameState.tankspeeds)) +
+                       gameState.builderscount * sizeof(*gameState.builderplayers) +
+                       gameState.pillscount * sizeof(*gameState.pills) +
+                       gameState.basescount * sizeof(*gameState.bases) +
+                       gameState.playerscount * sizeof(*gameState.players));
     
     NSMutableData *data = [NSMutableData dataWithLength: totalLength];
     void *ptr = data.mutableBytes;
@@ -468,6 +552,36 @@ static NSString *RobotNameForBundlePath(NSString *path)
     size = gameState.builderscount * sizeof(*gameState.builders);
     memcpy(ptr, builders, size);
     gameState.builders = ptr;
+    ptr += size;
+    
+    size = gameState.tankscount * sizeof(*gameState.tankplayers);
+    memcpy(ptr, tankPlayers, size);
+    gameState.tankplayers = ptr;
+    ptr += size;
+    
+    size = gameState.tankscount * sizeof(*gameState.tankspeeds);
+    memcpy(ptr, tankSpeeds, size);
+    gameState.tankspeeds = ptr;
+    ptr += size;
+    
+    size = gameState.builderscount * sizeof(*gameState.builderplayers);
+    memcpy(ptr, builderPlayers, size);
+    gameState.builderplayers = ptr;
+    ptr += size;
+    
+    size = gameState.pillscount * sizeof(*gameState.pills);
+    memcpy(ptr, pills, size);
+    gameState.pills = ptr;
+    ptr += size;
+    
+    size = gameState.basescount * sizeof(*gameState.bases);
+    memcpy(ptr, bases, size);
+    gameState.bases = ptr;
+    ptr += size;
+    
+    size = gameState.playerscount * sizeof(*gameState.players);
+    memcpy(ptr, players, size);
+    gameState.players = ptr;
     ptr += size;
     gameState.gamestateData = data;
     
