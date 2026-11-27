@@ -7020,6 +7020,7 @@ int sendmessage(const char *text, int to) {
   int gotlock = 0;
   int i;
   struct CLSendMesg clsendmesg;
+  size_t length;
 
 TRY
   /* client lock */
@@ -7058,8 +7059,19 @@ TRY
     break;
   }
 
+  /* the server disconnects a player who sends a longer text, so cut the
+   * text at the start of a UTF-8 character */
+  length = strlen(text);
+  if (length >= MAX_MESSAGE_LENGTH) {
+    length = MAX_MESSAGE_LENGTH - 1;
+    while (length > 0 && (text[length] & 0xc0) == 0x80) {
+      length--;
+    }
+  }
+
   if (writebuf(&client.sendbuf, &clsendmesg, sizeof(clsendmesg)) == -1) LOGFAIL(errno)
-  if (writebuf(&client.sendbuf, text, strlen(text) + 1) == -1) LOGFAIL(errno)
+  if (writebuf(&client.sendbuf, text, length) == -1) LOGFAIL(errno)
+  if (writebuf(&client.sendbuf, "", 1) == -1) LOGFAIL(errno)
   if (sendbuf(&client.sendbuf, client.cntlsock) == -1) LOGFAIL(errno)
 
   /* client unlock */

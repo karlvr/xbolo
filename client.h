@@ -21,7 +21,7 @@
 #define MAXCHATHISTORY (32)
 
 /** the longest chat message text that the client keeps, with the terminator */
-#define MAXCHATTEXT (256)
+#define MAXCHATTEXT (MAX_MESSAGE_LENGTH)
 
 /** a chat message that the client received from a player */
 struct ChatMessage {
