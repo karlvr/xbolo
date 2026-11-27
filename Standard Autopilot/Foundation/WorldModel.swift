@@ -274,11 +274,33 @@ class WorldModel {
     /// Falls back to nearest if all are threatened.
     func nearestSafeFriendlyBase(to pos: TilePos) -> BaseInfo? {
         let safeBases = friendlyBases.filter { pillsThreatening($0.pos).isEmpty }
-        if let nearest = safeBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) }) {
-            return nearest
+        return safeBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
+    }
+
+    /// Returns the nearest passable tile that no hostile pillbox threatens,
+    /// within `maxTiles` tiles of a search from `pos`, or nil when there is
+    /// none.
+    func nearestSafeTile(from pos: TilePos, maxTiles: Int = 600) -> TilePos? {
+        var queue = [pos]
+        var seen: Set<TilePos> = [pos]
+        var head = 0
+        while head < queue.count && head < maxTiles {
+            let current = queue[head]
+            head += 1
+            if movementCost(at: current) != nil && pillsThreatening(current).isEmpty {
+                return current
+            }
+            for dy in -1...1 {
+                for dx in -1...1 where dx != 0 || dy != 0 {
+                    let next = TilePos(x: current.x + dx, y: current.y + dy)
+                    if !seen.contains(next) && movementCost(at: next) != nil {
+                        seen.insert(next)
+                        queue.append(next)
+                    }
+                }
+            }
         }
-        // All bases are threatened — pick nearest anyway
-        return nearestFriendlyBase(to: pos)
+        return nil
     }
 
     /// Find the nearest non-friendly base (hostile or neutral).

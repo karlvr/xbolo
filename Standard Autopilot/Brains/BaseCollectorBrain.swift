@@ -26,6 +26,7 @@ enum BrainState {
     case retreatingToRefuel   // Heading back to a friendly base
     case refueling            // Sitting on a friendly base restocking
     case exploring             // No known targets — exploring unexplored map areas
+    case escaping              // Nothing to do — leaving the range of hostile pillboxes
 }
 
 // MARK: - Base Collector Brain
@@ -70,6 +71,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var exploredChunks = Set<ChunkPos>()
     private var exploreTarget: TilePos?
     private var exploreFailCount = 0
+    /// The tick at which the brain had explored every chunk, or nil while
+    /// there is more to explore.
+    private var explorationExhaustedTick: Int?
+    /// The tick count after which the brain explores again after it explored
+    /// every chunk (about one minute).
+    private let reexploreInterval = 3000
+    /// The tile that the brain drives to while it escapes pillbox range.
+    private var escapeTarget: TilePos?
 
     // How often to recalculate path (ticks)
     private let replanInterval = 50  // Once per second
@@ -179,6 +188,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleRefueling(cmd: cmd, gameState: gameState, tankTile: tankTile)
         case .exploring:
             handleExploring(cmd: cmd, gameState: gameState, tankTile: tankTile)
+        case .escaping:
+            handleEscaping(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
         // With no goal, stop: the tank keeps its speed until it brakes, and
@@ -219,7 +230,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// refuel or in range of a base that it attacks.
     private var isMovingState: Bool {
         switch state {
-        case .navigatingToBase, .retreatingToRefuel, .exploring:
+        case .navigatingToBase, .retreatingToRefuel, .exploring, .escaping:
             return true
         case .scanning, .attackingBase, .refueling:
             return false
@@ -235,6 +246,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return refuelBase?.pos
         case .exploring:
             return exploreTarget
+        case .escaping:
+            return escapeTarget
         case .scanning:
             return nil
         }
@@ -260,9 +273,46 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             NSLog("[Brain] Target: %@ base at (%d, %d)", "\(target.ownership)", target.pos.x, target.pos.y)
             planPathToTarget(from: tankTile, to: target.pos)
             state = .navigatingToBase
+        } else if explorationExhaustedTick.map({ tickCount - $0 < reexploreInterval }) ?? false {
+            // Nothing to capture and nothing left to explore: park safely.
+            park(cmd: cmd, tankTile: tankTile)
         } else {
             // No known targets — explore the map to find bases
+            explorationExhaustedTick = nil
             transitionToExploring(tankTile: tankTile)
+        }
+    }
+
+    /// Waits safely when the brain has nothing to do: it refuels on a friendly
+    /// base that no pillbox covers, or leaves pillbox range, or stops.
+    private func park(cmd: GSRobotCommandState, tankTile: TilePos) {
+        if let base = world.nearestSafeFriendlyBase(to: tankTile) {
+            refuelBase = base
+            state = .retreatingToRefuel
+            replanCounter = replanInterval
+        } else if !world.pillsThreatening(tankTile).isEmpty, let safe = world.nearestSafeTile(from: tankTile) {
+            escapeTarget = safe
+            planPathToTarget(from: tankTile, to: safe)
+            state = .escaping
+        } else {
+            cmd.decelerate = true
+        }
+    }
+
+    private func handleEscaping(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        guard let target = escapeTarget, !world.pillsThreatening(tankTile).isEmpty else {
+            escapeTarget = nil
+            state = .scanning
+            cmd.decelerate = true
+            return
+        }
+        if replanCounter >= replanInterval {
+            planPathToTarget(from: tankTile, to: target)
+        }
+        if let path = currentPath, !path.isEmpty {
+            applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
+        } else {
+            cmd.decelerate = true
         }
     }
 
@@ -507,9 +557,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                     return
                 }
             } else {
-                // Everywhere is explored or unreachable — reset and try again
+                // Everywhere is explored or unreachable. Wait a while before
+                // the brain explores again.
                 NSLog("[Brain] All chunks explored — resetting exploration")
                 exploredChunks.removeAll()
+                explorationExhaustedTick = tickCount
                 state = .scanning
                 return
             }
@@ -704,6 +756,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         progress.reset()
         unreachableTargets.removeAll()
         exploreTarget = nil
+        escapeTarget = nil
         exploreFailCount = 0
         // Note: don't clear exploredChunks — we remember what we've seen across respawns
     }
