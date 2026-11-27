@@ -1,14 +1,14 @@
 # Robot progress report
 
 This report covers the work on the robot brain on the branch
-`claude/brain-on-develop`, from the simulator to pillbox attacks.
+`claude/brain-on-develop`, from the simulator to duels between robots.
 
 ## Summary
 
 - **Simulator.** `xbolo-sim` plays a robot on a map, alone or against
   opponent robots, more than 100 times faster than real time, and gives the
-  same game for the same seed. 18 scenarios, 24 random islands and a
-  scenario runner test each change. See
+  same game for the same seed. 19 scenarios, 24 random islands, a scenario
+  runner and a duel runner test each change. See
   [Simulator/README.md](../Simulator/README.md).
 - **Interface version 3.** A robot gets what a player sees, as exact numbers:
   the exact angle, speed and heading of the tank, the gun, the builder, the
@@ -22,25 +22,29 @@ This report covers the work on the robot brain on the branch
 
 | Test | Original brain | Now |
 |---|---|---|
-| Small scenarios | 0 of 12 pass | 14 of 14 pass (2 of them new) |
-| Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 12 pillboxes, 8 deaths |
+| Small scenarios | 0 of 12 pass | 15 of 15 pass (3 of them new) |
+| Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 7 deaths |
 | Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 38 pillboxes, 15 deaths |
-| 12 tuning islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, 15 pillboxes, 2 deaths |
-| 24 new islands, 5 minutes, not tuned | — | 141 of 141 bases, 29 of 91 pillboxes, 10 deaths |
+| 12 islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, all 12 pass |
+| 24 islands used in tuning, 5 minutes | — | 149 of 149 bases, 28 of 75 pillboxes, 7 deaths |
+| 24 other islands, 5 minutes, not tuned | — | 141 of 141 bases, 26 of 91 pillboxes, 11 deaths |
 
 The robot captures all 11 bases of Everard Island in a median of 5.1
 minutes.
 
-Duels on Everard Island, 16 games of 10 minutes:
+Duels on Everard Island, 64 games of 10 minutes, 32 seeds in each
+direction (`Simulator/duel.py`):
 
 | Robot | Opponent | Deaths | Opponent deaths | Bases held at the end |
 |---|---|---|---|---|
-| Before fights | Before fights | 14 | 14 | 66 against 81 |
-| With fights | Before fights | 4 | 50 | 71 against 87 |
-| With fights and boats | With fights | 28 | 26 | 69 against 97 |
+| With fights | Before fights | 44 | 213 | 343 against 326 |
+| Now | Before fights | 62 | 155 | 331 against 330 |
+| Now | With fights | 127 | 134 | 342 against 337 |
+| With fights | With fights | 136 | 136 | 341 against 341 |
 
-The second robot of a duel holds more bases in every pair, also when both
-robots are the same, so compare each row with the row of the same pair.
+By chance, 64 duels differ by about 10 bases. The fights win clearly: the
+opponent without them dies 3 to 5 times as often. The later changes help on
+other maps and make no clear difference in duels.
 
 ## What changed
 
@@ -59,7 +63,7 @@ robots are the same, so compare each row with the row of the same pair.
 - `--dump-tiles` prints the map that the player saw around a point.
 - Opponent robots each run in their own process, and the first process
   relays the tank updates between them. Each opponent writes its deaths and
-  lost armour.
+  lost armour. `duel.py` plays duels in both directions.
 
 ### Robot interface
 
@@ -88,7 +92,11 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
 - **Exploration.** The brain explores only while bases or pillboxes are
   unseen.
 - **Safety.** No attacks on pillboxes near spawn points, a careful approach
-  to bases on the coast, and no refuelling on an empty base.
+  to bases on the coast, no refuelling on an empty base, more danger near
+  the places where the tank died, and a hostile base that stops the tank
+  closes for a minute.
+- **Structure.** The brain is in six files: the state machine, and one file
+  each for exploration, pillboxes, fights, the builder and walls.
 
 ### Engine fixes that change normal play
 
@@ -122,6 +130,14 @@ status panel. This report does not change that.
 - **The simulator records hidden values.** The fire interval of a pillbox is
   in the events only to test the robot's estimates. The robot does not get
   it.
+- **Duels both ways, against more than one robot.** One change helped
+  against one earlier robot and hurt against another: closing all hostile
+  bases to paths. So each duel change is tested in both directions against
+  two earlier robots.
+- **Rejected changes.** These did not help and are not in the brain: base
+  order with a look at the next base, a cover rule for pillbox approaches,
+  attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
+  fighting on to 5 armour, and other fight distances.
 
 ## Open problems
 
@@ -133,15 +149,17 @@ status panel. This report does not change that.
   worse.
 - **Exploration.** On Everard Island, exploration still takes about a
   quarter of the time to the last base capture.
-- **Repairs and mines.** The builder does not repair pillboxes, build roads
-  or boats, or lay mines.
+- **Resupply in duels.** A robot spends about 40% of a duel on the way to a
+  base and on it.
+- **Builder.** The builder does not build roads or boats, or lay mines. No
+  test damages a friendly pillbox yet, so its repairs are not tested.
 - **Older fields.** `tankdirection` and `Tank.direction` round down, and
   `Tank.friendly` is one-sided. Version 3 keeps them for version 2 robots.
 
 ## Next steps
 
-1. Defend bases and pillboxes: repair friendly pillboxes, and come back to a
-   base that an enemy attacks.
+1. Defend bases and pillboxes: come back to a base that an enemy attacks,
+   and test the repairs.
 2. Improve tank fights: dodge across the enemy's line of fire, and choose
    when to fight from the damage done.
 3. Use the builder for roads and bridges on routes that the tank uses often,
