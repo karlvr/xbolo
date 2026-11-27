@@ -220,6 +220,14 @@ static NSString *RobotNameForBundlePath(NSString *path)
     }
 }
 
++ (nullable instancetype)robotWithURL:(NSURL *)url
+{
+    NSBundle *bundle = [NSBundle bundleWithURL: url];
+    if(!bundle || ![bundle load])
+        return nil;
+    return [[self alloc] initWithBundle: bundle];
+}
+
 - (instancetype)initWithBundle: (NSBundle *)bundle
 {
     if((self = [self init])) {
@@ -241,7 +249,9 @@ static NSString *RobotNameForBundlePath(NSString *path)
     return RobotNameForBundlePath(_bundle.bundlePath);
 }
 
-- (BOOL)loadWithError:(NSError**)error
+// Creates the robot instance after a version check. Returns NO with an error
+// when the robot needs a newer interface.
+- (BOOL)_createRobotWithError:(NSError**)error
 {
     Class class = _bundle.principalClass;
     if([class minimumRobotInterfaceVersionRequired] > GS_ROBOT_CURRENT_INTERFACE_VERSION)
@@ -259,20 +269,40 @@ static NSString *RobotNameForBundlePath(NSString *path)
     // The robot gets only the messages that arrive after it loads.
     _chatCursor.started = NO;
     [_chatMessages removeAllObjects];
+    return YES;
+}
+
+- (BOOL)loadWithError:(NSError**)error
+{
+    if(![self _createRobotWithError: error])
+        return NO;
     // Reset condition lock state so step() doesn't bail on THREAD_EXITED from a previous unload
     [_condLock lock];
     [_condLock unlockWithCondition: NO_NEW_DATA];
+    _threaded = YES;
     [NSThread detachNewThreadSelector: @selector(_watcherThread) toTarget: self withObject: nil];
-    return YES; // no errors, never any error, hooray!
+    return YES;
+}
+
+- (BOOL)loadSynchronousWithError:(NSError**)error
+{
+    if(![self _createRobotWithError: error])
+        return NO;
+    _threaded = NO;
+    return YES;
 }
 
 - (void)unload
 {
-    [_condLock lock];
-    _halt = YES;
-    [_condLock unlockWithCondition: NEW_DATA];
-    [_condLock lockWhenCondition: THREAD_EXITED];
-    [_condLock unlock];
+    if(_threaded)
+    {
+        [_condLock lock];
+        _halt = YES;
+        [_condLock unlockWithCondition: NEW_DATA];
+        [_condLock lockWhenCondition: THREAD_EXITED];
+        [_condLock unlock];
+        _threaded = NO;
+    }
 
     // Release all keys except brake, and press brake so the tank decelerates
     // instead of coasting on its remaining momentum.
@@ -282,10 +312,9 @@ static NSString *RobotNameForBundlePath(NSString *path)
     _robot = nil;
 }
 
-- (void)step
+// Returns the game state of the local player. Call this with the client locked.
+- (GSRobotGameState *)_makeGameState
 {
-    NSParameterAssert(_robot);
-    
     GSRobotGameState *gameState = [GSRobotGameState new];
     gameState.worldwidth = WIDTH;
     gameState.worldheight = WIDTH;
@@ -441,7 +470,15 @@ static NSString *RobotNameForBundlePath(NSString *path)
     gameState.builders = ptr;
     ptr += size;
     gameState.gamestateData = data;
+    
+    return gameState;
+}
 
+- (void)step
+{
+    NSParameterAssert(_robot);
+    
+    GSRobotGameState *gameState = [self _makeGameState];
     NSArray<GSRobotMessage*> *newChatMessages = [self _readChatHistory];
 
     [_condLock lock];
@@ -500,6 +537,62 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
     return result;
 }
 
+- (GSRobotCommandState *)stepSynchronously
+{
+    NSParameterAssert(_robot);
+    NSParameterAssert(!_threaded);
+    
+    GSRobotGameState *gameState = [self _makeGameState];
+    gameState.chatmessages = [self _readChatHistory];
+    gameState.messages = [_messages copy];
+    [_messages removeAllObjects];
+    return [_robot stepXBoloRobotWithGameState: gameState];
+}
+
+- (void)applyCommand:(GSRobotCommandState *)commandState
+{
+    int keys = 0;
+    if(commandState.accelerate) keys |= ACCELMASK;
+    if(commandState.decelerate) keys |= BRAKEMASK;
+    if(commandState.left)       keys |= TURNLMASK;
+    if(commandState.right)      keys |= TURNRMASK;
+    if(commandState.gunup)      keys |= INCREMASK;
+    if(commandState.gundown)    keys |= DECREMASK;
+    if(commandState.mine)       keys |= LMINEMASK;
+    if(commandState.fire)       keys |= SHOOTMASK;
+    
+    keyevent(keys, 1);
+    keyevent(~keys, 0);
+    
+    if(commandState.buildercommand != BUILDERNILL)
+    {
+        GSPoint p = { commandState.builderx, commandState.buildery };
+        lockclient();
+        buildercommand(commandState.buildercommand, p);
+        unlockclient();
+    }
+
+    if((commandState.playersToAllyWith).count)
+    {
+        lockclient();
+        uint16_t players = 0;
+        int i;
+        for(NSString *name in commandState.playersToAllyWith)
+        {
+            const char *cname = name.UTF8String;
+            for(i = 0; i < MAX_PLAYERS; i++)
+            {
+                if(client.players[i].connected)
+                    if(strncmp(client.players[i].name, cname, MAXNAME) == 0)
+                        players |= 1 << i;
+            }
+        }
+        if(players)
+            requestalliance(players);
+        unlockclient();
+    }
+}
+
 - (void)receivedMessage: (NSString *)message
 {
     [_messages addObject: message];
@@ -526,46 +619,7 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
         
         GSRobotCommandState *commandState = [_robot stepXBoloRobotWithGameState: gsdata];
         
-        int keys = 0;
-        if(commandState.accelerate) keys |= ACCELMASK;
-        if(commandState.decelerate) keys |= BRAKEMASK;
-        if(commandState.left)       keys |= TURNLMASK;
-        if(commandState.right)      keys |= TURNRMASK;
-        if(commandState.gunup)      keys |= INCREMASK;
-        if(commandState.gundown)    keys |= DECREMASK;
-        if(commandState.mine)       keys |= LMINEMASK;
-        if(commandState.fire)       keys |= SHOOTMASK;
-        
-        keyevent(keys, 1);
-        keyevent(~keys, 0);
-        
-        if(commandState.buildercommand != BUILDERNILL)
-        {
-            GSPoint p = { commandState.builderx, commandState.buildery };
-            lockclient();
-            buildercommand(commandState.buildercommand, p);
-            unlockclient();
-        }
-        
-        if((commandState.playersToAllyWith).count)
-        {
-            lockclient();
-            uint16_t players = 0;
-            int i;
-            for(NSString *name in commandState.playersToAllyWith)
-            {
-                const char *cname = name.UTF8String;
-                for(i = 0; i < MAX_PLAYERS; i++)
-                {
-                    if(client.players[i].connected)
-                        if(strncmp(client.players[i].name, cname, MAXNAME) == 0)
-                            players |= 1 << i;
-                }
-            }
-            if(players)
-                requestalliance(players);
-            unlockclient();
-        }
+        [self applyCommand: commandState];
     }
 }
 
