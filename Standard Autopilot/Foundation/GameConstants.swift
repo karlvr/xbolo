@@ -44,6 +44,11 @@ func stoppingDistance(speed: Float) -> Float {
 // MARK: - Shells
 
 let kShellVelocity: Float = 7.0
+/// The highest turn rate of the tank on road, grass and in a boat, in
+/// radians per second. It is a quarter of this on river, swamp, crater and
+/// rubble, and half of this in forest.
+let kRoadTurnRate: Float = 2.5
+
 let kMinRange: Float = 1.0
 let kMaxRange: Float = 7.0
 

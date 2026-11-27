@@ -171,9 +171,15 @@ class SteeringController {
         var output = steerToward(target: point, gameState: gameState, stopAtTarget: isPathEnd)
 
         // Near walls, brake when the tank cannot slow down to the speed of the
-        // next corner before it reaches it. A landing never brakes.
-        if precise && output.accelerate, let corner = nextCorner(waypoints, from: segment, tankPos: tankPos) {
-            let cornerSpeed = speedForTurn(corner.angle)
+        // next corner before it reaches it. The tank keeps its speed when it
+        // does not accelerate, so this applies also while it only turns. A
+        // landing never brakes.
+        if precise, let corner = nextCorner(waypoints, from: segment, tankPos: tankPos) {
+            // On slow terrain the tank turns more slowly, so it must be slower
+            // for the same corner.
+            let turnRate = min(world?.turnRate(at: tilePosFromVec2f(tankPos)) ?? kRoadTurnRate,
+                               world?.turnRate(at: waypoints[corner.index]) ?? kRoadTurnRate)
+            let cornerSpeed = speedForTurn(corner.angle) * turnRate / kRoadTurnRate
             let speed = gameState.tankspeed
             let neededDistance = (speed * speed - cornerSpeed * cornerSpeed) / (2 * kTankAcceleration)
             let landing = (segment + 1...corner.index).contains { isLanding(at: waypoints[$0], gameState: gameState) }

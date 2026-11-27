@@ -234,8 +234,13 @@ class WorldModel {
                     else if neighborCost > myCost {
                         penalty = max(penalty, (neighborCost - myCost) * 0.15)
                     }
+                } else if !hasBoat && isDeepWater(at: neighbor) {
+                    // Without a boat, deep water drowns the tank, and the
+                    // steering can cut a corner over it. Keep paths off the
+                    // coast.
+                    penalty = max(penalty, 3.0)
                 } else {
-                    // Adjacent tile is impassable (wall, sea) — moderate penalty
+                    // Adjacent tile is impassable (wall) — moderate penalty
                     penalty = max(penalty, myCost * 0.25)
                 }
             }
@@ -290,13 +295,27 @@ class WorldModel {
         return true
     }
 
-    /// Find the nearest friendly base that isn't under fire from hostile pillboxes.
-    /// Checks line-of-sight so a pillbox behind a wall doesn't count as a threat.
-    /// Falls back to nearest if all are threatened.
-    /// Bases whose numbers are in `excluding` do not count.
+    /// Returns the nearest friendly base that no hostile pillbox fires at.
+    /// A pillbox fires at a tank in its range even through walls: the walls
+    /// stop its shells, but the shells wear the walls down. So a base in the
+    /// range of a live hostile pillbox counts as safe only when there is no
+    /// other base, and then only when walls stand in between. Bases whose
+    /// numbers are in `excluding` do not count.
     func nearestSafeFriendlyBase(to pos: TilePos, excluding: Set<Int> = []) -> BaseInfo? {
-        let safeBases = friendlyBases.filter { !excluding.contains($0.number) && pillsThreatening($0.pos).isEmpty }
-        return safeBases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
+        let candidates = friendlyBases.filter { !excluding.contains($0.number) }
+        let nearest = { (bases: [BaseInfo]) in
+            bases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
+        }
+        return nearest(candidates.filter { pillsInRange($0.pos).isEmpty })
+            ?? nearest(candidates.filter { pillsThreatening($0.pos).isEmpty })
+    }
+
+    /// Returns the live hostile pillboxes within `pillRange` of `pos`, with
+    /// or without walls in between.
+    func pillsInRange(_ pos: TilePos) -> [PillInfo] {
+        return pills.filter { pill in
+            pill.ownership == .hostile && pill.armorLevel > 0 && pill.pos.floatDistance(to: pos) <= Self.pillRange
+        }
     }
 
     /// Returns the nearest passable tile that no hostile pillbox threatens,
@@ -525,6 +544,30 @@ class WorldModel {
             }
         }
         return true
+    }
+
+    /// Returns the highest turn rate of the tank on `pos`, in radians per
+    /// second. This follows maxturnspeed() in client.c.
+    func turnRate(at pos: TilePos) -> Float {
+        let t = tile(at: pos)
+        if hasBoat && isWaterTile(at: pos) {
+            return kRoadTurnRate
+        }
+        switch t {
+        case .riverTile, .swampTile, .minedSwampTile, .craterTile, .minedCraterTile, .rubbleTile, .minedRubbleTile:
+            return kRoadTurnRate / 4
+        case .forestTile, .minedForestTile:
+            return kRoadTurnRate / 2
+        default:
+            return kRoadTurnRate
+        }
+    }
+
+    /// Returns true when `pos` is deep sea, which drowns a tank without a
+    /// boat.
+    func isDeepWater(at pos: TilePos) -> Bool {
+        let t = tile(at: pos)
+        return t == .seaTile || t == .minedSeaTile
     }
 
     /// Whether a tile is water (river, sea, boat).

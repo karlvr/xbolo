@@ -1,0 +1,780 @@
+{
+ "date": "2026-11-28 01:11:48",
+ "results": [
+  {
+   "scenario": "island-01",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-01.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 767,
+     "base": 3
+    },
+    {
+     "tick": 1431,
+     "base": 1
+    },
+    {
+     "tick": 1889,
+     "base": 0
+    },
+    {
+     "tick": 2960,
+     "base": 5
+    },
+    {
+     "tick": 5403,
+     "base": 2
+    },
+    {
+     "tick": 6054,
+     "base": 4
+    }
+   ],
+   "firstCaptureTick": 767,
+   "pills": {
+    "total": 5,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 12100,
+     "pill": 0
+    },
+    {
+     "tick": 13501,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 526.85,
+   "aliveTicks": 15000,
+   "obstructedTicks": 164,
+   "stalledTicks": 201,
+   "traceHash": "4c45ecc5abaf6c06"
+  },
+  {
+   "scenario": "island-02",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-02.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 4,
+    "friendly": 4,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 755,
+     "base": 1
+    },
+    {
+     "tick": 1177,
+     "base": 3
+    },
+    {
+     "tick": 2618,
+     "base": 0
+    },
+    {
+     "tick": 3143,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 755,
+   "pills": {
+    "total": 4,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 4,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 153.33,
+   "aliveTicks": 15000,
+   "obstructedTicks": 348,
+   "stalledTicks": 313,
+   "traceHash": "9978d4a216bf51a9"
+  },
+  {
+   "scenario": "island-03",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-03.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 111,
+     "base": 0
+    },
+    {
+     "tick": 915,
+     "base": 1
+    },
+    {
+     "tick": 1262,
+     "base": 3
+    },
+    {
+     "tick": 1525,
+     "base": 6
+    },
+    {
+     "tick": 1735,
+     "base": 5
+    },
+    {
+     "tick": 1960,
+     "base": 4
+    },
+    {
+     "tick": 2667,
+     "base": 2
+    },
+    {
+     "tick": 3208,
+     "base": 7
+    }
+   ],
+   "firstCaptureTick": 111,
+   "pills": {
+    "total": 2,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 6804,
+     "pill": 1
+    },
+    {
+     "tick": 8783,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 315.93,
+   "aliveTicks": 15000,
+   "obstructedTicks": 157,
+   "stalledTicks": 108,
+   "traceHash": "69c6cfbbb512793e"
+  },
+  {
+   "scenario": "island-04",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-04.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 296,
+     "base": 0
+    },
+    {
+     "tick": 606,
+     "base": 2
+    },
+    {
+     "tick": 1005,
+     "base": 5
+    },
+    {
+     "tick": 1584,
+     "base": 7
+    },
+    {
+     "tick": 2502,
+     "base": 3
+    },
+    {
+     "tick": 2786,
+     "base": 1
+    },
+    {
+     "tick": 3065,
+     "base": 4
+    },
+    {
+     "tick": 3391,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 296,
+   "pills": {
+    "total": 3,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 412.88,
+   "aliveTicks": 15000,
+   "obstructedTicks": 238,
+   "stalledTicks": 279,
+   "traceHash": "85b26202bc224a67"
+  },
+  {
+   "scenario": "island-05",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-05.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 295,
+     "base": 2
+    },
+    {
+     "tick": 635,
+     "base": 3
+    },
+    {
+     "tick": 1105,
+     "base": 4
+    },
+    {
+     "tick": 1812,
+     "base": 1
+    },
+    {
+     "tick": 2180,
+     "base": 0
+    },
+    {
+     "tick": 3071,
+     "base": 5
+    },
+    {
+     "tick": 3991,
+     "base": 7
+    },
+    {
+     "tick": 4392,
+     "base": 6
+    }
+   ],
+   "firstCaptureTick": 295,
+   "pills": {
+    "total": 2,
+    "friendly": 1,
+    "carried": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 11765,
+     "pill": 0
+    },
+    {
+     "tick": 12880,
+     "pill": 1
+    }
+   ],
+   "deaths": 1,
+   "kills": 0,
+   "distance": 387.28,
+   "aliveTicks": 14896,
+   "obstructedTicks": 64,
+   "stalledTicks": 158,
+   "traceHash": "f2badf8a4969c918"
+  },
+  {
+   "scenario": "island-06",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-06.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 495,
+     "base": 1
+    },
+    {
+     "tick": 1026,
+     "base": 4
+    },
+    {
+     "tick": 1645,
+     "base": 2
+    },
+    {
+     "tick": 1972,
+     "base": 3
+    },
+    {
+     "tick": 2390,
+     "base": 5
+    },
+    {
+     "tick": 3246,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 495,
+   "pills": {
+    "total": 3,
+    "friendly": 1,
+    "carried": 0,
+    "neutral": 2,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 10514,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 487.98,
+   "aliveTicks": 15000,
+   "obstructedTicks": 279,
+   "stalledTicks": 163,
+   "traceHash": "b3d1f987fee3c6c3"
+  },
+  {
+   "scenario": "island-07",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-07.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 5,
+    "friendly": 5,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 344,
+     "base": 1
+    },
+    {
+     "tick": 1438,
+     "base": 4
+    },
+    {
+     "tick": 1706,
+     "base": 3
+    },
+    {
+     "tick": 2351,
+     "base": 2
+    },
+    {
+     "tick": 3183,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 344,
+   "pills": {
+    "total": 3,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 280.43,
+   "aliveTicks": 15000,
+   "obstructedTicks": 380,
+   "stalledTicks": 205,
+   "traceHash": "7c24bc3fe6a7b075"
+  },
+  {
+   "scenario": "island-08",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-08.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 6,
+    "friendly": 6,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 631,
+     "base": 3
+    },
+    {
+     "tick": 1029,
+     "base": 1
+    },
+    {
+     "tick": 1652,
+     "base": 5
+    },
+    {
+     "tick": 2032,
+     "base": 2
+    },
+    {
+     "tick": 2471,
+     "base": 4
+    },
+    {
+     "tick": 3403,
+     "base": 0
+    }
+   ],
+   "firstCaptureTick": 631,
+   "pills": {
+    "total": 3,
+    "friendly": 2,
+    "carried": 0,
+    "neutral": 1,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 8983,
+     "pill": 0
+    },
+    {
+     "tick": 12646,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 474.01,
+   "aliveTicks": 15000,
+   "obstructedTicks": 45,
+   "stalledTicks": 132,
+   "traceHash": "e05e45ea20d78649"
+  },
+  {
+   "scenario": "island-09",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-09.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 8,
+    "friendly": 8,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 257,
+     "base": 0
+    },
+    {
+     "tick": 683,
+     "base": 4
+    },
+    {
+     "tick": 970,
+     "base": 6
+    },
+    {
+     "tick": 1403,
+     "base": 5
+    },
+    {
+     "tick": 2158,
+     "base": 1
+    },
+    {
+     "tick": 3317,
+     "base": 3
+    },
+    {
+     "tick": 3772,
+     "base": 7
+    },
+    {
+     "tick": 4463,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 257,
+   "pills": {
+    "total": 4,
+    "friendly": 1,
+    "carried": 0,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 12024,
+     "pill": 1
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 514.11,
+   "aliveTicks": 15000,
+   "obstructedTicks": 105,
+   "stalledTicks": 171,
+   "traceHash": "2033256558ae0789"
+  },
+  {
+   "scenario": "island-10",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-10.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 7,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 311,
+     "base": 3
+    },
+    {
+     "tick": 542,
+     "base": 4
+    },
+    {
+     "tick": 805,
+     "base": 1
+    },
+    {
+     "tick": 1103,
+     "base": 0
+    },
+    {
+     "tick": 2270,
+     "base": 6
+    },
+    {
+     "tick": 2664,
+     "base": 5
+    },
+    {
+     "tick": 3792,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 311,
+   "pills": {
+    "total": 5,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 5,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 273.75,
+   "aliveTicks": 15000,
+   "obstructedTicks": 25,
+   "stalledTicks": 57,
+   "traceHash": "b1b7308d7f622f37"
+  },
+  {
+   "scenario": "island-11",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-11.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 7,
+    "friendly": 7,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 380,
+     "base": 0
+    },
+    {
+     "tick": 1009,
+     "base": 6
+    },
+    {
+     "tick": 1317,
+     "base": 4
+    },
+    {
+     "tick": 1836,
+     "base": 5
+    },
+    {
+     "tick": 2177,
+     "base": 3
+    },
+    {
+     "tick": 2414,
+     "base": 1
+    },
+    {
+     "tick": 4425,
+     "base": 2
+    }
+   ],
+   "firstCaptureTick": 380,
+   "pills": {
+    "total": 3,
+    "friendly": 0,
+    "carried": 0,
+    "neutral": 3,
+    "hostile": 0
+   },
+   "pillCaptures": [],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 494.37,
+   "aliveTicks": 15000,
+   "obstructedTicks": 672,
+   "stalledTicks": 274,
+   "traceHash": "29f22d5f86fa81fe"
+  },
+  {
+   "scenario": "island-12",
+   "passed": true,
+   "failures": [],
+   "map": "Simulator/Islands/island-12.json",
+   "robot": "Standard Autopilot",
+   "seed": 1,
+   "ticks": 15000,
+   "gameSeconds": 300.0,
+   "bases": {
+    "total": 5,
+    "friendly": 5,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "captures": [
+    {
+     "tick": 326,
+     "base": 4
+    },
+    {
+     "tick": 600,
+     "base": 2
+    },
+    {
+     "tick": 1138,
+     "base": 0
+    },
+    {
+     "tick": 1959,
+     "base": 1
+    },
+    {
+     "tick": 2246,
+     "base": 3
+    }
+   ],
+   "firstCaptureTick": 326,
+   "pills": {
+    "total": 2,
+    "friendly": 1,
+    "carried": 1,
+    "neutral": 0,
+    "hostile": 0
+   },
+   "pillCaptures": [
+    {
+     "tick": 6538,
+     "pill": 1
+    },
+    {
+     "tick": 9844,
+     "pill": 0
+    }
+   ],
+   "deaths": 0,
+   "kills": 0,
+   "distance": 333.35,
+   "aliveTicks": 15000,
+   "obstructedTicks": 119,
+   "stalledTicks": 134,
+   "traceHash": "ad9f7a8bbad385bb"
+  }
+ ]
+}
