@@ -111,6 +111,29 @@ struct Builder
     Vec2f position;
 };
 
+//! The players who receive a chat message.
+typedef NS_ENUM(int, GSRobotMessageRecipients) {
+    GSRobotMessageEveryone,
+    GSRobotMessageAllies,
+    GSRobotMessageNearby,
+};
+
+//! A chat message that a player sent. New in interface version 3.
+@interface GSRobotMessage: NSObject
+//! The number of the player who sent the message, 0 to 15.
+@property int sender;
+//! The players who receive the message.
+@property GSRobotMessageRecipients recipients;
+//! The text of the message, without the name of the sender.
+@property (copy) NSString *text;
+@end
+
+//! The state of the game that a robot gets on each tick.
+//!
+//! A robot gets the information that a player sees on the screen and in the
+//! status panels, as exact numbers. It does not get information that a player
+//! cannot see, such as hidden mines or the current state of tiles out of view.
+//! The pointers are valid only during the call that receives the state.
 @interface GSRobotGameState: NSObject
 @property int worldwidth, worldheight;
 @property GSTileType *visibletiles; //!< worldwidth * worldheight elements, row major
@@ -143,6 +166,67 @@ struct Builder
 @property (copy, nullable) NSArray<NSString*> *messages;
 @property (strong) NSMutableData *gamestateData;
 
+// The properties below are new in interface version 3.
+
+//! The number of the current game tick. It increases by one on each tick, 50
+//! times a second, while the game runs. A robot can use it to find skipped
+//! ticks and to calculate rates of change.
+@property int tick;
+
+//! The exact angle of the tank and its gun, in radians from 0 to 2π. The angle
+//! increases counterclockwise from east (+x), and north is −y. Shells fire
+//! along this angle.
+@property float tankangle;
+//! The direction that the tank moves in, 0 to 15. Each step is π/8
+//! counterclockwise from east, so 4 is north. The tank moves along the step
+//! that is nearest to \c tankangle. Use this in place of \c tankdirection,
+//! which is one step lower for most angles.
+@property int tankheading;
+//! The speed of the tank along \c tankheading, in tiles per second.
+@property float tankspeed;
+//! The turn rate of the tank, in radians per second. A positive rate turns
+//! the tank counterclockwise, to the left. The rate is zero when the robot
+//! does not turn.
+@property float tankturnspeed;
+//! The distance from the tank to the point where its shells land, in tiles,
+//! from 1 to 7.
+@property float gunrange;
+//! True when a wall, another solid tile or the shore stopped the tank on the
+//! last tick. It is false when the tank stands still next to a wall without
+//! driving into it.
+@property BOOL tankobstructed;
+//! True when forest hides the tank from pillboxes that are more than 2 tiles
+//! away.
+@property BOOL tankhidden;
+//! True when the gun has reloaded and the tank has shells, so the tank fires
+//! on the next tick that it holds \c fire.
+@property BOOL gunready;
+//! True when the tank is alive. False while the tank explodes and waits to
+//! respawn.
+@property BOOL tankalive;
+//! The number of tanks that this player has destroyed in this game.
+@property int kills;
+//! The number of times that this player's tank was destroyed in this game.
+//! A robot can compare it with the previous value to find a respawn.
+@property int deaths;
+
+//! The position of the builder, in tiles. Valid when \c builderstate is not
+//! 1 (in the tank).
+@property Vec2f builderposition;
+//! The tile that the builder goes to. Valid when \c builderstate is 2 (out of
+//! the tank).
+@property int buildertargetx, buildertargety;
+
+//! worldwidth * worldheight elements, row major. An element is 1 where the
+//! player sees the tile now, and 0 where \c visibletiles shows the last state
+//! that the player saw.
+@property uint8_t *visiblenow;
+
+//! The chat messages that players sent since the previous state that the
+//! robot got, oldest first. The robot gets each message once, also when it
+//! skips ticks.
+@property (copy) NSArray<GSRobotMessage*> *chatmessages;
+
 @end
 
 #if INTERNAL_GSROBOT_INCLUDE
@@ -169,7 +253,7 @@ struct Builder
 
 @end
 
-#define GS_ROBOT_CURRENT_INTERFACE_VERSION 2
+#define GS_ROBOT_CURRENT_INTERFACE_VERSION 3
 
 NS_SWIFT_NAME(GSRobotProtocol)
 @protocol GSRobot <NSObject>

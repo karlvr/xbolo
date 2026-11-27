@@ -247,6 +247,8 @@ TRY
   client.timelimitreached = 0;
   client.basecontrolreached = 0;
   client.spawned = 0;
+  client.obstructed = 0;
+  client.chat.count = 0;
   client.kills = 0;
   client.deaths = 0;
 
@@ -1560,6 +1562,17 @@ TRY
     client.printmessage(srsendmesg->to, messagetext);
     free(messagetext);
     messagetext = NULL;
+  }
+
+  /* keep the message with its sender for robots */
+  {
+    struct ChatMessage *chatmessage;
+
+    chatmessage = &client.chat.messages[client.chat.count%MAXCHATHISTORY];
+    chatmessage->player = srsendmesg->player;
+    chatmessage->to = srsendmesg->to;
+    utf8cpy(chatmessage->text, (char *)(srsendmesg + 1), sizeof(chatmessage->text));
+    client.chat.count++;
   }
 
   /* clear buffer of read data */
@@ -4202,6 +4215,10 @@ int isshore(int x, int y) {
 
 int tankmovelogic(int player) {
 TRY
+  if (player == client.player) {
+    client.obstructed = 0;
+  }
+
   if (client.players[player].connected) {
     if (client.players[player].dead) {
       if (player == client.player) {
@@ -4424,6 +4441,10 @@ TRY
         if (mag2f(push) > 0.00001) {
           float f;
 
+          if (player == client.player) {
+            client.obstructed = 1;
+          }
+
           f = mag2f(prj2f(push, mul2f(dir2vec(client.players[player].dir), client.players[player].speed)));
 
           if (f < PUSHFORCE) {
@@ -4441,8 +4462,17 @@ TRY
       }
 
       /* collisions with terrain */
-      collisionowner = player;
-      client.players[player].tank = collisiondetect(client.players[player].tank, TANKRADIUS, tankcollision);
+      {
+        Vec2f moved;
+
+        collisionowner = player;
+        moved = client.players[player].tank;
+        client.players[player].tank = collisiondetect(moved, TANKRADIUS, tankcollision);
+
+        if (player == client.player && (client.players[player].tank.x != moved.x || client.players[player].tank.y != moved.y)) {
+          client.obstructed = 1;
+        }
+      }
     }
   }
 
@@ -4650,7 +4680,7 @@ TRY
       }
 
       /* fire shell */
-      if ((client.players[client.player].inputflags & SHOOTMASK) && (client.shellcounter > TICKSPERSEC/SHELLRATE)) {
+      if ((client.players[client.player].inputflags & SHOOTMASK) && gunreloaded()) {
         if (client.shells > 0) {
           struct Shell *shell;
 
@@ -7020,6 +7050,18 @@ static int w2t(float f) {
 
 float rounddir(float dir) {
   return (kPif/8.0)*floor(dir/(kPif/8.0) + 0.5);
+}
+
+int headingfordir(float dir) {
+  int step;
+
+  step = (int)lroundf(rounddir(dir)/(kPif/8.0))%16;
+
+  return step < 0 ? step + 16 : step;
+}
+
+int gunreloaded() {
+  return client.shellcounter > TICKSPERSEC/SHELLRATE;
 }
 
 int tankcollision(GSPoint square) {

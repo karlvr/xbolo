@@ -9,7 +9,25 @@
 #import <Foundation/Foundation.h>
 #import "GSRobotExternal.h"
 
+@implementation GSRobotMessage
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _text = @"";
+  }
+  return self;
+}
+
+@end
+
 @implementation GSRobotGameState
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _chatmessages = @[];
+  }
+  return self;
+}
 
 @end
 

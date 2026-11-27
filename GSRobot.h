@@ -10,6 +10,7 @@
 
 @protocol GSRobot;
 @class GSRobotGameState;
+@class GSRobotMessage;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -42,6 +43,13 @@ NS_ASSUME_NONNULL_BEGIN
     NSConditionLock *_condLock;
     GSRobotGameState *_gamestate;
     NSMutableArray<NSString*> *_messages;
+    // The chat messages that the robot thread has not taken yet.
+    NSMutableArray<GSRobotMessage*> *_chatMessages;
+    // How far the robot has read the client's chat history.
+    struct {
+        BOOL started;   // True when the robot has read the history count once.
+        uint32_t read;  // The number of history messages that the robot has read.
+    } _chatCursor;
     BOOL _halt;
 }
 
