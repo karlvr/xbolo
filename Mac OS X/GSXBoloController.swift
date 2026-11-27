@@ -60,12 +60,8 @@ private let GSToolbarKeyConfigItemIdentifier                                = NS
 
 // The status panel is now a column in the game window. A new key keeps a value
 // from the old floating panel from hiding the column.
-private let GSShowStatusKey                 = "GSShowStatusColumnBool"
 private let GSShowAllegianceKey             = "GSShowAllegianceBool"
 private let GSShowMessagesKey               = "GSShowMessagesBool"
-private let GSCompactStatusKey              = "GSCompactStatusBool"
-private let GSShowToolRailKey               = "GSShowToolRailBool"
-private let GSCompactMessageBarKey          = "GSCompactMessageBarBool"
 
 // Tracker table column identifiers
 private let GSSourceColumn     = NSUserInterfaceItemIdentifier("GSSourceColumn")
@@ -82,13 +78,41 @@ private let GSNetServiceKey    = "NetService"
 private let GSMessageTargetKey              = "GSMessageTarget"
 private let GSDisableBonjourKey             = "GSDisableBonjour"
 
-// Zoom levels
-private let kZoomLevels: [CGFloat] = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
-// 2× zoom: a tile is 32 points, so the default window shows 15 × 15 tiles.
-private let kDefaultZoom = 4
 /// The key code of Return (kVK_Return).
 private let returnKeyCode: UInt16 = 36
-private let kMaxZoom = kZoomLevels.count - 1
+
+/// The zoom of the map: a step that the player chooses with Zoom In and Zoom
+/// Out, times the scale of the game window.
+///
+/// At the default step the map has the scale of the window, so a tile is 32
+/// points in a large window and 16 points in a small window.
+private struct MapZoom: Equatable {
+    /// The zoom steps, relative to the window scale.
+    private static let steps: [CGFloat] = [0.25, 0.375, 0.5, 0.75, 1.0, 1.5]
+    private static let defaultStep = 4
+
+    private var step = defaultStep
+    /// The scale of the game window layout.
+    var windowScale: CGFloat = 2
+
+    /// The zoom to give to the map view.
+    var factor: CGFloat {
+        Self.steps[step] * windowScale
+    }
+
+    mutating func zoomIn() {
+        step = min(step + 1, Self.steps.count - 1)
+    }
+
+    mutating func zoomOut() {
+        step = max(step - 1, 0)
+    }
+
+    /// Goes back to the default step. The window scale does not change.
+    mutating func reset() {
+        step = Self.defaultStep
+    }
+}
 
 // MARK: - Fatal Error Helper
 
@@ -217,7 +241,15 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // Main View
     @objc var boloView: (NSView & GSBoloViewProtocol)! {
         didSet {
-            boloView?.zoom(to: kZoomLevels[zoomLevel])
+            boloView?.zoom(to: mapZoom.factor)
+        }
+    }
+
+    private var mapZoom = MapZoom() {
+        didSet {
+            if mapZoom != oldValue {
+                boloView?.zoom(to: mapZoom.factor)
+            }
         }
     }
 
@@ -270,7 +302,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     // Builder tools now in SwiftUI left strip; zoom/center in Bolo menu
 
-    private var zoomLevel: Int = kDefaultZoom
 
     private var portMapper: TCMPortMapper!
 
@@ -418,46 +449,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         set { setAutoSlowdownInternal(newValue) }
     }
 
-    /// True when the game window shows the status panel. The value persists
-    /// in the user defaults.
-    @objc var showStatus: Bool {
-        get { return mainViewModel.showsStatus }
-        set {
-            mainViewModel.showsStatus = newValue
-            UserDefaults.standard.set(newValue, forKey: GSShowStatusKey)
-        }
-    }
-
-    /// True when the status column shows the instruments at 1× instead of 2×.
-    /// The value persists in the user defaults.
-    @objc var compactStatus: Bool {
-        get { return mainViewModel.compactStatus }
-        set {
-            mainViewModel.compactStatus = newValue
-            UserDefaults.standard.set(newValue, forKey: GSCompactStatusKey)
-        }
-    }
-
-    /// True when the game window shows the builder tool rail. The value
-    /// persists in the user defaults.
-    @objc var showToolRail: Bool {
-        get { return mainViewModel.showsToolRail }
-        set {
-            mainViewModel.showsToolRail = newValue
-            UserDefaults.standard.set(newValue, forKey: GSShowToolRailKey)
-        }
-    }
-
-    /// True when the message bar shows one line until the player starts a
-    /// message. The value persists in the user defaults.
-    @objc var compactMessageBar: Bool {
-        get { return mainViewModel.compactMessageBar }
-        set {
-            mainViewModel.compactMessageBar = newValue
-            UserDefaults.standard.set(newValue, forKey: GSCompactMessageBarKey)
-        }
-    }
-
     @objc var showAllegiance: Bool {
         get { return showAllegianceBool }
         set {
@@ -598,12 +589,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         self.autoSlowdown = defaults.bool(forKey: GSAutoSlowdownKey)
         revertKeyConfig(self)
 
-        // Init show variables. The layout settings go to the view model
-        // directly, so that a value from the launch arguments is not saved.
-        mainViewModel.showsStatus = defaults.bool(forKey: GSShowStatusKey)
-        mainViewModel.compactStatus = defaults.bool(forKey: GSCompactStatusKey)
-        mainViewModel.showsToolRail = defaults.bool(forKey: GSShowToolRailKey)
-        mainViewModel.compactMessageBar = defaults.bool(forKey: GSCompactMessageBarKey)
+        // Init show variables
         self.showAllegiance = defaults.bool(forKey: GSShowAllegianceKey)
         self.showMessages = defaults.bool(forKey: GSShowMessagesKey)
 
@@ -631,7 +617,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         speechSynthesizers = [NSSpeechSynthesizer(), NSSpeechSynthesizer()]
 
-        zoomLevel = kDefaultZoom
+        mapZoom.reset()
 
         // TCMPortMapper
         portMapper = TCMPortMapper.shared
@@ -689,6 +675,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         // Set the game window content last, because the map view and the
         // builder tool strip use the state that this method sets up.
         boloWindow.contentView = BoloMainView.makeHostingView(controller: self, model: mainViewModel)
+        updateWindowScale()
     }
 
     // MARK: - Sound Loading
@@ -1300,17 +1287,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     }
 
     @objc func zoomIn(_ sender: Any?) {
-        if zoomLevel < kMaxZoom {
-            zoomLevel += 1
-            boloView.zoom(to: kZoomLevels[zoomLevel])
-        }
+        mapZoom.zoomIn()
     }
 
     @objc func zoomOut(_ sender: Any?) {
-        if zoomLevel > 0 {
-            zoomLevel -= 1
-            boloView.zoom(to: kZoomLevels[zoomLevel])
-        }
+        mapZoom.zoomOut()
     }
 
     // MARK: - Actions - Menu
@@ -1543,26 +1524,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     // MARK: - Actions - Panels
 
-    /// Shows or hides the status panel in the game window.
-    @objc func toggleStatus(_ sender: Any?) {
-        showStatus.toggle()
-    }
-
-    /// Switches the status instruments between 1× and 2×.
-    @objc func toggleCompactStatus(_ sender: Any?) {
-        compactStatus.toggle()
-    }
-
-    /// Shows or hides the builder tool rail in the game window.
-    @objc func toggleToolRail(_ sender: Any?) {
-        showToolRail.toggle()
-    }
-
-    /// Switches the message bar between one line and the full bar.
-    @objc func toggleCompactMessageBar(_ sender: Any?) {
-        compactMessageBar.toggle()
-    }
-
     @objc func allegiancePanel(_ sender: Any?) {
         if allegiancePanel.isKeyWindow {
             boloWindow.makeKeyAndOrderFront(self)
@@ -1769,18 +1730,6 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         } else if action == #selector(closeGame(_:)) {
             return client_running != 0
         } else if action == #selector(boloWindow(_:)) {
-            return client_running != 0
-        } else if action == #selector(toggleStatus(_:)) {
-            menuItem.state = showStatus ? .on : .off
-            return client_running != 0
-        } else if action == #selector(toggleCompactStatus(_:)) {
-            menuItem.state = compactStatus ? .on : .off
-            return client_running != 0
-        } else if action == #selector(toggleToolRail(_:)) {
-            menuItem.state = showToolRail ? .on : .off
-            return client_running != 0
-        } else if action == #selector(toggleCompactMessageBar(_:)) {
-            menuItem.state = compactMessageBar ? .on : .off
             return client_running != 0
         } else if action == #selector(allegiancePanel(_:)) {
             return client_running != 0
@@ -1991,6 +1940,32 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         } else if aNotification.object as AnyObject === messagesPanel {
             self.showMessages = true
         }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        guard notification.object as AnyObject === boloWindow else { return }
+        updateWindowScale()
+    }
+
+    /// Gives the map the scale of the game window layout for the current
+    /// window size.
+    private func updateWindowScale() {
+        let contentSize = boloWindow.contentRect(forFrameRect: boloWindow.frame).size
+        mapZoom.windowScale = GameWindowLayout(contentSize: contentSize).scale
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard sender === boloWindow else { return frameSize }
+        return GameWindowLayout.limitedFrameSize(frameSize, of: sender)
+    }
+
+    func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
+        guard window === boloWindow else { return newFrame }
+        // Keep the top edge, as a zoom from the title bar does.
+        var frame = newFrame
+        frame.size = GameWindowLayout.limitedFrameSize(newFrame.size, of: window)
+        frame.origin.y = newFrame.maxY - frame.height
+        return frame
     }
 
     func windowWillClose(_ aNotification: Notification) {

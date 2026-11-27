@@ -3,9 +3,8 @@ import SwiftUI
 /// The bar at the bottom of the game window: the recent messages, and a field
 /// to send a message to all players, to your allies, or to players nearby.
 ///
-/// In compact mode the bar shows one line until the player starts a message.
-/// After the player sends a message or presses Escape, the map gets the
-/// keyboard again.
+/// Return in the map puts the keyboard in the message field. After the player
+/// sends a message or presses Escape, the map gets the keyboard again.
 struct MessageBar: View {
     let controller: GSXBoloController
     @ObservedObject var model: BoloMainViewModel
@@ -14,58 +13,46 @@ struct MessageBar: View {
     /// does not show it.
     let showsPlayersButton: Bool
 
+    /// The height of the bar.
+    static let height: CGFloat = 74
+
     @State private var draft = ""
     @FocusState private var fieldIsFocused: Bool
 
-    private var showsField: Bool {
-        !model.compactMessageBar || model.isComposingMessage
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                MessageTicker(gameState: gameState)
-                if !showsField {
-                    Button {
-                        model.isComposingMessage = true
-                    } label: {
-                        Label("Message", systemImage: "bubble.left")
+            MessageTicker(gameState: gameState)
+                .frame(height: 18)
+
+            HStack(spacing: 8) {
+                Picker("Send to", selection: targetBinding) {
+                    ForEach(MessageTarget.allCases) { target in
+                        Text(target.title).tag(target)
                     }
-                    .help("Write a message (Return)")
-                    playersButton
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+
+                TextField(model.messageTarget.placeholder, text: $draft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(GraphiteTheme.field))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
+                    .focused($fieldIsFocused)
+                    .onSubmit(send)
+                    .onExitCommand(perform: endMessage)
+
+                if showsPlayersButton {
+                    PlayersButton(gameState: gameState, controller: controller)
                 }
             }
-            .frame(height: 18)
-
-            if showsField {
-                HStack(spacing: 8) {
-                    Picker("Send to", selection: targetBinding) {
-                        ForEach(MessageTarget.allCases) { target in
-                            Text(target.title).tag(target)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-
-                    TextField(model.messageTarget.placeholder, text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .padding(.horizontal, 10)
-                        .frame(height: 26)
-                        .background(RoundedRectangle(cornerRadius: 7).fill(GraphiteTheme.field))
-                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
-                        .focused($fieldIsFocused)
-                        .onSubmit(send)
-                        .onExitCommand(perform: endMessage)
-
-                    playersButton
-                }
-                .frame(height: 28)
-            }
+            .frame(height: 28)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GraphiteTheme.bar)
         .overlay(alignment: .top) {
@@ -73,21 +60,13 @@ struct MessageBar: View {
         }
         .onChange(of: model.isComposingMessage) { isComposing in
             if isComposing {
-                // The field appears in the next update, so focus it after that.
-                DispatchQueue.main.async { fieldIsFocused = true }
+                fieldIsFocused = true
             }
         }
         .onChange(of: fieldIsFocused) { isFocused in
             // A click in the field starts a message, and a click in the map
             // ends it.
             model.isComposingMessage = isFocused
-        }
-    }
-
-    @ViewBuilder
-    private var playersButton: some View {
-        if showsPlayersButton {
-            PlayersButton(gameState: gameState, controller: controller)
         }
     }
 

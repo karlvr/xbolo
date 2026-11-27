@@ -85,14 +85,6 @@
 	<false/>
 	<key>GSShowMessagesBool</key>
 	<false/>
-	<key>GSShowStatusColumnBool</key>
-	<true/>
-	<key>GSCompactStatusBool</key>
-	<false/>
-	<key>GSShowToolRailBool</key>
-	<true/>
-	<key>GSCompactMessageBarBool</key>
-	<false/>
 	<key>GSTrackerString</key>
 	<string>tracker.xk72.com</string>
 	<key>GSZoomLevel</key>

@@ -62,17 +62,9 @@ enum MessageTarget: Int32, CaseIterable, Identifiable {
     }
 }
 
-/// The state of the game window that the player controls: the panels it shows,
-/// the builder tool, and the message that the player writes.
+/// The state of the game window that the player controls: the builder tool,
+/// and the message that the player writes.
 final class BoloMainViewModel: ObservableObject {
-    /// True when the window shows the status column.
-    @Published var showsStatus = true
-    /// True when the status column shows the instruments at 1× instead of 2×.
-    @Published var compactStatus = false
-    /// True when the window shows the builder tool rail.
-    @Published var showsToolRail = true
-    /// True when the message bar shows one line until the player starts a message.
-    @Published var compactMessageBar = false
     @Published var builderTool: BuilderTool = .tree
     /// The players who get the next message.
     @Published var messageTarget: MessageTarget = .all
@@ -80,58 +72,151 @@ final class BoloMainViewModel: ObservableObject {
     @Published var isComposingMessage = false
 }
 
+/// The layout of the game window for one content size, and the size rules of
+/// the window.
+///
+/// The window has a scale of 2 when the map area is as tall as the 2× status
+/// instruments, and a scale of 1 otherwise. The scale applies to the status
+/// instruments and to the map at the default zoom. The Players list shows
+/// under the instruments when it fits. The map is never taller than it is wide, so the
+/// window must use `limitedFrameSize(_:of:)` when it resizes.
+struct GameWindowLayout {
+    /// The space between the panels and around them.
+    static let gap: CGFloat = 12
+
+    /// The size of the window content.
+    let contentSize: CGSize
+
+    /// The height of the row that holds the tool rail, the map and the status
+    /// column.
+    var mapAreaHeight: CGFloat {
+        Self.mapAreaHeight(contentHeight: contentSize.height)
+    }
+
+    /// The scale of the pixel art: 2 or 1.
+    var scale: CGFloat {
+        mapAreaHeight >= StatusSectionsView.size(scale: 2).height ? 2 : 1
+    }
+
+    /// True when the status column has room for the Players list under the
+    /// instruments.
+    var showsPlayersInSideColumn: Bool {
+        let statusHeight = StatusSectionsView.size(scale: scale).height
+        return mapAreaHeight >= statusHeight + Self.gap + PlayersCard.minimumHeight
+    }
+
+    /// The content size that shows 15 × 15 map tiles at 2× zoom, with the
+    /// status instruments at 2×.
+    static var defaultContentSize: CGSize {
+        let mapSide = 15 * 32 + 2 * MapFrame.inset
+        return CGSize(
+            width: fixedWidth(scale: 2) + mapSide,
+            height: mapSide + fixedHeight
+        )
+    }
+
+    /// The smallest content size: the smallest map, with the status
+    /// instruments at 1×.
+    static var minimumContentSize: CGSize {
+        let statusSize = StatusSectionsView.size(scale: 1)
+        let mapAreaHeight = max(MapFrame.minimumSide, statusSize.height)
+        return CGSize(
+            width: fixedWidth(scale: 1) + MapFrame.minimumSide,
+            height: mapAreaHeight + fixedHeight
+        )
+    }
+
+    /// Returns the window frame size nearest to `frameSize` that keeps the
+    /// minimum size and a map that is not taller than it is wide. The width
+    /// does not change, except to keep the minimum width.
+    static func limitedFrameSize(_ frameSize: NSSize, of window: NSWindow) -> NSSize {
+        let proposed = window.contentRect(forFrameRect: NSRect(origin: .zero, size: frameSize)).size
+        let minimum = minimumContentSize
+        let width = max(proposed.width, minimum.width)
+        let maximumHeight = maximumMapAreaHeight(contentWidth: width) + fixedHeight
+        let height = min(max(proposed.height, minimum.height), maximumHeight)
+        let content = NSRect(origin: .zero, size: NSSize(width: width, height: height))
+        return window.frameRect(forContentRect: content).size
+    }
+
+    /// The content height outside the map area: the margins and the message
+    /// bar.
+    private static var fixedHeight: CGFloat {
+        2 * gap + MessageBar.height
+    }
+
+    /// The content width outside the map frame: the margins, the tool rail and
+    /// the status column.
+    private static func fixedWidth(scale: CGFloat) -> CGFloat {
+        4 * gap + ToolRail.width + StatusSectionsView.size(scale: scale).width
+    }
+
+    private static func mapAreaHeight(contentHeight: CGFloat) -> CGFloat {
+        contentHeight - fixedHeight
+    }
+
+    /// Returns the tallest map area for which the map frame is at least as wide
+    /// as it is tall.
+    private static func maximumMapAreaHeight(contentWidth: CGFloat) -> CGFloat {
+        let largeStatusHeight = StatusSectionsView.size(scale: 2).height
+        let widthWithLargeStatus = contentWidth - fixedWidth(scale: 2)
+        if widthWithLargeStatus >= largeStatusHeight {
+            return widthWithLargeStatus
+        }
+        // The map area must stay shorter than the 2× instruments, so that the
+        // instruments stay at 1×.
+        return min(largeStatusHeight - 1, contentWidth - fixedWidth(scale: 1))
+    }
+}
+
 /// The content of the game window: builder tools on the left, the map in the
 /// middle, the status instruments and the players on the right, and the
 /// message bar at the bottom.
 ///
-/// The panels keep their size. A larger window gives the map more space, so the
-/// player sees more of the map at the same zoom.
+/// The size of the window selects the layout. A larger window gives the map
+/// more space, so the player sees more of the map at the same zoom.
 struct BoloMainView: View {
     let controller: GSXBoloController
     @ObservedObject var model: BoloMainViewModel
     // The subviews observe the game state. This view does not, so that game
     // updates do not update the map and the tool rail.
     let gameState = BoloGameState.shared
-    @State private var sideColumnShowsPlayers = false
-
-    /// The space between the panels and around them.
-    static let gap: CGFloat = 12
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: Self.gap) {
-                if model.showsToolRail {
+        GeometryReader { geometry in
+            let layout = GameWindowLayout(contentSize: geometry.size)
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: GameWindowLayout.gap) {
                     ToolRail(controller: controller, model: model)
-                }
 
-                MapFrame(controller: controller)
+                    MapFrame(controller: controller)
 
-                if model.showsStatus {
                     SideColumn(
                         gameState: gameState,
                         controller: controller,
-                        scale: model.compactStatus ? 1 : 2,
-                        showsPlayers: $sideColumnShowsPlayers
+                        scale: layout.scale,
+                        showsPlayers: layout.showsPlayersInSideColumn
                     )
                 }
-            }
-            .padding(Self.gap)
+                .padding(GameWindowLayout.gap)
 
-            MessageBar(
-                controller: controller,
-                model: model,
-                gameState: gameState,
-                showsPlayersButton: !(model.showsStatus && sideColumnShowsPlayers)
-            )
+                MessageBar(
+                    controller: controller,
+                    model: model,
+                    gameState: gameState,
+                    showsPlayersButton: !layout.showsPlayersInSideColumn
+                )
+            }
         }
         .background(GraphiteTheme.ground)
     }
 
     /// Returns a hosting view for the game window content. The hosting view
-    /// sets only a minimum size, so that the player can make the window larger.
+    /// does not set a size, so the window must set its minimum size from
+    /// `GameWindowLayout`.
     static func makeHostingView(controller: GSXBoloController, model: BoloMainViewModel) -> NSView {
         let hostingView = NSHostingView(rootView: BoloMainView(controller: controller, model: model))
-        hostingView.sizingOptions = [.minSize]
+        hostingView.sizingOptions = []
         return hostingView
     }
 }
@@ -142,15 +227,18 @@ struct BoloMainView: View {
 private struct MapFrame: View {
     let controller: GSXBoloController
 
-    /// The smallest map side: 10 tiles at 2× zoom.
-    static let minimumSide: CGFloat = 320
+    /// The space between the frame and the map.
+    static let inset: CGFloat = 2
+    /// The smallest frame side: a map of 320 points, which shows 20 tiles at
+    /// the default zoom of a small window, and the inset.
+    static let minimumSide: CGFloat = 320 + 2 * inset
 
     var body: some View {
         BoloMapViewRepresentable(controller: controller)
-            .padding(2)
+            .padding(Self.inset)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.black))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
-            .frame(minWidth: Self.minimumSide, maxWidth: .infinity, minHeight: Self.minimumSide, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -162,45 +250,45 @@ private struct SideColumn: View {
     let gameState: BoloGameState
     let controller: GSXBoloController
     let scale: CGFloat
-    /// Set to true when the column shows the Players list.
-    @Binding var showsPlayers: Bool
+    /// True when the column shows the Players list.
+    let showsPlayers: Bool
 
     var body: some View {
-        let statusSize = StatusSectionsView.size(scale: scale)
-        GeometryReader { geometry in
-            let fits = geometry.size.height >= statusSize.height + BoloMainView.gap + PlayersCard.minimumHeight
-            VStack(spacing: BoloMainView.gap) {
-                StatusSectionsView(gameState: gameState, scale: scale)
-                if fits {
-                    PlayersCard(gameState: gameState, controller: controller)
-                        .frame(maxHeight: .infinity)
-                }
+        VStack(spacing: GameWindowLayout.gap) {
+            StatusSectionsView(gameState: gameState, scale: scale)
+            if showsPlayers {
+                PlayersCard(gameState: gameState, controller: controller)
+                    .frame(maxHeight: .infinity)
             }
-            .preference(key: PlayersFitKey.self, value: fits)
         }
-        .frame(width: statusSize.width)
-        .frame(minHeight: statusSize.height, maxHeight: .infinity, alignment: .top)
-        .onPreferenceChange(PlayersFitKey.self) { showsPlayers = $0 }
-    }
-}
-
-/// True when the status column has room for the Players list.
-private struct PlayersFitKey: PreferenceKey {
-    static var defaultValue = false
-
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
+        .frame(width: StatusSectionsView.size(scale: scale).width)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
 // MARK: - Tool rail
 
-/// The builder tools, then the view controls at the bottom of the rail.
+/// The builder tools, then the view controls at the bottom of the rail. A
+/// short rail does not show the view controls, because the Bolo menu also has
+/// them.
 private struct ToolRail: View {
     let controller: GSXBoloController
     @ObservedObject var model: BoloMainViewModel
 
+    static let width: CGFloat = 56
+
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            rail(showsViewButtons: true)
+            rail(showsViewButtons: false)
+        }
+        .frame(width: Self.width)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(RoundedRectangle(cornerRadius: 12).fill(GraphiteTheme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
+    }
+
+    private func rail(showsViewButtons: Bool) -> some View {
         VStack(spacing: 6) {
             ForEach(BuilderTool.allCases, id: \.self) { tool in
                 ToolButton(tool: tool, isSelected: model.builderTool == tool) {
@@ -210,21 +298,19 @@ private struct ToolRail: View {
 
             Spacer(minLength: 6)
 
-            Rectangle()
-                .fill(GraphiteTheme.ring)
-                .frame(height: 1)
-                .padding(.horizontal, 4)
+            if showsViewButtons {
+                Rectangle()
+                    .fill(GraphiteTheme.ring)
+                    .frame(height: 1)
+                    .padding(.horizontal, 4)
 
-            RailButton(title: "Zoom In", systemImage: "plus.magnifyingglass") { controller.zoomIn(nil) }
-            RailButton(title: "Zoom Out", systemImage: "minus.magnifyingglass") { controller.zoomOut(nil) }
-            RailButton(title: "Tank Center", systemImage: "scope") { controller.tankCenter(nil) }
-            RailButton(title: "Pill Center", systemImage: "eye") { controller.pillCenter(nil) }
+                RailButton(title: "Zoom In", systemImage: "plus.magnifyingglass") { controller.zoomIn(nil) }
+                RailButton(title: "Zoom Out", systemImage: "minus.magnifyingglass") { controller.zoomOut(nil) }
+                RailButton(title: "Tank Center", systemImage: "scope") { controller.tankCenter(nil) }
+                RailButton(title: "Pill Center", systemImage: "eye") { controller.pillCenter(nil) }
+            }
         }
         .padding(6)
-        .frame(width: 56)
-        .frame(maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12).fill(GraphiteTheme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
     }
 }
 

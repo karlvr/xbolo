@@ -63,11 +63,10 @@ class BoloWindowManager {
     // MARK: - Bolo (Main Game) Window
 
     private func createBoloWindow(controller: GSXBoloController) {
-        // The default size shows 15 × 15 map tiles at 2× zoom, with the tool
-        // rail, the status column at 2× and the message bar. The SwiftUI
-        // content sets the minimum size.
+        // The default size shows 15 × 15 map tiles at 2× zoom, with the status
+        // instruments at 2×.
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 886, height: 582),
+            contentRect: NSRect(origin: .zero, size: GameWindowLayout.defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: true
@@ -78,10 +77,17 @@ class BoloWindowManager {
         window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = true
         window.backgroundColor = GraphiteTheme.barNSColor
+        window.contentMinSize = GameWindowLayout.minimumContentSize
         // Center first, so that a saved frame replaces the default position.
         // The name is new, so that a size saved for the old layout does not apply.
         window.center()
         window.setFrameAutosaveName("GameWindow")
+        // A saved frame can have a map that is taller than it is wide. Keep
+        // the top edge when the height changes.
+        var frame = window.frame
+        frame.size = GameWindowLayout.limitedFrameSize(frame.size, of: window)
+        frame.origin.y = window.frame.maxY - frame.height
+        window.setFrame(frame, display: false)
 
         // The controller sets the SwiftUI content after it has set up its state.
 
@@ -276,10 +282,6 @@ class BoloWindowManager {
         mainMenu.addItem(boloMenuItem)
 
         boloMenu.addItem(item("Main Window", action: #selector(GSXBoloController.boloWindow(_:)), key: "0", target: controller))
-        boloMenu.addItem(item("Status", action: #selector(GSXBoloController.toggleStatus(_:)), key: "s", target: controller))
-        boloMenu.addItem(item("Compact Status", action: #selector(GSXBoloController.toggleCompactStatus(_:)), target: controller))
-        boloMenu.addItem(item("Builder Tools", action: #selector(GSXBoloController.toggleToolRail(_:)), target: controller))
-        boloMenu.addItem(item("Compact Message Bar", action: #selector(GSXBoloController.toggleCompactMessageBar(_:)), target: controller))
         boloMenu.addItem(item("Allegiance", action: #selector(GSXBoloController.allegiancePanel(_:)), key: "l", target: controller))
         boloMenu.addItem(item("Messages", action: #selector(GSXBoloController.messagesPanel(_:)), key: "m", target: controller))
         boloMenu.addItem(.separator())
