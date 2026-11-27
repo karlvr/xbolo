@@ -4360,6 +4360,25 @@ TRY
     server.terrain[y + 1][x + 1] = kCraterTerrain;
   }
 
+  /* damage the pillboxes in the four squares, each hit as a shell's */
+  {
+    int px, py, pill, hit;
+
+    for (py = y; py <= y + 1; py++) {
+      for (px = x; px <= x + 1; px++) {
+        if ((pill = findpill(px, py)) != -1 && server.pills[pill].armour != ONBOARD) {
+          for (hit = 0; hit < SUPERBOOMPILLDAMAGE && server.pills[pill].armour > 0; hit++) {
+            server.pills[pill].armour--;
+            server.pills[pill].speed /= 2;
+            server.pills[pill].speed = MAX(server.pills[pill].speed, MINTICKSPERSHOT);
+            server.pills[pill].counter = 0;
+            sendsrdamage(player, px, py);
+          }
+        }
+      }
+    }
+  }
+
   /* begin flood test */
   if (floodtest(x, y - 1)) LOGFAIL(errno)
   if (floodtest(x + 1, y - 1)) LOGFAIL(errno)

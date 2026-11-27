@@ -4165,7 +4165,7 @@ TRY
           }
         }
         else if (client.respawncounter == EXPLODETICKS) {
-          if (client.mines >= 32) {
+          if (client.shells + client.mines > SUPERBOOMAMMO) {
             if (superboom()) LOGFAIL(errno)
           }
           else if (client.mines > 0 || client.shells > 0) {

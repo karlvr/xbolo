@@ -109,6 +109,11 @@
 #define CHAINTICKS          (6)
 #define FLOODTICKS          (12)
 #define RESPAWN_TICKS       (300)
+/* A dead tank with more than this many shells and mines together leaves a
+ * superboom, else craters, as in Mac Bolo. A superboom takes
+ * SUPERBOOMPILLDAMAGE armour from each pillbox in its four squares. */
+#define SUPERBOOMAMMO       (60)
+#define SUPERBOOMPILLDAMAGE (4)
 #define EXPLOSIONTICKS      (24)
 
 #define MAX_PILL_ARMOUR     (15)
