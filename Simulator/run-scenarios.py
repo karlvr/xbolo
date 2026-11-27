@@ -30,7 +30,7 @@ def build_sim():
     return out.stdout.strip().splitlines()[-1]
 
 
-def run_one(sim, robot, scenario, seed, out_dir):
+def run_one(sim, robot, opponent_robot, scenario, seed, out_dir):
     """Runs one scenario with one seed and returns its summary."""
     name = os.path.splitext(os.path.basename(scenario))[0]
     run_dir = os.path.join(out_dir, f"{name}-{seed}")
@@ -38,6 +38,8 @@ def run_one(sim, robot, scenario, seed, out_dir):
     command = [sim, "--scenario", scenario, "--seed", str(seed), "--out", run_dir]
     if robot:
         command += ["--robot", robot]
+    if opponent_robot:
+        command += ["--opponent-robot", opponent_robot]
     proc = subprocess.run(command, capture_output=True, text=True)
     summary_path = os.path.join(run_dir, "summary.json")
     if proc.returncode != 0 or not os.path.exists(summary_path):
@@ -64,6 +66,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--sim", help="the xbolo-sim tool (default: build it with build.sh)")
     p.add_argument("--robot", help="the robot bundle (default: the Standard Autopilot next to the tool)")
+    p.add_argument("--opponent-robot", help="the robot bundle of opponents in scenarios that have them (default: the robot)")
     p.add_argument("--out", help="the folder for the runs (default: a new temporary folder)")
     p.add_argument("--dir", default=os.path.join(HERE, "Scenarios"),
                    help="the folder of scenarios (default: Scenarios; Islands has generated islands)")
@@ -88,7 +91,7 @@ def main():
 
     started = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        results = list(pool.map(lambda j: run_one(sim, args.robot, j[0], j[1], out_dir), jobs))
+        results = list(pool.map(lambda j: run_one(sim, args.robot, args.opponent_robot, j[0], j[1], out_dir), jobs))
     results.sort(key=key)
 
     before = {}

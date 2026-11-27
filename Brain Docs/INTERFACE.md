@@ -87,7 +87,7 @@ state. Copy the values that you keep.
 | `tankarmor`, `tankshells`, `tankmines`, `tanktrees` | The stocks, 0 to 40. Armour 0 is alive: the next hit kills the tank. |
 | `tankhasboat` | 1 when the tank is in a boat. |
 | `tankpillcount` | The number of pillboxes that the tank carries. |
-| `kills`, `deaths` | The counts in this game. A change in `deaths` shows a respawn. |
+| `kills`, `deaths` | The counts in this game. A change in `deaths` shows a respawn. The engine does not count kills yet, so `kills` is always 0. |
 | `playernumber` | The number of this player, 0 to 15. |
 
 ### The gun

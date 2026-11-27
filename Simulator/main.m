@@ -402,6 +402,8 @@ static void SimStartOpponent(int index, const SimOptions *o, const char *robotPa
     snprintf(name, sizeof(name), "Robot %d", index + 1);
     const char *argv[] = { executable, "--client-mode", fds, "--robot", robotPath, "--name", name, "--seed", seed,
                            o->outDir ? "--log" : NULL, log, NULL };
+    // The opponent writes its log, and its summary next to it with the
+    // extension .json.
     if (o->outDir) snprintf(log, sizeof(log), "%s/opponent-%d.log", o->outDir, index);
     extern char **environ;
     pid_t pid;
@@ -461,6 +463,7 @@ static int SimRunOpponent(const SimOptions *o)
     NSError *error = nil;
     if (!gRobot || ![gRobot loadSynchronousWithError: &error]) SimFail("opponent robot");
     SimSignal(o->clientFds[3], 'J');
+    int armourLost = 0, lastArmour = client.armour, deathsAtStart = client.deaths;
     while (SimAwait(o->clientFds[2]) == 'T') {
         @autoreleasepool {
             SimPollClient();
@@ -469,7 +472,19 @@ static int SimRunOpponent(const SimOptions *o)
             if (gPendingCommand) [gRobot applyCommand: gPendingCommand];
             SimPollClient();
         }
+        if (client.armour < lastArmour) armourLost += lastArmour - client.armour;
+        lastArmour = client.armour;
         SimSignal(o->clientFds[3], 'D');
+    }
+    if (o->logPath) {
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "%.*s.json", (int)(strlen(o->logPath) - 4), o->logPath);
+        FILE *f = fopen(path, "w");
+        if (f) {
+            fprintf(f, "{\"player\": %d, \"deaths\": %d, \"kills\": %d, \"armourLost\": %d}\n",
+                    client.player, client.deaths - deathsAtStart, client.kills, armourLost);
+            fclose(f);
+        }
     }
     return 0;
 }
