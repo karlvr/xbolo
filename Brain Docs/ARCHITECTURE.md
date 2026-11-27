@@ -54,7 +54,7 @@ Its states are:
 | `scanning` | Choose a target base. The cost of a base is its distance plus a cost for each hostile pillbox that covers it. |
 | `navigatingToBase` | Follow the path to the target base. |
 | `attackingBase` | Shoot a hostile base until the brain can capture it. |
-| `retreatingToRefuel` | Go to the nearest safe friendly base when armour or shells are low. |
+| `retreatingToRefuel` | Go to the nearest safe friendly base when the armour is 10 or less, or when the shells run out during an attack on a base. |
 | `refueling` | Stay on a friendly base until the stocks are full. |
 | `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
 | `escaping` | Leave the range of hostile pillboxes. |
@@ -67,6 +67,15 @@ except during a retreat, an escape or the fire of a pillbox. In any state the
 tank fires at an enemy tank in its line of fire. The brain attacks a hostile
 base only when no live hostile pillbox covers it, because a hit on a base
 heats its owner's pillboxes near it.
+
+A respawn gives full stocks after 3 seconds, so in a game with opponents a
+long trip to a base costs more than the risk of a death. The brain retreats
+at 10 armour, which still takes two hits.
+
+When the tank stops moving while it drives, the brain gives up its goal and
+closes the tile that stopped it to paths: a hostile base for a minute, or
+the tile of an enemy tank for 10 seconds. Then the path goes around it, and
+a retreat that finds no path to its base goes to another base.
 
 The order of goals is: capture bases, pick up dead pillboxes, explore while
 there are bases or pillboxes that the player has not seen, attack live

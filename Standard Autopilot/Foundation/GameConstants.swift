@@ -54,11 +54,12 @@ let kMaxRange: Float = 7.0
 
 // MARK: - Thresholds for brain decision-making
 
-let kLowArmorThreshold = 10
 let kLowShellsThreshold = 5
-/// The armour at which the brain retreats to refuel. A calm pillbox hits about
-/// every 2 seconds for 5 armour, so this leaves a few seconds to get away.
-let kCriticalArmorThreshold = 15
+/// The armour at which the brain retreats to refuel. A respawn gives full
+/// stocks after 3 seconds, so in a game with opponents a long trip to a base
+/// costs more than the risk of a death. This armour still takes two hits,
+/// about 4 seconds of a calm pillbox's fire.
+let kCriticalArmorThreshold = 10
 
 // MARK: - Direction helpers
 

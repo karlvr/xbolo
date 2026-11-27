@@ -514,7 +514,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Check if we've arrived at the target.
         // Use tile adjacency (Manhattan distance) not Euclidean distance,
         // because Euclidean < 2.0 can mean "close but with a wall between us".
-        let distToTarget = distance(gameState.tankposition, target.pos.vec2f)
         let tileAdjacent = tankTile.distance(to: target.pos) <= 1
 
         if tileAdjacent {
@@ -839,9 +838,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Returns true when the tank needs to refuel and a friendly base exists
     /// to refuel on. Without such a base, the brain goes on and avoids danger.
     func shouldRetreat(gameState: GSRobotGameState) -> Bool {
-        let needsFuel = gameState.tankarmor <= Int32(kCriticalArmorThreshold)
-            || (gameState.tankarmor <= Int32(kLowArmorThreshold) && gameState.tankshells <= Int32(kLowShellsThreshold))
-        return needsFuel && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
+        return gameState.tankarmor <= Int32(kCriticalArmorThreshold)
+            && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
     }
 
     /// The numbers of the friendly bases that were nearly out of armour when
