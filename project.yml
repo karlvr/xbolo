@@ -114,12 +114,10 @@ settings:
       SWIFT_COMPILATION_MODE: wholemodule
       SWIFT_OPTIMIZATION_LEVEL: "-O"
 
-# The game client sources that the Mac and iPhone apps share.
+# The game engine sources that the apps and the simulator share.
 targetTemplates:
-  GameClient:
+  GameEngine:
     sources:
-      - Shared
-      - Resources
       - { path: bmap.c, group: Engine }
       - { path: bmap_client.c, group: Engine }
       - { path: bmap_server.c, group: Engine }
@@ -139,12 +137,18 @@ targetTemplates:
       - { path: timing.c, group: Engine }
       - { path: vector.c, group: Engine }
 
+  # The game client sources that the Mac and iPhone apps share.
+  GameClient:
+    sources:
+      - Shared
+      - Resources
+
 targets:
   Mac OS X:
     type: application
     platform: macOS
     productName: XBolo
-    templates: [GameClient]
+    templates: [GameEngine, GameClient]
     sources:
       - path: Mac OS X
         excludes: [.claude]
@@ -248,7 +252,7 @@ targets:
     type: application
     platform: iOS
     productName: XBolo
-    templates: [GameClient]
+    templates: [GameEngine, GameClient]
     sources:
       - path: iPhone
         excludes: [Main.storyboard]
@@ -369,6 +373,38 @@ targets:
           DEAD_CODE_STRIPPING: YES
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
           ZERO_LINK: NO
+
+  XBolo Sim:
+    type: tool
+    platform: macOS
+    templates: [GameEngine]
+    sources:
+      - path: Simulator
+        excludes: [build.sh, README.md]
+      - { path: Simulator/build.sh, buildPhase: none }
+      - { path: Simulator/README.md, buildPhase: none }
+      - { path: GSRobot.m, group: XBolo }
+      - { path: GSRobot.h, group: XBolo }
+    dependencies:
+      - target: BoloKit
+        embed: false
+      - target: Standard Autopilot
+        link: false
+        embed: false
+      - sdk: Cocoa.framework
+    settings:
+      base:
+        CLANG_ENABLE_OBJC_ARC: YES
+        CODE_SIGN_IDENTITY: "-"
+        # BoloKit renames its Shell struct when the engine headers define one.
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - INTERNAL_GSROBOT_INCLUDE
+          - "$(inherited)"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path"
+        PRODUCT_NAME: xbolo-sim
+        SDKROOT: macosx
 
   XBolo Map Editor:
     type: application
@@ -669,6 +705,14 @@ targets:
           ONLY_ACTIVE_ARCH: YES
 
 schemes:
+  XBolo Sim:
+    build:
+      targets:
+        XBolo Sim: all
+    run:
+      config: Release
+    archive:
+      config: Release
   Mac OS X:
     build:
       targets:
