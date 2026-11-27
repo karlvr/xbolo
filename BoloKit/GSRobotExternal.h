@@ -111,6 +111,47 @@ struct Builder
     Vec2f position;
 };
 
+// The structs below are new in interface version 3. Their flags are C bool, so
+// that Swift imports them as Bool and not as ObjCBool.
+
+//! A pillbox as the player knows it. New in interface version 3.
+struct GSRobotPill
+{
+    //! The tile of the pillbox, or -1 when the player's map does not show the
+    //! pillbox there: the player has not seen it on its current tile, or a
+    //! tank carries it.
+    int x, y;
+    //! The armour as the player last saw it, 0 (dead) to 15, or -1 when \c x
+    //! and \c y are -1.
+    int armour;
+    //! The number of the owning player, or -1 when the pillbox is neutral.
+    int owner;
+    //! True when the pillbox belongs to this player or an ally.
+    bool friendly;
+    //! True when a tank carries the pillbox.
+    bool carried;
+};
+
+//! A refuelling base as the player knows it. New in interface version 3.
+struct GSRobotBase
+{
+    //! The tile of the base, or -1 when the player has not seen it.
+    int x, y;
+    //! The number of the owning player, or -1 when the base is neutral.
+    int owner;
+    //! True when the base belongs to this player or an ally.
+    bool friendly;
+};
+
+//! A player slot in the game. New in interface version 3.
+struct GSRobotPlayer
+{
+    //! True when a player is in this slot.
+    bool connected;
+    //! True when the player is this player or an ally of this player.
+    bool allied;
+};
+
 //! The players who receive a chat message.
 typedef NS_ENUM(int, GSRobotMessageRecipients) {
     GSRobotMessageEveryone,
@@ -226,6 +267,42 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 //! robot got, oldest first. The robot gets each message once, also when it
 //! skips ticks.
 @property (copy) NSArray<GSRobotMessage*> *chatmessages;
+
+//! The number of this player, 0 to 15.
+@property int playernumber;
+//! The number of pillboxes on the map. The array has one element for each,
+//! in the order of the pillbox numbers. The player sees the owner of each
+//! pillbox in the status panel, and its tile and armour on the map.
+@property int pillscount;
+@property struct GSRobotPill *pills;
+//! The number of bases on the map. The array has one element for each, in
+//! the order of the base numbers.
+@property int basescount;
+@property struct GSRobotBase *bases;
+//! The number of player slots (16). The array has one element for each, in
+//! the order of the player numbers.
+@property int playerscount;
+@property struct GSRobotPlayer *players;
+//! The names of the players, in the order of the player numbers. A name is
+//! empty for a slot without a player.
+@property (copy) NSArray<NSString*> *playernames;
+
+//! The number of the nearest friendly base within 8 tiles, whose stocks the
+//! status panel shows, or -1 when there is none.
+@property int nearestbase;
+//! The stocks of \c nearestbase, 0 to 90. Valid when \c nearestbase is not -1.
+@property int nearestbaseshells, nearestbasemines, nearestbasearmour;
+
+//! tankscount elements: the player number of each tank in \c tanks.
+@property int *tankplayers;
+//! tankscount elements: the speed of each tank in \c tanks, in tiles per
+//! second.
+@property float *tankspeeds;
+//! builderscount elements: the player number of each builder in \c builders.
+@property int *builderplayers;
+
+//! True when the game hides mines that a player has not seen.
+@property BOOL hiddenmines;
 
 @end
 
