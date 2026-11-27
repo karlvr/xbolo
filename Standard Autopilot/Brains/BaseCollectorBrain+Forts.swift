@@ -1,0 +1,191 @@
+//
+//  BaseCollectorBrain+Forts.swift
+//  Standard Autopilot
+//
+//  Puts friendly pillboxes together around a group of bases, and makes them
+//  fire fast when an enemy tank comes near.
+//
+
+import Foundation
+import BoloKit
+
+extension BaseCollectorBrain {
+
+    // MARK: - Forts
+
+    /// True when the brain builds forts: in a game with opponents. A fort
+    /// defends bases against other tanks, and the time that it takes costs
+    /// captures in a game without them.
+    var buildsForts: Bool { world.hasOpponents }
+
+    /// The distance within which friendly bases form one group for a fort.
+    var fortGroupDistance: Float { 10 }
+    /// The friendly pillboxes that the builder puts around each base of the
+    /// fort. Each pillbox is 2 to 3 tiles from its base, so the pillboxes of
+    /// one base are in range of each other.
+    var fortPillsPerBase: Int { 4 }
+    /// The extra distance that the tank drives to put its pillboxes down at
+    /// the fort, instead of at the nearest safe friendly base.
+    var fortDetour: Float { 25 }
+    /// The crossings after which the builder keeps pillboxes off a tile. A
+    /// friendly pillbox stops the tank too.
+    var busyTileCrossings: Int { 3 }
+
+    /// Returns the friendly bases within `fortGroupDistance` of `base`,
+    /// `base` included.
+    func baseGroup(of base: BaseInfo) -> [BaseInfo] {
+        return world.friendlyBases.filter { $0.pos.floatDistance(to: base.pos) <= fortGroupDistance }
+    }
+
+    /// Returns the friendly base of the fort: the base with the most friendly
+    /// bases within `fortGroupDistance`, and of those the nearest to
+    /// `tankTile`. Returns nil when there is no safe friendly base.
+    func fortBase(near tankTile: TilePos) -> BaseInfo? {
+        let safe = world.friendlyBases.filter { world.pillsThreatening($0.pos).isEmpty }
+        return safe.max { a, b in
+            let groupA = baseGroup(of: a).count, groupB = baseGroup(of: b).count
+            if groupA != groupB { return groupA < groupB }
+            return a.pos.floatDistance(to: tankTile) > b.pos.floatDistance(to: tankTile)
+        }
+    }
+
+    /// Returns the number of friendly pillboxes that the builder puts around
+    /// `base`: more when `base` is in the group of the fort base `fort`.
+    func pillTarget(for base: BaseInfo, fort: BaseInfo?) -> Int {
+        guard buildsForts, let fort = fort, base.pos.floatDistance(to: fort.pos) <= fortGroupDistance else { return pillsPerBase }
+        return fortPillsPerBase
+    }
+
+    /// Returns the tile around `base` where the builder puts a carried
+    /// pillbox down, or nil when `base` has its pillboxes or no tile is free.
+    /// Tiles that the tank crosses often and tiles where a placement failed do
+    /// not count.
+    func pillSpot(around base: BaseInfo, fort: BaseInfo?) -> TilePos? {
+        let busy = traffic.counts.filter { $0.value >= (buildsForts ? busyTileCrossings : 1) }.keys
+        return world.pillPlacementSpot(around: base, maxPills: pillTarget(for: base, fort: fort),
+                                       excluding: failedPlacements.union(busy))
+    }
+
+    /// True when the tank carries a pillbox and the trees to put it down.
+    var canPlacePill: Bool {
+        return stocks.pills > 0 && stocks.trees >= pillTrees
+    }
+
+    /// Returns true when the tank can put a carried pillbox down around
+    /// `base`: it has a pillbox and the trees, and a tile is free.
+    func isPlacingPill(on base: BaseInfo, tankTile: TilePos) -> Bool {
+        return buildsForts && canPlacePill && pillSpot(around: base, fort: fortBase(near: tankTile)) != nil
+    }
+
+    /// Returns the friendly base where the tank puts its carried pillboxes
+    /// down: the base of the fort group with a free tile nearest to the fort
+    /// base. Returns nil when the tank cannot put a pillbox down, or when
+    /// that base is more than `fortDetour` farther than the nearest safe
+    /// friendly base.
+    func pillDeliveryBase(tankTile: TilePos) -> BaseInfo? {
+        guard buildsForts, canPlacePill, let fort = fortBase(near: tankTile),
+              let nearest = world.nearestSafeFriendlyBase(to: tankTile) else { return nil }
+        let candidates = baseGroup(of: fort).filter {
+            world.pillsThreatening($0.pos).isEmpty && pillSpot(around: $0, fort: fort) != nil
+        }
+        guard let best = candidates.min(by: { $0.pos.floatDistance(to: fort.pos) < $1.pos.floatDistance(to: fort.pos) }),
+              best.pos.floatDistance(to: tankTile) <= nearest.pos.floatDistance(to: tankTile) + fortDetour else { return nil }
+        return best
+    }
+
+    /// The distance from the fort base within which the brain takes live
+    /// pillboxes for the fort.
+    var fortPillReach: Float { 12 }
+
+    /// Returns a live hostile pillbox near the fort to capture for the fort,
+    /// or nil when the fort has its pillboxes or no such pillbox is ready to
+    /// attack. No other hostile pillbox may cover it, so that one sortie at a
+    /// time takes it.
+    func fortPillTarget(tankTile: TilePos, gameState: GSRobotGameState) -> PillInfo? {
+        guard buildsForts, let fort = fortBase(near: tankTile), pillSpot(around: fort, fort: fort) != nil else { return nil }
+        return pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) { pill in
+            pill.armorLevel > 0 && pill.pos.floatDistance(to: fort.pos) <= self.fortPillReach
+                && !self.world.pills.contains { other in
+                    other.number != pill.number && other.ownership == .hostile && other.armorLevel > 0
+                        && other.pos.floatDistance(to: pill.pos) <= WorldModel.pillRange
+                }
+        }
+    }
+
+    // MARK: - Angry pillboxes
+
+    /// The fire interval in ticks below which a friendly pillbox is fast
+    /// enough. A calm pillbox fires each 100 ticks, and each hit halves the
+    /// interval, so 3 hits make it fire each 12 ticks.
+    var angryInterval: Float { 13 }
+    /// The armour that a friendly pillbox must keep. Each hit costs 1 of its
+    /// 15 armour, and the builder repairs it later.
+    var angryMinArmour: Int { 8 }
+    /// The ticks after which the brain gives up making a pillbox angry.
+    var angryTimeout: Int { 150 }
+
+    /// Starts to shoot a friendly pillbox when an enemy tank is in its range
+    /// and the pillbox fires slowly. A pillbox fires only at the nearest
+    /// hostile tank, and each hit on it halves its fire interval, also a hit
+    /// by its owner. So a few shells make the pillbox fire fast at the enemy.
+    func considerAngeringPill(gameState: GSRobotGameState) {
+        switch state {
+        case .angeringPill, .escaping, .buildingBoat:
+            return
+        case .attackingPill where pillAttack?.underFire ?? false:
+            return
+        default:
+            break
+        }
+        guard buildsForts, gameState.tankhasboat == 0, gameState.tankshells > Int32(kLowShellsThreshold) + 3 else { return }
+        let tank = gameState.tankposition
+        let candidates = world.pills.filter { pill in
+            pill.ownership == .friendly && pill.armorLevel >= angryMinArmour
+                && pillHeat.fireInterval(of: pill.number) > angryInterval
+                && world.enemyTanks.contains { distance($0.position, pill.pos.vec2f) <= WorldModel.pillRange }
+                && distance(tank, pill.pos.vec2f) >= 1.5
+                && aiming.canReach(tile: pill.pos, from: tank)
+                && world.shellPathIsClear(from: tank, to: pill.pos)
+        }
+        guard let pill = candidates.min(by: { distance(tank, $0.pos.vec2f) < distance(tank, $1.pos.vec2f) }) else { return }
+        NSLog("[Brain] Enemy tank near friendly pillbox %d at (%d, %d) — making it angry", pill.number, pill.pos.x, pill.pos.y)
+        angryPill = (pill.number, tickCount)
+        currentPath = nil
+        state = .angeringPill
+    }
+
+    /// Stands and shoots the friendly pillbox until it fires fast, the enemy
+    /// tank leaves its range, or the time is over.
+    func handleAngeringPill(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        guard let anger = angryPill, let pill = world.pill(number: anger.pill), pill.ownership == .friendly else {
+            endAngeringPill()
+            return
+        }
+        let enemyNear = world.enemyTanks.contains { distance($0.position, pill.pos.vec2f) <= WorldModel.pillRange + 1 }
+        if pillHeat.fireInterval(of: pill.number) <= angryInterval || !enemyNear || pill.armorLevel < angryMinArmour
+            || tickCount - anger.startTick > angryTimeout || gameState.tankshells <= Int32(kLowShellsThreshold) {
+            NSLog("[Brain] Pillbox %d fires each %.0f ticks", pill.number, pillHeat.fireInterval(of: pill.number))
+            endAngeringPill()
+            return
+        }
+        cmd.decelerate = true
+        let dist = distance(gameState.tankposition, pill.pos.vec2f)
+        let diff = normalizeAngle(angleTo(from: gameState.tankposition, to: pill.pos.vec2f) - gameState.tankangle)
+        let turnThreshold = aiming.hitTolerance(distance: dist) / 2
+        if diff > turnThreshold {
+            cmd.left = true
+        } else if diff < -turnThreshold {
+            cmd.right = true
+        }
+        let aim = aiming.aimAtSolid(tile: pill.pos, gameState: gameState)
+        cmd.gunup = aim.gunup
+        cmd.gundown = aim.gundown
+        cmd.fire = aim.fire
+    }
+
+    private func endAngeringPill() {
+        angryPill = nil
+        replanCounter = replanInterval
+        state = .scanning
+    }
+}

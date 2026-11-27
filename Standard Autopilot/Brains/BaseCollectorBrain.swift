@@ -32,6 +32,17 @@ enum BrainState {
     case attackingPill         // Shooting a pillbox to armour 0, then picking it up
     case fightingTank          // Shooting an enemy tank that is near
     case buildingBoat          // Building a boat on a river, to reach other islands
+    case angeringPill          // Shooting a friendly pillbox so that it fires fast at an enemy tank
+    case fetchingBuilder       // Driving to the builder, which cannot walk back to the tank
+}
+
+/// The stocks of the tank on this step, for the decisions that do not get the
+/// game state.
+struct TankStocks {
+    var shells: Int32 = 0
+    var trees: Int32 = 0
+    /// The pillboxes that the tank carries.
+    var pills: Int32 = 0
 }
 
 // MARK: - Base Collector Brain
@@ -97,8 +108,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var pillAttack: PillAttack?
     /// The estimated fire interval of each pillbox.
     var pillHeat = PillHeatTracker()
-    /// The shells of the tank on this step.
-    var tankShells: Int32 = 0
+    /// The stocks of the tank on this step.
+    var stocks = TankStocks()
+    /// The friendly pillbox that the brain shoots to make it fire fast, and
+    /// the step count at which it started.
+    var angryPill: (pill: Int, startTick: Int)?
+    /// The step count at which the builder last left the tank, or nil while
+    /// it is in the tank or dead.
+    var builderOutSince: Int?
+    /// The step count at which the tank started to fetch the builder.
+    var fetchStartTick = 0
+    /// The position of the builder on this step, when it is out of the tank.
+    var lastBuilderPosition = Vec2f(x: 0, y: 0)
     /// The river tile on which the builder builds a boat, and the land tile
     /// where the tank waits, while the brain builds a boat.
     var boatSite: (river: TilePos, stand: TilePos)?
@@ -176,7 +197,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         wasAlive = true
 
         replanCounter += 1
-        tankShells = gameState.tankshells
+        stocks = TankStocks(shells: gameState.tankshells, trees: gameState.tanktrees, pills: gameState.tankpillcount)
+        lastBuilderPosition = gameState.builderposition
         lastTankPosition = gameState.tankposition
         world.openBlockedTiles(at: tickCount)
         if gameState.nearestbase >= 0 {
@@ -276,6 +298,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         considerFight(gameState: gameState)
+        considerAngeringPill(gameState: gameState)
+        considerFetchingBuilder(gameState: gameState, tankTile: tankTile)
 
         // Run state machine
         switch state {
@@ -299,6 +323,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleFightingTank(cmd: cmd, gameState: gameState, tankTile: tankTile)
         case .buildingBoat:
             handleBuildingBoat(cmd: cmd, gameState: gameState, tankTile: tankTile)
+        case .angeringPill:
+            handleAngeringPill(cmd: cmd, gameState: gameState, tankTile: tankTile)
+        case .fetchingBuilder:
+            handleFetchingBuilder(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
         // Fire at an enemy tank in the line of fire, in any state.
@@ -373,13 +401,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// refuel or in range of a base that it attacks.
     var isMovingState: Bool {
         switch state {
-        case .navigatingToBase, .retreatingToRefuel, .exploring, .escaping:
+        case .navigatingToBase, .retreatingToRefuel, .exploring, .escaping, .fetchingBuilder:
             return true
         case .buildingBoat:
             return boatSite.map { tilePosFromVec2f(lastTankPosition) != $0.stand } ?? false
         case .attackingPill:
             return !(pillAttack?.underFire ?? false)
-        case .scanning, .attackingBase, .refueling, .fightingTank:
+        case .scanning, .attackingBase, .refueling, .fightingTank, .angeringPill:
             return false
         }
     }
@@ -402,6 +430,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return fightTarget.map { tilePosFromVec2f($0.position) }
         case .buildingBoat:
             return boatSite?.stand
+        case .angeringPill:
+            return angryPill.flatMap { world.pill(number: $0.pill)?.pos }
+        case .fetchingBuilder:
+            return tilePosFromVec2f(lastBuilderPosition)
         case .scanning:
             return nil
         }
@@ -421,8 +453,22 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.accelerate = true  // Keep moving — don't be a sitting duck
         }
 
-        // Look for the best target base
-        if let target = pickTargetBase(tankTile: tankTile) {
+        // Look for the best target base. Neutral bases come first; before a
+        // hostile base, the tank takes its carried pillboxes to the fort.
+        let target = pickTargetBase(tankTile: tankTile)
+        if let pill = nearDeadPill(tankTile: tankTile) {
+            NSLog("[Brain] Dead pillbox %d near — picking it up", pill.number)
+            startPillAttack(pill)
+        } else if target?.ownership != .neutral, let delivery = pillDeliveryBase(tankTile: tankTile) {
+            NSLog("[Brain] Taking %d pillboxes to the fort base at (%d, %d)", stocks.pills, delivery.pos.x, delivery.pos.y)
+            refuelBase = delivery
+            replanCounter = replanInterval
+            state = tankTile == delivery.pos ? .refueling : .retreatingToRefuel
+        } else if target?.ownership != .neutral, let pill = fortPillTarget(tankTile: tankTile, gameState: gameState) {
+            // A pillbox near the fort, for the fort.
+            NSLog("[Brain] Pillbox %d for the fort", pill.number)
+            startPillAttack(pill)
+        } else if let target = target {
             targetBase = target
             NSLog("[Brain] Target: %@ base at (%d, %d)", "\(target.ownership)", target.pos.x, target.pos.y)
             planPathToTarget(from: tankTile, to: target.pos, breakWalls: true)
@@ -436,6 +482,15 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // A neutral base that the tank cannot reach on foot may be on
             // another island.
             startBuildingBoat(at: site)
+        } else if let pill = siegePillTarget(tankTile: tankTile, gameState: gameState) {
+            // Every hostile base has a pillbox in range: take one of those
+            // pillboxes, so that a base opens.
+            NSLog("[Brain] Pillbox %d guards a hostile base", pill.number)
+            startPillAttack(pill)
+        } else if needsShellsFirst(tankTile: tankTile) {
+            // Without shells, exploration finds targets that the tank cannot
+            // attack, so it refuels first.
+            park(cmd: cmd, gameState: gameState, tankTile: tankTile)
         } else if world.unseenTargets > 0
                     && !(explorationExhaustedTick.map({ tickCount - $0 < reexploreInterval }) ?? false) {
             // Explore the map to find the bases and pillboxes that the player
@@ -477,6 +532,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 state = .retreatingToRefuel
                 replanCounter = replanInterval
             }
+        } else if stocks.shells <= Int32(kLowShellsThreshold), let base = baseUnderCalmFire(near: tankTile) {
+            // Without shells the tank can do little, so it refuels under the
+            // fire of one calm pillbox.
+            refuelBase = base
+            if tankTile == base.pos {
+                cmd.decelerate = true
+            } else {
+                NSLog("[Brain] No safe base — refuelling under a calm pillbox at (%d, %d)", base.pos.x, base.pos.y)
+                state = .retreatingToRefuel
+                replanCounter = replanInterval
+            }
         } else if !world.pillsThreatening(tankTile).isEmpty, let safe = world.nearestSafeTile(from: tankTile) {
             escapeTarget = safe
             planPathToTarget(from: tankTile, to: safe)
@@ -484,6 +550,42 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         } else {
             cmd.decelerate = true
         }
+    }
+
+    /// Returns a live pillbox of an enemy player in range of a hostile base
+    /// to attack, or nil when the tank has no hostile base to take or no such
+    /// pillbox is ready to attack. The brain attacks a hostile base only when
+    /// no live hostile pillbox covers it, so without this a player whose
+    /// pillboxes cover all of their bases keeps them. A neutral pillbox does
+    /// not count: an attack on it costs time that a race for bases needs.
+    func siegePillTarget(tankTile: TilePos, gameState: GSRobotGameState) -> PillInfo? {
+        let guarded = world.hostileBases.filter { !world.pillsInRange($0.pos).isEmpty }
+        guard !guarded.isEmpty else { return nil }
+        return pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) { pill in
+            pill.armorLevel > 0 && pill.owner >= 0
+                && guarded.contains { $0.pos.floatDistance(to: pill.pos) <= WorldModel.pillRange }
+        }
+    }
+
+    /// Returns true when the tank has too few shells to attack and can refuel
+    /// on a friendly base. Then exploration waits: a neutral base needs no
+    /// shells, but every other target does.
+    func needsShellsFirst(tankTile: TilePos) -> Bool {
+        return stocks.shells <= Int32(kLowShellsThreshold) && world.neutralBases.isEmpty
+            && (refuelBaseCandidate(near: tankTile) != nil || baseUnderCalmFire(near: tankTile) != nil)
+    }
+
+    /// Returns the nearest friendly base, not empty, that only one calm
+    /// hostile pillbox can fire at, or nil when there is none. A calm
+    /// pillbox takes 5 armour each 100 ticks, and a base gives 5 armour each
+    /// 46 ticks, so the tank can refuel there.
+    func baseUnderCalmFire(near tankTile: TilePos) -> BaseInfo? {
+        let candidates = world.friendlyBases.filter { base in
+            let threats = world.pillsThreatening(base.pos)
+            return !emptyBases.contains(base.number) && threats.count == 1
+                && pillHeat.fireInterval(of: threats[0].number) >= PillHeatTracker.calmInterval
+        }
+        return candidates.min { $0.pos.floatDistance(to: tankTile) < $1.pos.floatDistance(to: tankTile) }
     }
 
     func handleEscaping(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
@@ -714,8 +816,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
             // When this base has no armour left, refuel on another one. When
             // there is no other, go on as soon as the tank is out of danger
-            // of a retreat: a new base gives fresh stocks.
-            if emptyBases.contains(base.number) && gameState.tankarmor < Int32(kMaxArmor - 2) {
+            // of a retreat: a new base gives fresh stocks. While the builder
+            // puts carried pillboxes down here, stay.
+            if emptyBases.contains(base.number) && gameState.tankarmor < Int32(kMaxArmor - 2)
+                && !isPlacingPill(on: base, tankTile: tankTile) {
                 if let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases) {
                     NSLog("[Brain] Base at (%d, %d) is empty — refuelling at (%d, %d)",
                           base.pos.x, base.pos.y, other.pos.x, other.pos.y)
@@ -739,12 +843,20 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             && gameState.tankarmor >= Int32(kMaxArmor - 2)
             && gameState.tankmines >= Int32(kMaxMines / 2)
 
-        if fullyStocked {
+        // Stay while the builder can put a carried pillbox down here.
+        let placing = refuelBase.map { isPlacingPill(on: $0, tankTile: tankTile) } ?? false
+        if fullyStocked && !placing {
             state = .scanning
         }
     }
 
     func handleExploring(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        if needsShellsFirst(tankTile: tankTile) {
+            NSLog("[Brain] Out of shells — refuelling before exploring")
+            exploreTarget = nil
+            state = .scanning
+            return
+        }
         // Check if a base target has appeared while exploring
         if let target = pickTargetBase(tankTile: tankTile) {
             targetBase = target
@@ -833,6 +945,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         escapeTarget = nil
         pillAttack = nil
         fightPlayer = nil
+        angryPill = nil
         exploreFailCount = 0
         // Keep failedExploreChunks: a place that the tank could not reach
         // stays so after a respawn.
@@ -856,6 +969,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Returns the nearest safe friendly base to refuel on: one with armour
     /// if there is one, else the nearest safe friendly base.
     func refuelBaseCandidate(near tankTile: TilePos) -> BaseInfo? {
+        if let delivery = pillDeliveryBase(tankTile: tankTile), !emptyBases.contains(delivery.number) {
+            return delivery
+        }
         return world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases)
             ?? world.nearestSafeFriendlyBase(to: tankTile)
     }
@@ -891,7 +1007,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // those pillboxes first.
         // A hostile base takes shells, so without them the brain does other
         // things until it can refuel.
-        if tankShells > Int32(kLowShellsThreshold),
+        if stocks.shells > Int32(kLowShellsThreshold),
            let best = world.hostileBases.filter({ isReachable($0) && world.pillsInRange($0.pos).isEmpty })
             .min(by: { cost($0) < cost($1) }) {
             return best
@@ -911,7 +1027,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     @discardableResult
     func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false, allowBoats: Bool = true) -> Bool {
         replanCounter = 0
-        currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && tankShells >= wallBreakMinShells,
+        currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && stocks.shells >= wallBreakMinShells,
                                           allowBoats: allowBoats)
         steering.resetPathProgress()
         if let path = currentPath {

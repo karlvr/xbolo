@@ -139,6 +139,15 @@ direction, the standard error is about 0.18. A change can help against one
 robot and hurt against another, so try a change against more than one
 earlier robot. `--first-seed` gives other seeds for a second test.
 
+`ffa.py` plays four-player games. On each seed it plays one game with
+robot A and one with robot B as the first player, each time against three B
+robots, and prints the mean difference of the first player's bases held,
+with its standard error:
+
+```bash
+Simulator/ffa.py --a "path/to/new.xbolorobot" --b "path/to/old.xbolorobot" --seeds 64
+```
+
 The duels are tournament games, from the scenario. `--game-type` plays
 another game type. The tool deletes the trace of each duel, because 256
 traces take about 1.6 GB. `--keep-traces` keeps them.

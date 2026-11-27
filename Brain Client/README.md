@@ -57,7 +57,8 @@ With `--out`, the tool writes these files:
 - `events.jsonl`: one line for each event, with the tick since the join:
   - `players` when the players change
   - `base` and `pill` for each change of a base or a pillbox, with the
-    owner as `friendly`, `hostile`, `neutral` or `carried`, and its player
+    owner as `friendly`, `hostile`, `neutral` or `carried` (by this
+    player's tank), and its player
   - `hit` for each fall of the tank's armour, with the distances to the
     nearest enemy tank (`tank`) and to the nearest live pillbox that is not
     friendly (`pill`), or -1 when there is none

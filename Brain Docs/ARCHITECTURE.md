@@ -44,7 +44,8 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. |
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
-| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees and builds roads. |
+| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
+| `BaseCollectorBrain+Forts.swift` | Chooses the fort, takes pillboxes to it, and makes friendly pillboxes fire fast when an enemy tank comes near. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
 | `BaseCollectorBrain+Boats.swift` | Builds a boat on a river, to reach other islands. |
 
@@ -62,6 +63,8 @@ Its states are:
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
 | `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
 | `buildingBoat` | Drive next to a river that reaches the sea, and build a boat on it. |
+| `angeringPill` | Shoot a friendly pillbox about 3 times when an enemy tank is in its range, so that it fires fast at the enemy. |
+| `fetchingBuilder` | Drive to the builder when it has been out of the tank for 30 seconds, because a river or a wall can stop its way back. |
 
 A fight starts in any state when an enemy tank with a clear shot comes near,
 except during a retreat, an escape or the fire of a pillbox. In any state the
@@ -81,10 +84,26 @@ closes the tile that stopped it to paths: a hostile base for a minute, or
 the tile of an enemy tank for 10 seconds. Then the path goes around it, and
 a retreat that finds no path to its base goes to another base.
 
-The order of goals is: capture bases, pick up dead pillboxes, explore while
-there are bases or pillboxes that the player has not seen, attack live
-pillboxes, and park. When the brain parks, it refuels on a safe base, or it
-leaves the range of hostile pillboxes, or it brakes.
+The order of goals is:
+
+1. Pick up a dead pillbox within 15 tiles. A tank that dies drops its
+   pillboxes with 0 armour, and any tank can pick them up.
+2. With opponents, take carried pillboxes to the fort.
+3. Capture neutral bases.
+4. With opponents, attack a pillbox near the fort, for the fort.
+5. Capture hostile bases that no live hostile pillbox covers.
+6. Pick up dead pillboxes, and build a boat for a base on another island.
+7. Attack a pillbox of an enemy player that guards a hostile base, so that
+   the base opens.
+8. With 5 shells or fewer, refuel before anything else: every target but a
+   neutral base needs shells.
+9. Explore while there are bases or pillboxes that the player has not seen.
+10. Attack live pillboxes, and park.
+
+When the brain parks, it refuels on a safe base, or it leaves the range of
+hostile pillboxes, or it brakes. Without a safe base and without shells, it
+refuels on a friendly base that only one calm pillbox covers: the pillbox
+takes 5 armour each 100 ticks, and the base gives 5 armour each 46 ticks.
 
 ### Pillbox attacks
 
@@ -140,6 +159,25 @@ While the tank drives on foot with fewer than 20 trees, the builder gets
 trees from forest within 3 tiles. In a tournament game the tank spawns
 without trees, so most trees come from these. The builder does not work in
 the range of hostile pillboxes or within 10 tiles of an enemy tank.
+
+### Forts
+
+In a game with opponents, the brain builds a fort: the friendly base with
+the most friendly bases within 10 tiles, and those bases. The builder puts
+up to 4 pillboxes around each base of the fort, and 2 around other bases.
+Each pillbox is 2 to 3 tiles from its base, so the pillboxes of one base
+cover each other. The tank takes its carried pillboxes to the fort when that
+is at most 25 tiles farther than the nearest safe base, and stays on the
+base until the builder has put them down. It attacks pillboxes within 12
+tiles of the fort that no other pillbox covers, to get more.
+
+A pillbox fires only at the nearest hostile tank, and each hit on it halves
+its fire interval, also a hit by its owner. So when an enemy tank is in the
+range of a friendly pillbox that fires slowly, the brain shoots that pillbox
+until it fires each 12 ticks, and the builder repairs it later.
+
+Without opponents, the brain does not build forts: they cost time and
+defend against nobody.
 
 ### Walls
 

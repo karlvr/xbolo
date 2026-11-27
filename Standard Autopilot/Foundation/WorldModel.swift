@@ -63,6 +63,9 @@ struct PillInfo {
     let ownership: Ownership
     /// The armour as the player last saw it, 0 (dead) to 15.
     let armorLevel: Int
+    /// The number of the player who owns the pillbox, or -1 when it is
+    /// neutral.
+    let owner: Int
 }
 
 // MARK: - Enemy Tank
@@ -216,6 +219,8 @@ class WorldModel {
     /// The risk that the brain takes: more when a player who is not an ally
     /// is in the game.
     private(set) var risk = RiskProfile.alone
+    /// True when a player who is not an ally is in the game.
+    private(set) var hasOpponents = false
     /// How much more the brain fears pillbox fire than at full armour: 1 at
     /// full armour (40), 4 at 10 armour, and at most the highest factor of
     /// `risk`.
@@ -245,7 +250,8 @@ class WorldModel {
         height = Int(gameState.worldheight)
         hasBoat = gameState.tankhasboat != 0
         let playerList = UnsafeBufferPointer(start: gameState.players, count: Int(gameState.playerscount))
-        risk = playerList.contains { $0.connected && !$0.allied } ? .withOpponents : .alone
+        hasOpponents = playerList.contains { $0.connected && !$0.allied }
+        risk = hasOpponents ? .withOpponents : .alone
         armourFactor = min(Float(kMaxArmor) / Float(max(gameState.tankarmor, 5)), risk.maxArmourFactor)
 
         bases.removeAll()
@@ -283,7 +289,8 @@ class WorldModel {
         }
         for (number, pill) in pillList.enumerated() where pill.x >= 0 {
             pills.append(PillInfo(number: number, pos: TilePos(x: Int(pill.x), y: Int(pill.y)),
-                                  ownership: pill.friendly ? .friendly : .hostile, armorLevel: Int(pill.armour)))
+                                  ownership: pill.friendly ? .friendly : .hostile, armorLevel: Int(pill.armour),
+                                  owner: Int(pill.owner)))
         }
 
         let signature = pills.flatMap { [$0.pos.x, $0.pos.y, $0.ownership == .hostile ? 1 : 0, $0.armorLevel] }

@@ -23,6 +23,11 @@ robot players in games against people.
   gets trees on the way and builds roads and bridges on the slow tiles that
   the tank crosses most. In open duels the robot holds clearly more bases
   than the three earlier robots that the duels test.
+- **Forts and sieges.** With opponents, the robot builds a fort around its
+  best group of bases, makes its pillboxes fire fast at an enemy tank, and
+  attacks the pillboxes that guard an enemy's bases. It refuels before it
+  explores when it is out of shells, picks up dead pillboxes near it first,
+  and fetches a builder that cannot walk back.
 - **Robot players.** `xbolo-brain` joins a game over the network as a robot
   player and records the game. The Robots menu of the app adds robot
   players to the current game. See
@@ -81,6 +86,69 @@ The lead over the robot with boats and repairs is smaller than in open
 games. The fast risk profile still holds more bases than the careful one,
 with almost the same deaths, so it stays. Roads make no clear difference in
 duels.
+
+### Robots with other goals
+
+Duels between versions of one brain share its blind spots: neither robot
+takes pillboxes early, so a fort or a siege has nothing to work against.
+So the robot is now also tested against a pool of variants of itself, each
+with its own switches, and in four-player games (`Simulator/ffa.py`). The
+racer is the robot before forts and sieges, and the fortifier is the robot
+with them. All results are tournament games, 256 duels of 10 minutes unless
+the table says otherwise.
+
+| Robot | Opponent | Bases held, difference per game |
+|---|---|---|
+| Fixes, with a siege on any pillbox | Racer | −0.33 ± 0.14 |
+| Fixes, with a siege on any pillbox | Fortifier | +0.10 ± 0.15 |
+| Fortifier, with a siege on any pillbox | Racer | −0.39 ± 0.14 |
+| Fixes without a siege | Racer | +0.07 ± 0.15 |
+| Fixes, with a siege on enemy pillboxes only | Racer | +0.03 ± 0.15 |
+| Fortifier, with a siege on enemy pillboxes only | Racer | +0.01 ± 0.15 |
+| Now | Racer | +0.01 ± 0.14 |
+| Now, 30 minutes | Racer | +0.32 ± 0.21 |
+| Now, first of four players, 128 games | Three racers | +0.01 ± 0.12 |
+
+The fixes are: refuel before exploring when out of shells, refuel under a
+calm pillbox, fetch the builder, and the siege. A siege on neutral pillboxes
+cost about 0.4 bases per game in duels: in robot duels the pillboxes that
+guard an enemy's bases are mostly neutral, and an attack on them costs time
+that the race for bases needs. A person's bases are guarded by the person's
+own pillboxes, so the siege takes only those.
+
+Alone, the fort cost pillboxes: 12 of 24 games of 30 minutes passed, with
+120 pillboxes against 187. A fort defends against nobody there, so the robot
+builds forts only in a game with opponents. Alone, the robot now passes 24 of
+24 tournament games of 30 minutes with 197 pillboxes and 76 deaths, against
+187 and 72 for the racer, and 20 of 24 open games with 197 pillboxes and 91
+deaths, against 183 and 87.
+
+### Games against a person
+
+Three games against a person with two or three robot players showed:
+
+- **No shells.** The robots ran out of shells and then explored for 54 to
+  85% of the game. Most of their bases were in the range of a neutral
+  pillbox, so none was safe to refuel on.
+- **Guarded bases.** The robots never attacked the person's bases, because
+  the person's pillboxes covered them, and the brain attacked live
+  pillboxes only when no base was left to take.
+- **The person's play.** The person took a neutral pillbox in the first
+  minute, put a pillbox down next to each base just captured, and carried
+  pillboxes forward to cover attacks on the robots' bases.
+- **Dropped pillboxes and builders.** A robot left a pillbox that it
+  dropped at a death, and builders stayed where a river stopped their way
+  back.
+- **After the fixes.** In the next game the robot laid siege to the
+  person's pillboxes 24 times and took two of them, but the sorties cost it
+  much armour: 66 of its 113 hits came from pillboxes. The other robot lost
+  all its bases, and a tank without bases has no shells in a tournament
+  game.
+
+The simulator and the robot players counted a pillbox that another tank
+carried as carried by the player. In duels this made the pillbox counts too
+high; now a pillbox counts as carried only when the player's tank carries
+it.
 
 ## What changed
 
@@ -321,6 +389,10 @@ rule for explored chunks.
 - **Builder.** The builder does not lay mines, build walls or build forts.
   No test damages a friendly pillbox yet, so its repairs are not tested. In
   256 duels each robot lost its builder in about 1 game of 10.
+- **Sieges.** A sortie against a pillbox costs much armour. The two-wall
+  take of the classic guides is in progress.
+- **A tank without bases.** In a tournament game such a tank spawns without
+  shells and has nowhere to refuel.
 - **Tournament scenarios.** `boat-building` and `pill-open` have no forest,
   and `walled-base-closed` has no base to refuel on, so they cannot pass in
   a tournament game.

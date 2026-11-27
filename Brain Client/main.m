@@ -142,7 +142,9 @@ static void BrainRecordBase(int base, BOOL initial)
 static void BrainRecordPill(int pill, BOOL initial)
 {
     if (pill < 0 || pill >= client.npills) return;
-    const char *relation = client.pills[pill].armour == ONBOARD ? "carried" : BrainRelation(client.pills[pill].owner);
+    // A tank that picks a pillbox up owns it.
+    BOOL carried = client.pills[pill].armour == ONBOARD && client.pills[pill].owner == client.player;
+    const char *relation = carried ? "carried" : BrainRelation(client.pills[pill].owner);
     const char *before = gRecording.pillRelation[pill];
     BOOL wasOurs = before && (strcmp(before, "friendly") == 0 || strcmp(before, "carried") == 0);
     BOOL isOurs = strcmp(relation, "friendly") == 0 || strcmp(relation, "carried") == 0;

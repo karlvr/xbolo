@@ -199,11 +199,13 @@ static int gPillCaptureTicks[MAX_PILLS * 8];
 static int gPillCapturePills[MAX_PILLS * 8];
 static int gPillCaptureCount;
 
-// Returns how the local player relates to a pillbox: "carried" when a tank
-// carries it, else as SimRelation.
+// Returns how the local player relates to a pillbox: "carried" when the
+// player's tank carries it, else as SimRelation. A tank that picks a pillbox
+// up owns it, so a pillbox that another tank carries is that tank's.
 static const char *SimPillRelation(int pill)
 {
-    return client.pills[pill].armour == ONBOARD ? "carried" : SimRelation(client.pills[pill].owner);
+    BOOL carried = client.pills[pill].armour == ONBOARD && client.pills[pill].owner == client.player;
+    return carried ? "carried" : SimRelation(client.pills[pill].owner);
 }
 
 static void SimRecordPill(int pill, BOOL initial)

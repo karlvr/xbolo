@@ -101,8 +101,9 @@ extension BaseCollectorBrain {
     /// and then drives over it to pick it up. The retreat rule takes the tank
     /// to refuel when its armour is low, and the attack goes on after that.
     func handleAttackingPill(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
-        guard var attack = pillAttack, let pill = world.pill(number: attack.pill), pill.ownership == .hostile else {
-            // The pillbox is ours, or the map no longer shows it.
+        guard var attack = pillAttack, let pill = world.pill(number: attack.pill),
+              pill.ownership == .hostile || pill.armorLevel == 0 else {
+            // The pillbox is ours and alive, or the map no longer shows it.
             pillAttack = nil
             state = .scanning
             return
@@ -271,8 +272,10 @@ extension BaseCollectorBrain {
     /// has to drive over it. A live pillbox needs a safe friendly base, where
     /// the tank refuels between attacks, and it must be cool enough. Each
     /// other pillbox that covers a pillbox makes it much harder, so it counts
-    /// as 40 more tiles.
-    func pickTargetPill(tankTile: TilePos, gameState: GSRobotGameState, includeLive: Bool) -> PillInfo? {
+    /// as 40 more tiles. Only the pillboxes for which `isWanted` returns true
+    /// count.
+    func pickTargetPill(tankTile: TilePos, gameState: GSRobotGameState, includeLive: Bool,
+                        where isWanted: (PillInfo) -> Bool = { _ in true }) -> PillInfo? {
         unreachableTargets = unreachableTargets.filter { tickCount - $0.value < unreachableCooldown }
         let hasRefuelBase = world.nearestSafeFriendlyBase(to: tankTile) != nil
         let readyToFight = gameState.tankarmor >= Int32(pillAttackMinArmour)
@@ -282,7 +285,7 @@ extension BaseCollectorBrain {
         }.count
         let minInterval = refuelBases >= 2 ? pillAttackMinIntervalManyBases : pillAttackMinInterval
         let candidates = world.pills.filter { pill in
-            guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil else { return false }
+            guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil, isWanted(pill) else { return false }
             if pill.armorLevel == 0 { return true }
             guard includeLive && hasRefuelBase && readyToFight,
                   !spawnPoints.contains(where: { $0.floatDistance(to: pill.pos) <= spawnSafetyDistance }) else { return false }
@@ -301,6 +304,23 @@ extension BaseCollectorBrain {
             return pill.pos.floatDistance(to: tankTile) + 2.0 * Float(pill.armorLevel) + 40.0 * Float(covering)
         }
         return candidates.min(by: { cost($0) < cost($1) })
+    }
+
+    /// The distance within which the brain picks up a dead pillbox before
+    /// anything else.
+    var deadPillReach: Float { 15 }
+
+    /// Returns the nearest dead pillbox within `deadPillReach` of the tank
+    /// that no live hostile pillbox covers, or nil when there is none. A tank
+    /// that dies drops its pillboxes with 0 armour, and any tank can pick up a
+    /// dead pillbox, the friendly ones too. Pillboxes are hard to capture, so
+    /// a dead one near the tank comes first.
+    func nearDeadPill(tankTile: TilePos) -> PillInfo? {
+        let candidates = world.pills.filter { pill in
+            pill.armorLevel == 0 && pill.pos.floatDistance(to: tankTile) <= deadPillReach
+                && unreachableTargets[pill.pos] == nil && world.pillsThreatening(pill.pos).isEmpty
+        }
+        return candidates.min { $0.pos.floatDistance(to: tankTile) < $1.pos.floatDistance(to: tankTile) }
     }
 
     /// Returns about how many hits a sortie lands on a pillbox whose fire

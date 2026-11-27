@@ -24,6 +24,11 @@
 10. **Robot players.** `xbolo-brain` joins a game over the network as a
     robot player. The Robots menu of the app adds robot players to the
     current game, and each one records its game.
+11. **Forts and sieges.** With opponents, the brain builds a fort around
+    its best group of bases and makes friendly pillboxes fire fast at an
+    enemy tank. It attacks an enemy's pillbox that guards a hostile base,
+    refuels before it explores when it is out of shells, picks up dead
+    pillboxes near it first, and fetches a builder that cannot walk back.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the brain, and
 [PROGRESS.md](PROGRESS.md) gives the results and the open problems.
@@ -31,40 +36,50 @@
 ## Next
 
 1. **Learn from games against people.** Read the recordings of robot
-   players in games against people, and fix what they show.
-2. **Forts.** Three or more pillboxes around a base, or around a group of
-   bases near each other, so that they cover each other. Then walls, and
-   mines around them: the craters slow a tank that comes to take a
-   pillbox. When an enemy tank comes near, shoot a friendly pillbox about 4
-   times: each hit halves its fire interval, and it fires only at the
-   nearest hostile tank. Then the builder repairs it.
-3. **Builders.** Shoot an enemy builder, above all one that works on a
+   players in games against people, and fix what they show. In one game
+   the person took a pillbox in the first minute, put a pillbox next to
+   each base just captured, and carried pillboxes forward to cover attacks
+   on the robots' bases.
+2. **Opponents with different goals.** Duels between versions of one brain
+   share its blind spots. Test each change against a pool: a racer that
+   takes only bases, and a fortifier that takes pillboxes for forts. Test
+   four-player games too, because more players leave more bases in the
+   range of neutral pillboxes.
+3. **Unfinished targets.** After a refuel or a respawn, go back to a
+   pillbox or a base that the tank damaged while that is still worth it. A
+   neutral pillbox never repairs itself, and a base gets 1 armour back each
+   600/n ticks. The interface does not show the armour of a hostile base,
+   so estimate it from the tank's own hits.
+4. **Refuelling bases of enemies.** In a tournament game a tank spawns with
+   few shells, so its bases are its supply. Take or drain the bases that an
+   enemy refuels on: 18 hits empty a full base, and it needs minutes to
+   fill again.
+5. **Carried pillboxes.** Fight an enemy tank that carries pillboxes: it
+   drops them when it dies. While our tank carries pillboxes, avoid fights
+   and prefer forest.
+6. **Builders.** Shoot an enemy builder, above all one that works on a
    tile near a base: a shell kills a builder where it explodes, and the
    builder drops the pillbox that it carries. Protect our own builder: check
-   the whole walk for pillbox cover, not only its end, and do not drive into
-   danger while the builder walks back. In 256 duels each robot lost its
-   builder in about 1 game of 10.
-4. **Shorter retreats.** A retreat and the refuel after it take about 36%
+   the whole walk for pillbox cover, not only its end. In 256 duels each
+   robot lost its builder in about 1 game of 10.
+7. **Walls.** Build a wall between a neutral pillbox and a friendly base,
+   so that the base is safe to refuel on. Then walls and mines around
+   forts: the craters slow a tank that comes to take a pillbox.
+8. **Shorter retreats.** A retreat and the refuel after it take about 36%
    of a duel. A better choice of the base to refuel on can cut that.
-5. **Pillboxes earlier.** The brain attacks live pillboxes only after it
-   has all the bases. Pillboxes cause 54.5% of the hits, and the brain does
-   not attack a hostile base that a live pillbox covers. Test attacks on
-   pillboxes earlier.
-6. **Pillbox heat and targets.** A hit on a base also heats its owner's
+9. **Pillbox heat and targets.** A hit on a base also heats its owner's
    pillboxes within 8 tiles, and the estimate does not include that. A
    pillbox fires only at the nearest hostile tank, so a tank behind an
    enemy is safe from it.
-7. **Death spots.** Paths avoid the places of the last 8 deaths, also after
-   a death in a tank fight, where the place is not dangerous. Test them
-   without fight deaths, with an expiry, or not at all.
-8. **Defence.** Test the repairs of friendly pillboxes, and come back to
-   bases that an enemy attacks.
-9. **Better tank fights.** The fight settings make no clear difference, and
-   turns to dodge shells did not help. Choose when to fight on from the hits
-   that the tank gave.
-10. **A learned part.** When hand-written rules for tank fights stop
-   improving, train a small policy for them in duels in the simulator, and
-   keep the classical brain for paths and goals.
+10. **Death spots.** Paths avoid the places of the last 8 deaths, also
+    after a death in a tank fight, where the place is not dangerous. Test
+    them without fight deaths, with an expiry, or not at all.
+11. **Better tank fights.** The fight settings make no clear difference,
+    and turns to dodge shells did not help. Choose when to fight on from the
+    hits that the tank gave.
+12. **A learned part.** When hand-written rules for tank fights stop
+    improving, train a small policy for them in duels in the simulator, and
+    keep the classical brain for paths and goals.
 
 ## Rules for brain work
 
@@ -73,8 +88,9 @@
 - When a change helps one scenario and hurts another, look at the traces of
   both before you choose.
 - Judge a change in duels on 256 tournament games with the bases held over
-  the game.
-  When the difference is less than about 0.4 bases per game, play 256 more
-  games on other seeds before you choose.
+  the game. When the difference is less than about 0.4 bases per game, play
+  256 more games on other seeds before you choose.
+- Test a change against robots with other goals and in four-player games,
+  not only against the robot before it.
 - A robot gets only what a player sees. The simulator may record more, for
   tests.

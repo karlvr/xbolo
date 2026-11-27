@@ -59,8 +59,9 @@ extension BaseCollectorBrain {
     /// pillboxes near it. It gets trees from forest nearby when the tank has
     /// few, from the forest that the tank crosses most first. With trees to
     /// spare, it builds roads on the slow tiles nearby that the tank crosses
-    /// most. While the tank drives on foot, the builder gets trees from
-    /// forest next to the tank when the tank has few.
+    /// most. Away from a base, the builder repairs damaged friendly
+    /// pillboxes nearby, and while the tank drives on foot, it gets trees
+    /// from forest next to the tank when the tank has few.
     func useBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         guard gameState.builderstate == 1 else { return }
         if let job = builderJob {
@@ -70,6 +71,13 @@ extension BaseCollectorBrain {
         guard cmd.buildercommand == .BUILDERNILL, world.pillsThreatening(tankTile).isEmpty else { return }
         if let base = world.base(at: tankTile), base.ownership == .friendly {
             useBuilderOnBase(base, cmd: cmd, gameState: gameState, tankTile: tankTile)
+        } else if buildsForts, gameState.tanktrees > 0, state != .angeringPill, let damaged = world.pills.first(where: { pill in
+            pill.ownership == .friendly && pill.armorLevel < pillRepairBelow
+                && distance(pill.pos.vec2f, gameState.tankposition) <= builderReach
+                && builderIsSafe(at: pill.pos) && world.builderCanWalk(from: gameState.tankposition, to: pill.pos)
+        }) {
+            NSLog("[Brain] Builder: repair pillbox at (%d, %d) on the way", damaged.pos.x, damaged.pos.y)
+            send(.BUILDERPILL, to: damaged.pos, cmd: cmd)
         } else if gameState.tanktrees < treeReserve, gameState.tankhasboat == 0, isDrivingState,
                   let forest = world.nearestForest(to: tankTile, within: Int(passingTreeReach.rounded(.up))),
                   distance(forest.vec2f, gameState.tankposition) <= passingTreeReach,
@@ -86,7 +94,8 @@ extension BaseCollectorBrain {
         switch state {
         case .navigatingToBase, .exploring, .retreatingToRefuel, .scanning:
             return true
-        case .attackingBase, .refueling, .escaping, .attackingPill, .fightingTank, .buildingBoat:
+        case .attackingBase, .refueling, .escaping, .attackingPill, .fightingTank, .buildingBoat, .angeringPill,
+             .fetchingBuilder:
             return false
         }
     }
@@ -96,8 +105,7 @@ extension BaseCollectorBrain {
                                   tankTile: TilePos) {
         let position = gameState.tankposition
         if gameState.tankpillcount > 0 && gameState.tanktrees >= pillTrees,
-           let spot = world.pillPlacementSpot(around: base, maxPills: pillsPerBase,
-                                              excluding: failedPlacements.union(traffic.counts.keys)) {
+           let spot = pillSpot(around: base, fort: fortBase(near: tankTile)) {
             NSLog("[Brain] Builder: pillbox at (%d, %d)", spot.x, spot.y)
             builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)
             send(.BUILDERPILL, to: spot, cmd: cmd)
@@ -121,6 +129,79 @@ extension BaseCollectorBrain {
             NSLog("[Brain] Builder: road at (%d, %d), crossed %d times", tile.x, tile.y, traffic.count(at: tile))
             builderJob = .road(tile: tile, before: world.tile(at: tile))
             send(.BUILDERROAD, to: tile, cmd: cmd)
+        }
+    }
+
+    /// The steps after which the brain fetches a builder that is out of the
+    /// tank. A trip for trees or a road takes a few seconds, and a builder
+    /// that the tank left behind often finds its way back.
+    var builderStuckTicks: Int { 1500 }
+    /// The steps after which the brain gives up fetching the builder.
+    var fetchTimeout: Int { 1500 }
+
+    /// Starts to fetch the builder when it has been out of the tank for
+    /// `builderStuckTicks` steps and is not next to the tank. The builder
+    /// walks back to the tank in a straight line, so a river or a wall can
+    /// stop it, and it enters the tank freely only within 0.75 tiles.
+    func considerFetchingBuilder(gameState: GSRobotGameState, tankTile: TilePos) {
+        guard gameState.builderstate == 2 else {
+            builderOutSince = nil
+            return
+        }
+        let since = builderOutSince ?? tickCount
+        builderOutSince = since
+        // A race for a base comes first.
+        switch state {
+        case .scanning, .exploring:
+            break
+        default:
+            return
+        }
+        guard tickCount - since >= builderStuckTicks, !shouldRetreat(gameState: gameState),
+              distance(gameState.builderposition, gameState.tankposition) > 1.5,
+              world.pillsThreatening(tilePosFromVec2f(gameState.builderposition)).isEmpty else { return }
+        let builderTile = tilePosFromVec2f(gameState.builderposition)
+        guard planPathToTarget(from: tankTile, to: builderTile) else {
+            // Try again later.
+            builderOutSince = tickCount
+            return
+        }
+        NSLog("[Brain] Fetching the builder at (%d, %d)", builderTile.x, builderTile.y)
+        fetchStartTick = tickCount
+        state = .fetchingBuilder
+    }
+
+    /// Drives to the builder until it is back in the tank.
+    func handleFetchingBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        let builder = gameState.builderposition
+        if gameState.builderstate != 2 || tickCount - fetchStartTick > fetchTimeout {
+            if gameState.builderstate == 2 {
+                NSLog("[Brain] Cannot fetch the builder")
+            }
+            builderOutSince = gameState.builderstate == 2 ? tickCount : nil
+            currentPath = nil
+            state = .scanning
+            return
+        }
+        if distance(builder, gameState.tankposition) <= 0.7 {
+            // The builder walks in from here.
+            cmd.decelerate = true
+            return
+        }
+        let builderTile = tilePosFromVec2f(builder)
+        if tankTile == builderTile || tankTile.distance(to: builderTile) <= 1 {
+            applySteeringToCmd(steering.steerToward(target: builder, gameState: gameState, stopAtTarget: true), cmd: cmd)
+            return
+        }
+        if replanCounter >= replanInterval || currentPath == nil {
+            if !planPathToTarget(from: tankTile, to: builderTile) {
+                builderOutSince = tickCount
+                state = .scanning
+                return
+            }
+        }
+        if let path = currentPath, !path.isEmpty {
+            applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
         }
     }
 

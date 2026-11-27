@@ -44,7 +44,7 @@ extension BaseCollectorBrain {
     /// goes on with that, and a tank in a boat does not fight.
     func considerFight(gameState: GSRobotGameState) {
         switch state {
-        case .retreatingToRefuel, .escaping, .fightingTank:
+        case .retreatingToRefuel, .escaping, .fightingTank, .angeringPill:
             return
         case .attackingPill where pillAttack?.underFire ?? false:
             return
