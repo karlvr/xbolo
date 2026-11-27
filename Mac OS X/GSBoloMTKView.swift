@@ -19,14 +19,22 @@ private let gameCursor: NSCursor = {
     override init(frame frameRect: CGRect, device: MTLDevice? = nil) {
         super.init(frame: frameRect, device: nil)
         chooseDevice()
-        preferredFramesPerSecond = 16
-        framebufferOnly = true
+        configureDrawing()
     }
 
     required init(coder: NSCoder) {
         super.init(coder: coder)
         chooseDevice()
-        preferredFramesPerSecond = 16
+        configureDrawing()
+    }
+
+    /// Sets up the view to draw one frame each time `refresh()` runs, so the
+    /// map draws at the rate of the game updates.
+    private func configureDrawing() {
+        // The internal frame timer of MTKView did not fire in the game
+        // window, so the map stayed black. Explicit drawing does not use it.
+        isPaused = true
+        enableSetNeedsDisplay = false
         framebufferOnly = true
     }
 
@@ -68,6 +76,7 @@ private let gameCursor: NSCursor = {
     func refresh() {
         renderer?.scene.hideSelector = boloController.robotActive
         renderer?.scene.update()
+        draw()
     }
 
     func scroll(by delta: CGPoint) {
