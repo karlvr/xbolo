@@ -111,6 +111,11 @@
  * tile is strictly within 7 tiles of the base's tile, centre to centre:
  * the squared distance in tiles is below this. This follows Mac Bolo. */
 #define BASEANGERDIST2      (49)
+/* A hostile base with this armour or more stops a tank and a builder. With
+ * less, a tank drives onto it and captures it. A base needs 2 armour units of
+ * 5 to resist a tank and 1 to resist a shell (BASE_RESIST_TANKS in Mac Bolo's
+ * Brain.h). */
+#define BASERESISTTANKS     (10)
 #define MINBASESHELLS       (1)
 #define MINBASEMINES        (1)
 

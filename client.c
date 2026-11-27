@@ -3907,7 +3907,7 @@ float builderspeed(int x, int y, int player) {
 
   if ((base = findbase(x, y)) != -1) {
     if (
-      client.bases[base].owner == NEUTRAL || client.bases[base].armour == 0 ||
+      client.bases[base].owner == NEUTRAL || client.bases[base].armour < BASERESISTTANKS ||
       testalliance(client.bases[base].owner, player)
     ) {
       return BUILDERMAXSPEED;
@@ -6923,7 +6923,7 @@ int tankcollision(GSPoint square) {
       return
         client.bases[i].owner != NEUTRAL &&
         !testalliance(client.bases[i].owner, collisionowner) &&
-        client.bases[i].armour >= MINBASEARMOUR;
+        client.bases[i].armour >= BASERESISTTANKS;
     }
   }
 
@@ -6979,7 +6979,7 @@ int buildercollision(GSPoint square) {
   }
 
   if ((base = findbase(square.x, square.y)) != -1) {
-    return client.bases[base].owner != NEUTRAL && !testalliance(client.bases[base].owner, collisionowner) && client.bases[base].armour > MINBASEARMOUR;
+    return client.bases[base].owner != NEUTRAL && !testalliance(client.bases[base].owner, collisionowner) && client.bases[base].armour >= BASERESISTTANKS;
   }
 
   switch (client.terrain[square.y][square.x]) {
