@@ -5,9 +5,10 @@ This report covers the work on the robot brain on the branch
 
 ## Summary
 
-- **Simulator.** `xbolo-sim` plays one robot alone on a map, more than 100
-  times faster than real time, and gives the same game for the same seed. 16
-  scenarios, 24 random islands and a scenario runner test each change. See
+- **Simulator.** `xbolo-sim` plays a robot on a map, alone or against
+  opponent robots, more than 100 times faster than real time, and gives the
+  same game for the same seed. 18 scenarios, 24 random islands and a
+  scenario runner test each change. See
   [Simulator/README.md](../Simulator/README.md).
 - **Interface version 3.** A robot gets what a player sees, as exact numbers:
   the exact angle, speed and heading of the tank, the gun, the builder, the
@@ -16,19 +17,30 @@ This report covers the work on the robot brain on the branch
   [INTERFACE.md](INTERFACE.md).
 - **Brain.** The robot now captures every base on Everard Island and on 48
   random islands, attacks and captures pillboxes, puts them down to defend
-  its bases, shoots through walls on its way, and keeps out of danger much
-  better.
+  its bases, shoots through walls on its way, fights enemy tanks, takes a
+  boat to other islands, and keeps out of danger much better.
 
 | Test | Original brain | Now |
 |---|---|---|
 | Small scenarios | 0 of 12 pass | 14 of 14 pass (2 of them new) |
 | Everard Island, 10 minutes, 8 seeds | 2 bases in 3 seeds, 5 deaths | 88 of 88 bases, 12 pillboxes, 8 deaths |
-| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 34 pillboxes, 14 deaths |
+| Everard Island, 30 minutes, 8 seeds | — | 88 of 88 bases, 38 pillboxes, 15 deaths |
 | 12 tuning islands, 5 minutes | 44 bases, 97 deaths | 78 of 78 bases, 15 pillboxes, 2 deaths |
 | 24 new islands, 5 minutes, not tuned | — | 141 of 141 bases, 29 of 91 pillboxes, 10 deaths |
 
-The robot captures all 11 bases of Everard Island in a median of 4.7
+The robot captures all 11 bases of Everard Island in a median of 5.1
 minutes.
+
+Duels on Everard Island, 16 games of 10 minutes:
+
+| Robot | Opponent | Deaths | Opponent deaths | Bases held at the end |
+|---|---|---|---|---|
+| Before fights | Before fights | 14 | 14 | 66 against 81 |
+| With fights | Before fights | 4 | 50 | 71 against 87 |
+| With fights and boats | With fights | 28 | 26 | 69 against 97 |
+
+The second robot of a duel holds more bases in every pair, also when both
+robots are the same, so compare each row with the row of the same pair.
 
 ## What changed
 
@@ -45,6 +57,9 @@ minutes.
   it records the real fire interval of each pillbox, to test the robot's
   estimates.
 - `--dump-tiles` prints the map that the player saw around a point.
+- Opponent robots each run in their own process, and the first process
+  relays the tank updates between them. Each opponent writes its deaths and
+  lost armour.
 
 ### Robot interface
 
@@ -65,6 +80,11 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
 - **Walls.** Paths can go through walls, which the tank shoots to rubble.
 - **Builder.** The builder puts captured pillboxes around friendly bases and
   gets trees.
+- **Tank fights.** The brain aims where its shell meets an enemy tank, keeps
+  3.5 to 5.5 tiles away, and attacks a hostile base only when no pillbox
+  covers it.
+- **Boats.** Paths can lead back to a boat and across the sea, and landings
+  go through rivers to keep the boat.
 - **Exploration.** The brain explores only while bases or pillboxes are
   unseen.
 - **Safety.** No attacks on pillboxes near spawn points, a careful approach
@@ -82,6 +102,9 @@ These fixes change the game in the app too:
   could fall below the minimum.
 - **Builder default.** A robot command asked the builder for a tree at tile
   (0, 0) by default. It did nothing, but the default is now no task.
+
+The engine does not count kills: `client.kills` stays 0, also in the app's
+status panel. This report does not change that.
 
 ## Decisions
 
@@ -104,10 +127,10 @@ These fixes change the game in the app too:
 
 - **Deaths in pillbox fights.** Most deaths now come on the way out of a
   fight, when the only way back passes other pillboxes.
-- **Other tanks.** The simulator has one player, so the brain has not fought
-  a tank. A simulator with several robots needs a datagram socket for each
-  local player in the server, and a process for each client, because the
-  engine keeps the client in one global structure.
+- **Tank fights.** In duels between equal robots, most deaths come from
+  the enemy tank during a retreat. A tank cannot see the armour of the
+  enemy, so it cannot tell when to fight on. Fighting on to 5 armour was
+  worse.
 - **Exploration.** On Everard Island, exploration still takes about a
   quarter of the time to the last base capture.
 - **Repairs and mines.** The builder does not repair pillboxes, build roads
@@ -117,8 +140,11 @@ These fixes change the game in the app too:
 
 ## Next steps
 
-1. Let several robots play in one simulated game, so that the brain can
-   learn to fight tanks and defend its pillboxes.
-2. Teach the brain to aim at moving tanks and to dodge their shells.
-3. Use the builder for roads and bridges on routes that the tank uses often.
-4. Then consider a learned part for tank fights, trained in the simulator.
+1. Defend bases and pillboxes: repair friendly pillboxes, and come back to a
+   base that an enemy attacks.
+2. Improve tank fights: dodge across the enemy's line of fire, and choose
+   when to fight from the damage done.
+3. Use the builder for roads and bridges on routes that the tank uses often,
+   and to build a boat on a river when the tank needs one.
+4. Consider a learned part for tank fights, trained in duels in the
+   simulator.

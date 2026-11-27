@@ -27,7 +27,7 @@ The brain has two layers:
 | `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
 | `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder. |
 | `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
-| `Navigation.swift` | A* path search over the map, with costs for terrain and danger. It can plan through walls that the tank shoots on the way. |
+| `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. |
 | `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
 | `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
 | `Aiming.swift` | Chooses the gun range and the fire key for a target. |
@@ -74,6 +74,22 @@ than the fight. So the brain attacks in sorties:
 3. It fires until its armour only just covers the hits that push it out of
    the pillbox's reach. Then it stands still, and the hits push it out.
 4. It refuels and attacks again.
+
+### Boats
+
+The game keeps a boat on a river tile when the tank lands from it, and loses
+it when the tank lands from the sea. The pathfinder searches each tile on
+foot and in a boat: on foot the tank boards a boat tile, and in a boat it
+leaves the boat on land. A landing from the sea costs more, so paths land
+through a near river. Exploration goes on foot until a round on foot finds
+nothing more; then it may take a boat to other islands.
+
+### Danger
+
+The danger of a tile comes from the live hostile pillboxes that can fire at
+it: more for a hot pillbox, much more for a damaged tank, and most for a
+boat, which one hit sinks. Tiles near the last 8 places where the tank died
+count as dangerous too, so that a respawn does not take a fatal path again.
 
 ### Builder and walls
 
