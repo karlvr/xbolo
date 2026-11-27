@@ -13,6 +13,7 @@
 // The engine headers come before the robot header, as in GSRobot.m, because
 // both define the tile names.
 #import "GSRobot.h"
+#import "SimImage.h"
 #include "bolo.h"
 #include "client.h"
 #include "server.h"
@@ -39,6 +40,7 @@ typedef struct {
     uint32_t seed;
     int ticks;
     int traceEvery;
+    int framesEvery;
 } SimOptions;
 
 static void SimUsage(void)
@@ -51,12 +53,13 @@ static void SimUsage(void)
             "  --ticks N         the number of game ticks to run, 50 per second (default 30000)\n"
             "  --out DIR         write trace.jsonl, events.jsonl, summary.json and robot.log to DIR\n"
             "  --trace-every N   write every Nth tick to the trace (default 1)\n"
+            "  --frames N        write a picture around the tank every N ticks to DIR/frames\n"
             "  --name NAME       the player name (default Robot)\n");
 }
 
 static SimOptions SimParseOptions(int argc, const char *argv[])
 {
-    SimOptions o = { NULL, NULL, NULL, "Robot", 1, 30000, 1 };
+    SimOptions o = { NULL, NULL, NULL, "Robot", 1, 30000, 1, 0 };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -67,6 +70,7 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
         else if (strcmp(a, "--out") == 0 && v) { o.outDir = v; i++; }
         else if (strcmp(a, "--trace-every") == 0 && v) { o.traceEvery = MAX(1, atoi(v)); i++; }
         else if (strcmp(a, "--name") == 0 && v) { o.playerName = v; i++; }
+        else if (strcmp(a, "--frames") == 0 && v) { o.framesEvery = MAX(0, atoi(v)); i++; }
         else { SimUsage(); exit(2); }
     }
     if (!o.mapPath) { SimUsage(); exit(2); }
@@ -259,7 +263,15 @@ typedef struct {
     uint64_t traceHash;
     Vec2f lastPosition;
     BOOL lastAlive;
+    Vec2f *trail;           // the position of the tank on each tick
+    int trailCount;
+    Vec2f deathPositions[256];
+    int deathCount;
+    int lastPathVersion;
 } SimMetrics;
+
+// The robot's last planned path, for pictures. The metrics struct cannot own it.
+static NSArray<NSArray<NSNumber *> *> *gLastPath;
 
 static void SimHash(SimMetrics *m, const char *text)
 {
@@ -285,11 +297,33 @@ static void SimKeys(GSRobotCommandState *cmd, char keys[9])
 
 // Records one tick in the trace and the metrics. Call this after the tick,
 // with the client unlocked.
-static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, const SimOptions *o)
+static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<NSString *, id> *debug, const SimOptions *o)
 {
-    char line[512];
+    char line[640];
     char keys[9] = "";
     if (cmd) SimKeys(cmd, keys);
+
+    // The robot's state and goal, from its debug information.
+    NSString *state = [debug[@"state"] isKindOfClass: [NSString class]] ? debug[@"state"] : @"";
+    NSArray<NSNumber *> *target = [debug[@"target"] isKindOfClass: [NSArray class]] ? debug[@"target"] : nil;
+    int targetX = target.count == 2 ? target[0].intValue : -1;
+    int targetY = target.count == 2 ? target[1].intValue : -1;
+    int pathVersion = [debug[@"pathVersion"] respondsToSelector: @selector(intValue)] ? [debug[@"pathVersion"] intValue] : 0;
+    if (pathVersion != m->lastPathVersion) {
+        m->lastPathVersion = pathVersion;
+        NSArray *path = [debug[@"path"] isKindOfClass: [NSArray class]] ? debug[@"path"] : nil;
+        gLastPath = path;
+        if (gEvents) {
+            fprintf(gEvents, "{\"tick\":%d,\"event\":\"path\",\"state\":", gTick);
+            SimWriteJSONString(gEvents, state.UTF8String);
+            fprintf(gEvents, ",\"target\":[%d,%d],\"path\":[", targetX, targetY);
+            for (NSUInteger i = 0; i < path.count; i++) {
+                NSArray<NSNumber *> *point = path[i];
+                fprintf(gEvents, "%s[%d,%d]", i ? "," : "", point[0].intValue, point[1].intValue);
+            }
+            fputs("]}\n", gEvents);
+        }
+    }
 
     lockclient();
     int me = client.player;
@@ -298,11 +332,13 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, const SimOpti
     float speed = client.players[me].speed;
     snprintf(line, sizeof(line),
              "{\"t\":%d,\"x\":%.4f,\"y\":%.4f,\"a\":%.4f,\"h\":%d,\"v\":%.4f,\"w\":%.4f,"
-             "\"arm\":%d,\"sh\":%d,\"mi\":%d,\"tr\":%d,\"boat\":%d,\"obs\":%d,\"alive\":%d,\"keys\":\"%s\"}",
+             "\"arm\":%d,\"sh\":%d,\"mi\":%d,\"tr\":%d,\"boat\":%d,\"obs\":%d,\"alive\":%d,\"keys\":\"%s\","
+             "\"s\":\"%s\",\"tx\":%d,\"ty\":%d}",
              client.players[me].seq, p.x, p.y, client.players[me].dir, headingfordir(client.players[me].dir),
              speed, client.players[me].turnspeed,
              client.armour, client.shells, client.mines, client.trees,
-             client.players[me].boat ? 1 : 0, client.obstructed ? 1 : 0, alive ? 1 : 0, keys);
+             client.players[me].boat ? 1 : 0, client.obstructed ? 1 : 0, alive ? 1 : 0, keys,
+             state.UTF8String, targetX, targetY);
     int deaths = client.deaths;
     BOOL obstructed = client.obstructed;
     unlockclient();
@@ -322,6 +358,10 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, const SimOpti
             if (step < 1.0f) m->distance += step;
             if (cmd && cmd.accelerate && !cmd.decelerate && step < 0.005f) m->stalledTicks++;
         }
+    }
+    if (m->trail) m->trail[m->trailCount++] = p;
+    if (!alive && m->lastAlive && m->deathCount < (int)(sizeof(m->deathPositions) / sizeof(m->deathPositions[0]))) {
+        m->deathPositions[m->deathCount++] = p;
     }
     if (gEvents && alive != m->lastAlive && gTick > 0) {
         fprintf(gEvents, "{\"tick\":%d,\"event\":\"%s\",\"x\":%.2f,\"y\":%.2f,\"deaths\":%d}\n",
@@ -372,6 +412,56 @@ static FILE *SimOpen(const SimOptions *o, const char *name)
     FILE *f = fopen(path, "w");
     if (!f) SimFail(path);
     return f;
+}
+
+// MARK: - Pictures
+
+// Writes map.png: the area of the trail and the bases, with the trail, the
+// deaths, the captures and the last planned path.
+static void SimWriteMap(const SimOptions *o, const SimMetrics *m)
+{
+    if (!o->outDir || m->trailCount == 0) return;
+    lockclient();
+    int count = m->trailCount + client.nbases;
+    Vec2f *points = malloc(sizeof(Vec2f) * count);
+    memcpy(points, m->trail, sizeof(Vec2f) * m->trailCount);
+    for (int i = 0; i < client.nbases; i++) {
+        points[m->trailCount + i] = (Vec2f){ client.bases[i].x + 0.5f, client.bases[i].y + 0.5f };
+    }
+    SimArea area = SimAreaAround(points, count, 4);
+    free(points);
+
+    SimMarker markers[256 + MAX_BASES * 8 + 1];
+    int n = 0;
+    for (int i = 0; i < m->deathCount; i++) markers[n++] = (SimMarker){ SimMarkerDeath, m->deathPositions[i], 0 };
+    for (int i = 0; i < gCaptureCount; i++) {
+        int b = gCaptureBases[i];
+        markers[n++] = (SimMarker){ SimMarkerCapture, { client.bases[b].x, client.bases[b].y }, 0 };
+    }
+    markers[n++] = (SimMarker){ SimMarkerTank, client.players[client.player].tank, client.players[client.player].dir };
+    NSString *path = [NSString stringWithFormat: @"%s/map.png", o->outDir];
+    if (!SimWriteMapImage(path, area, 6, m->trail, m->trailCount, gLastPath, markers, n)) {
+        fprintf(stdout, "xbolo-sim: cannot write %s\n", path.UTF8String);
+    }
+    unlockclient();
+}
+
+// Writes a picture of the 40 x 40 tiles around the tank, with the last 500
+// ticks of the trail, the planned path and the goal.
+static void SimWriteFrame(const SimOptions *o, const SimMetrics *m, NSDictionary<NSString *, id> *debug)
+{
+    lockclient();
+    Vec2f p = client.players[client.player].tank;
+    SimArea area = { MAX(0, MIN(WIDTH - 40, (int)p.x - 20)), MAX(0, MIN(WIDTH - 40, (int)p.y - 20)), 40, 40 };
+    SimMarker markers[2];
+    int n = 0;
+    NSArray<NSNumber *> *target = [debug[@"target"] isKindOfClass: [NSArray class]] ? debug[@"target"] : nil;
+    if (target.count == 2) markers[n++] = (SimMarker){ SimMarkerTarget, { target[0].floatValue, target[1].floatValue }, 0 };
+    markers[n++] = (SimMarker){ SimMarkerTank, p, client.players[client.player].dir };
+    int start = MAX(0, m->trailCount - 500);
+    NSString *path = [NSString stringWithFormat: @"%s/frames/frame-%06d.png", o->outDir, gTick];
+    SimWriteMapImage(path, area, 8, m->trail + start, m->trailCount - start, gLastPath, markers, n);
+    unlockclient();
 }
 
 // MARK: - Main
@@ -445,6 +535,13 @@ int main(int argc, const char *argv[])
         gEvents = SimOpen(&o, "events.jsonl");
         SimMetrics metrics = { 0 };
         metrics.traceHash = 14695981039346656037ull;
+        metrics.trail = malloc(sizeof(Vec2f) * (size_t)MAX(1, o.ticks));
+        metrics.lastPathVersion = -1;
+        if (o.outDir && o.framesEvery > 0) {
+            char frames[PATH_MAX];
+            snprintf(frames, sizeof(frames), "%s/frames", o.outDir);
+            mkdir(frames, 0755);
+        }
 
         lockclient();
         gJoined = YES;
@@ -466,13 +563,16 @@ int main(int argc, const char *argv[])
                 GSRobotCommandState *command = gPendingCommand;
                 if (command) [gRobot applyCommand: command];
                 SimPollClient();
-                SimRecordTick(&metrics, command, &o);
+                NSDictionary<NSString *, id> *debug = [gRobot debugInfo];
+                SimRecordTick(&metrics, command, debug, &o);
+                if (o.outDir && o.framesEvery > 0 && gTick % o.framesEvery == 0) SimWriteFrame(&o, &metrics, debug);
             }
         }
         double wallSeconds = -start.timeIntervalSinceNow;
 
         if (gTrace) fclose(gTrace);
         if (gEvents) fclose(gEvents);
+        SimWriteMap(&o, &metrics);
         FILE *summary = SimOpen(&o, "summary.json");
         SimWriteSummary(summary ?: stdout, &o, &metrics, wallSeconds);
         if (summary) {

@@ -28,6 +28,7 @@ xbolo-sim --map "Shared/Resources/Everard Island.bmap" --seed 1 --ticks 30000 --
 | `--ticks N` | The number of game ticks, 50 per second. The default is 30000 (10 minutes). |
 | `--out DIR` | The folder for the output files. Without it, the tool prints only the summary. |
 | `--trace-every N` | Write every Nth tick to the trace. The default is 1. |
+| `--frames N` | Write a picture of the 40 × 40 tiles around the tank every N ticks to `frames/`. |
 | `--name NAME` | The player name. The default is Robot. |
 
 ## Output
@@ -38,7 +39,13 @@ xbolo-sim --map "Shared/Resources/Everard Island.bmap" --seed 1 --ticks 30000 --
 - `trace.jsonl`: one line per tick with the position, angle (`a`), heading
   (`h`), speed (`v`), turn rate (`w`), stocks, boat, obstruction, life and the
   keys of the robot (`A`ccelerate, `B`rake, `L`eft, `R`ight, gun `U`p and
-  `D`own, `F`ire, `M`ine).
+  `D`own, `F`ire, `M`ine). When the robot gives debug information, each line
+  also has its state (`s`) and goal tile (`tx`, `ty`).
 - `events.jsonl`: the join, the state of each base and pill at the start and at
-  each change, messages, deaths and spawns.
+  each change, messages, deaths, spawns and each new path of the robot.
+- `map.png`: the tiles that the player knows around the trail and the bases,
+  with the trail (blue at the start, red at the end), deaths, captures and the
+  last planned path.
+- `frames/`: with `--frames`, pictures around the tank with the recent trail,
+  the planned path (white) and the goal (yellow ring).
 - `robot.log`: what the robot writes with `NSLog`.

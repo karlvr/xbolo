@@ -100,6 +100,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// requests. Call this with the client unlocked.
 - (void)applyCommand:(GSRobotCommandState *)command;
 
+/// Returns the robot's debug information after its last step, or nil when
+/// the robot does not give any.
+- (nullable NSDictionary<NSString*, id> *)debugInfo;
+
 - (void)receivedMessage: (NSString *)message;
 
 @end

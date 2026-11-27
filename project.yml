@@ -392,6 +392,8 @@ targets:
         link: false
         embed: false
       - sdk: Cocoa.framework
+      - sdk: CoreGraphics.framework
+      - sdk: ImageIO.framework
     settings:
       base:
         CLANG_ENABLE_OBJC_ARC: YES
