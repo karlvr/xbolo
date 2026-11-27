@@ -224,9 +224,17 @@ changes the robot with the retreat at 10 armour, whose own result is
 | With retreat at 10: a damaged tank fears pillboxes at most 4 times as much | +0.47 | 626 |
 | With retreat at 10: a damaged tank fears pillboxes as much as an undamaged one | +0.58 | 705 |
 
+With the faster profile, whose own results are +0.64 ± 0.18 on seeds 101
+to 228 and +0.83 ± 0.18 on seeds 229 to 356:
+
+| Change | Bases held, difference per game | Deaths |
+|---|---|---|
+| Danger weight 1 for paths, not 2 | +0.47, +0.66 | 669, 729 |
+| Retreat at 5 armour, not 10 | +0.73, +0.92 | 692, 717 |
+
 The turns to dodge shells removed some tank hits during retreats, but more
 pillbox hits came instead. The retreat at 5 armour is not clearly better
-than at 10, and one more hit kills the tank. Earlier rejected changes: base
+than at 10 in both tests, it dies more, and one more hit kills the tank. Earlier rejected changes: base
 order with a look at the next base, a cover rule for pillbox approaches,
 attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
 fighting on to 5 armour, other sizes of exploration chunks, and a stricter
