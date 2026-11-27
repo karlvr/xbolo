@@ -61,7 +61,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var pathFailCount = 0
     private var lastTankTile = TilePos(x: -1, y: -1)
     private var progress = ProgressTracker()
-    private var lastArmor: Int32 = -1
+    /// True when the tank was alive on the previous step.
+    private var wasAlive = false
     private var lastHadBoat = false
     private var unreachableTargets: [TilePos: Int] = [:]  // pos -> tick when it was blacklisted
 
@@ -95,15 +96,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // machine during death corrupts state (shouldRetreat fires because
         // armor is 0, pathfinding fails from invalid position, etc.).
         // Reset state so we start clean on respawn.
-        if gameState.tankarmor <= 0 {
-            if lastArmor > 0 {
+        // A tank with 0 armour is still alive: the next hit kills it. So use
+        // tankalive, not the armour.
+        if !gameState.tankalive {
+            if wasAlive {
                 // Just died — reset everything for respawn
                 NSLog("[Brain] Tank died — resetting state")
                 resetBrainState()
             }
-            lastArmor = gameState.tankarmor
+            wasAlive = false
             return cmd
         }
+        wasAlive = true
 
         replanCounter += 1
 
@@ -155,7 +159,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         lastTankTile = tankTile
-        lastArmor = gameState.tankarmor
 
         // Check for critical situations that override current state
         if shouldRetreat(gameState: gameState) && state != .retreatingToRefuel && state != .refueling {
