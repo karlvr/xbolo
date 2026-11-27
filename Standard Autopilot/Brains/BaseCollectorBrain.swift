@@ -60,7 +60,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     private var pathFailCount = 0
     private var lastTankTile = TilePos(x: -1, y: -1)
     private var progress = ProgressTracker()
-    private var lastCommandAccelerated = false
     private var lastArmor: Int32 = -1
     private var lastHadBoat = false
     private var unreachableTargets: [TilePos: Int] = [:]  // pos -> tick when it was blacklisted
@@ -102,7 +101,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 resetBrainState()
             }
             lastArmor = gameState.tankarmor
-            lastCommandAccelerated = false
             return cmd
         }
 
@@ -138,7 +136,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // abandon the current target.
         let stuck = progress.update(position: gameState.tankposition,
                                     tick: gameState.tick,
-                                    tryingToMove: lastCommandAccelerated,
+                                    tryingToMove: isMovingState,
                                     obstructed: gameState.tankobstructed)
         if stuck && state != .scanning {
             NSLog("[Brain] Stuck at (%d, %d)%@ — abandoning current goal",
@@ -198,7 +196,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 //              cmd.accelerate ? 1 : 0, cmd.decelerate ? 1 : 0,
 //              cmd.left ? 1 : 0, cmd.right ? 1 : 0)
 
-        lastCommandAccelerated = cmd.accelerate && !cmd.decelerate
         return cmd
     }
 
@@ -217,6 +214,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             info["path"] = debugPath?.waypoints
         }
         return info
+    }
+
+    /// True when the brain tries to drive somewhere in its current state. It
+    /// is false while the tank waits on purpose, for example on a base to
+    /// refuel or in range of a base that it attacks.
+    private var isMovingState: Bool {
+        switch state {
+        case .navigatingToBase, .retreatingToRefuel, .exploring:
+            return true
+        case .scanning, .attackingBase, .refueling:
+            return false
+        }
     }
 
     /// The tile that the brain drives to in its current state, if any.

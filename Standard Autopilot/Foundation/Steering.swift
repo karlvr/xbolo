@@ -35,6 +35,16 @@ class SteeringController {
     /// - Parameter stopAtTarget: True when the tank must stop at the target,
     ///   so it brakes when it needs the rest of the distance to stop. False
     ///   when the target is a point to drive through.
+    /// Returns true when the tank is in a boat on water and `tile` is land, so
+    /// driving to `tile` lands the tank. A tank lands only when it hits the
+    /// shore faster than the shore push (1.5625 tiles/s), so it must not brake
+    /// before a landing.
+    func isLanding(at tile: TilePos, gameState: GSRobotGameState) -> Bool {
+        guard let w = world else { return false }
+        return w.hasBoat && w.isWaterTile(at: tilePosFromVec2f(gameState.tankposition))
+            && !w.isWaterTile(at: tile)
+    }
+
     func steerToward(target: Vec2f, gameState: GSRobotGameState, stopAtTarget: Bool = false) -> SteeringOutput {
         var output = SteeringOutput()
         let tankPos = gameState.tankposition
@@ -80,9 +90,10 @@ class SteeringController {
         }
 
         // The tank keeps its speed until it brakes, so start to brake when
-        // the stopping distance reaches the target.
+        // the stopping distance reaches the target, except for a landing.
         if stopAtTarget && output.accelerate
-            && dist - arrivalRadius <= stoppingDistance(speed: gameState.tankspeed) {
+            && dist - arrivalRadius <= stoppingDistance(speed: gameState.tankspeed)
+            && !isLanding(at: tilePosFromVec2f(target), gameState: gameState) {
             output.accelerate = false
             output.decelerate = true
         }
@@ -232,13 +243,9 @@ class SteeringController {
                 let distTankToLookAhead = distance(tankPos, waypoints[lookAheadIdx].vec2f)
                 let wpBeforeCorner = cornerWpIdx - 1
                 let distTankToPreCorner = distance(tankPos, waypoints[wpBeforeCorner].vec2f)
-                // A tank in a boat lands only when it hits the shore faster
-                // than the shore push (1.5625 tiles/s), so it must not brake
-                // before a landing.
-                let landing = world.map { w in
-                    w.hasBoat && w.isWaterTile(at: tilePosFromVec2f(tankPos))
-                        && (startIdx + 1...cornerWpIdx).contains { !w.isWaterTile(at: waypoints[$0]) }
-                } ?? false
+                let landing = (startIdx + 1...cornerWpIdx).contains {
+                    isLanding(at: waypoints[$0], gameState: gameState)
+                }
                 if distTankToPreCorner < 1.0 && distTankToLookAhead < 1.0
                     && gameState.tankspeed > cornerSpeed && !landing {
                     output.accelerate = false

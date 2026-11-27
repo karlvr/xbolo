@@ -46,8 +46,8 @@ struct ProgressTracker {
     /// - Parameters:
     ///   - position: The position of the tank.
     ///   - tick: The game tick of the state.
-    ///   - tryingToMove: True when the robot held accelerate on the previous
-    ///     tick.
+    ///   - tryingToMove: True when the robot tries to drive somewhere, and
+    ///     false while it waits on purpose.
     ///   - obstructed: True when terrain stopped the tank on the last tick.
     mutating func update(position: Vec2f, tick: Int32, tryingToMove: Bool, obstructed: Bool) -> Bool {
         guard tryingToMove, let current = anchor else {
