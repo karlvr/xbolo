@@ -68,7 +68,13 @@
 #define FWIDTH              (256.0)
 #define PLANTERWIDTH        (32)  /* must divide width evenly */
 
-#define SHELLVEL            (7.0)
+/* The speed of tank and pillbox shells, in squares per second: 2 pixels a
+ * tick, as in Mac Bolo. */
+#define SHELLVEL            (6.25)
+/* A pillbox shell starts this far from the centre of the pillbox and lands
+ * PILLSHELLREACH from it, as in Mac Bolo. */
+#define PILLSHELLSTART      (0.5)
+#define PILLSHELLREACH      (8.5)
 
 #define SHELLRATE           (4)
 #define DRANGE              (TICKSPERSEC / 6.0) /* 1 tile per 12 ticks */

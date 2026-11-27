@@ -5255,12 +5255,12 @@ TRY
 
               if ((shell = (struct Shell *)malloc(sizeof(struct Shell))) == NULL) LOGFAIL(errno)
               shell->owner = client.pills[i].owner;
-              shell->point = add2f(pill, mul2f(diff, 0.70711219/mag));
+              shell->point = add2f(pill, mul2f(diff, PILLSHELLSTART/mag));
               shell->boat = 0;
               shell->pill = 1;
               shell->dir = vec2dir(add2f(compi, compj));
 
-              shell->range = 8.5 - 0.70711219;
+              shell->range = PILLSHELLREACH - PILLSHELLSTART;
 
               if ((col = shellcollisiontest(shell, client.player)) == -1) LOGFAIL(errno)
 
