@@ -104,7 +104,9 @@ extension BaseCollectorBrain {
     private func useBuilderOnBase(_ base: BaseInfo, cmd: GSRobotCommandState, gameState: GSRobotGameState,
                                   tankTile: TilePos) {
         let position = gameState.tankposition
-        if gameState.tankpillcount > 0 && gameState.tanktrees >= pillTrees,
+        // In the proving mode, the tank keeps one pillbox to block the
+        // shells of the next pillbox that it attacks.
+        if gameState.tankpillcount > (provingMode ? 1 : 0) && gameState.tanktrees >= pillTrees,
            let spot = pillSpot(around: base, fort: fortBase(near: tankTile)) {
             NSLog("[Brain] Builder: pillbox at (%d, %d)", spot.x, spot.y)
             builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)

@@ -13,10 +13,10 @@ extension BaseCollectorBrain {
 
     // MARK: - Forts
 
-    /// True when the brain builds forts: in a game with opponents. A fort
-    /// defends bases against other tanks, and the time that it takes costs
-    /// captures in a game without them.
-    var buildsForts: Bool { world.hasOpponents }
+    /// True when the brain builds forts: when other players are a threat. A
+    /// fort defends bases against other tanks, and the time that it takes
+    /// costs captures when no other tank comes.
+    var buildsForts: Bool { !provingMode }
 
     /// The distance within which friendly bases form one group for a fort.
     var fortGroupDistance: Float { 10 }

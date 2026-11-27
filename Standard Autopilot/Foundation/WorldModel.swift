@@ -414,6 +414,25 @@ class WorldModel {
 
     /// Returns true when no wall stands between `pill` and `target`. Uses
     /// Bresenham-style stepping to avoid missing diagonal tiles.
+    /// Returns the tiles between `pill` and `target` that the line-of-fire
+    /// check of `pillsThreatening` tests, in order. A wall on one of them
+    /// stops the pillbox from firing at `target`.
+    func pillLineTiles(from pill: TilePos, to target: TilePos) -> [TilePos] {
+        var tiles: [TilePos] = []
+        var x = pill.x, y = pill.y
+        let dx = abs(target.x - pill.x), dy = abs(target.y - pill.y)
+        let sx = pill.x < target.x ? 1 : -1, sy = pill.y < target.y ? 1 : -1
+        var err = dx - dy
+        while x != target.x || y != target.y {
+            let e2 = err * 2
+            if e2 > -dy { err -= dy; x += sx }
+            if e2 < dx { err += dx; y += sy }
+            if x == target.x && y == target.y { break }
+            tiles.append(TilePos(x: x, y: y))
+        }
+        return tiles
+    }
+
     private func pillboxCanSee(pill: PillInfo, target: TilePos) -> Bool {
         var x = pill.pos.x
         var y = pill.pos.y

@@ -22,9 +22,15 @@ import Foundation
 struct WallTake {
     /// The tile where the tank stands to fire.
     let spot: TilePos
-    /// The tiles of the walls, nearest to the pillbox first. Some can be
-    /// walls already.
+    /// The tiles of the walls that stop other pillboxes from firing at
+    /// `spot`. The builder builds these first. Some can be walls already.
+    let coverWalls: [TilePos]
+    /// The tiles of the walls that stop the target's shells, nearest to the
+    /// pillbox first. Some can be walls already.
     let walls: [TilePos]
+
+    /// All the walls of the plan, the cover walls first.
+    var allWalls: [TilePos] { coverWalls + walls }
     /// The tile out of the pillbox's range where the tank waits while the
     /// builder builds the walls. The builder can walk from it to each wall.
     let staging: TilePos
@@ -171,8 +177,8 @@ extension WorldModel {
         let centre = tilePosFromVec2f(ideal)
         var best: TilePos?
         var bestDistance = Float.greatestFiniteMagnitude
-        for oy in -1...1 {
-            for ox in -1...1 {
+        for oy in -3...3 {
+            for ox in -3...3 {
                 let tile = TilePos(x: centre.x + ox, y: centre.y + oy)
                 guard tile.floatDistance(to: pill) > Self.pillRange + 0.6, !isWaterTile(at: tile),
                       movementCost(at: tile) != nil, pillsThreatening(tile).isEmpty else { continue }
@@ -195,9 +201,12 @@ extension WorldModel {
     /// must be at least 0.03 radians wide, so that the tank can aim inside
     /// it, and the builder must reach each wall from the waiting tile. The
     /// tile must be on the side of the pillbox that faces `near`, so that the
-    /// tank does not drive past the pillbox to reach it.
+    /// tank does not drive past the pillbox to reach it. When other hostile
+    /// pillboxes, at most `maxCovers`, can fire at the tile, the plan also
+    /// walls each of them off, on its line of fire to the tile; a tile that
+    /// no other pillbox reaches is better.
     func wallTake(at pill: PillInfo, near: TilePos, minDistance: Float, maxDistance: Float,
-                  wallCount: Int) -> WallTake? {
+                  wallCount: Int, maxCovers: Int = 2) -> WallTake? {
         var best: (take: WallTake, score: Float)?
         let reach = Int(maxDistance.rounded(.up))
         for dy in -reach...reach {
@@ -207,27 +216,40 @@ extension WorldModel {
                 guard d >= minDistance && d <= maxDistance,
                       spot.floatDistance(to: near) <= pill.pos.floatDistance(to: near) + 2 else { continue }
                 guard !isWaterTile(at: spot), !isForestTile(at: spot), movementCost(at: spot) != nil,
-                      hasRoomBehind(spot, awayFrom: pill.pos),
-                      pillsThreatening(spot).allSatisfy({ $0.number == pill.number }) else { continue }
+                      hasRoomBehind(spot, awayFrom: pill.pos) else { continue }
+                let covering = pillsThreatening(spot).filter { $0.number != pill.number }
+                guard covering.count <= maxCovers else { continue }
                 let centre = spot.vec2f
                 let candidates = pillShotTiles(from: pill.pos, to: centre, maxDistance: 3.6)
                     .filter { isWall(at: $0) || canBuildWall(at: $0) }
-                guard !candidates.isEmpty,
-                      let staging = stagingTile(for: pill.pos, through: spot, distance: 9.0) else { continue }
+                guard let staging = stagingTile(for: pill.pos, through: spot, distance: 9.0) else { continue }
+                // Wall off each covering pillbox on its line of fire, on a
+                // tile that the tank's own shells do not cross.
+                var coverWalls: [TilePos] = []
+                for other in covering {
+                    let line = Set(pillLineTiles(from: other.pos, to: spot))
+                    let choice = pillShotTiles(from: other.pos, to: centre, maxDistance: 3.6).first { tile in
+                        line.contains(tile) && (isWall(at: tile) || (canBuildWall(at: tile) && builderCanWalk(from: staging.vec2f, to: tile)))
+                            && (aimWindow(at: pill.pos, from: centre, walls: Set(coverWalls + [tile]))?.halfWidth ?? 0) >= 0.015
+                    }
+                    guard let wall = choice else { break }
+                    coverWalls.append(wall)
+                }
+                guard coverWalls.count == covering.count else { continue }
                 // Take walls nearest to the pillbox first, as long as the
                 // tank's own shells still find a way past them.
                 var walls: [TilePos] = []
                 for wall in candidates where walls.count < wallCount {
                     guard isWall(at: wall) || builderCanWalk(from: staging.vec2f, to: wall) else { continue }
-                    let trial = Set(walls + [wall])
+                    let trial = Set(coverWalls + walls + [wall])
                     if let window = aimWindow(at: pill.pos, from: centre, walls: trial), window.halfWidth >= 0.015 {
                         walls.append(wall)
                     }
                 }
-                guard !walls.isEmpty else { continue }
-                let score = Float(wallCount - walls.count) * 100 + spot.floatDistance(to: near)
+                guard !walls.isEmpty || !coverWalls.isEmpty else { continue }
+                let score = Float(coverWalls.count) * 200 + Float(wallCount - walls.count) * 100 + spot.floatDistance(to: near)
                 if best == nil || score < best!.score {
-                    best = (WallTake(spot: spot, walls: walls, staging: staging), score)
+                    best = (WallTake(spot: spot, coverWalls: coverWalls, walls: walls, staging: staging), score)
                 }
             }
         }

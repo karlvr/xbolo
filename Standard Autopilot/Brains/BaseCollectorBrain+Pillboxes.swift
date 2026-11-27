@@ -129,7 +129,7 @@ extension BaseCollectorBrain {
             }
             if replanCounter >= replanInterval || currentPath == nil {
                 if !planPathToTarget(from: tankTile, to: pill.pos, breakWalls: true) {
-                    abandonPillAttack(pill)
+                    abandonPillAttack(pill, reason: "no path to the dead pillbox")
                     return
                 }
             }
@@ -247,13 +247,19 @@ extension BaseCollectorBrain {
         }
 
         // Plan walls when one sortie without them cannot kill the pillbox.
-        if !attack.wallsPlanned, attack.spot == nil, wantsWallTake(pill: pill, gameState: gameState) {
+        // Plan walls too when no tile out of the range of other pillboxes is
+        // free to fire from: walls can shut those pillboxes out.
+        if !attack.wallsPlanned, attack.spot == nil, gameState.builderstate != 0, gameState.tanktrees >= 2,
+           wantsWallTake(pill: pill, gameState: gameState)
+            || world.firingSpot(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
+                                maxDistance: pillSpotMaxDistance) == nil {
             attack.wallsPlanned = true
             attack.take = world.wallTake(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
                                          maxDistance: pillSpotMaxDistance, wallCount: wallTakeWalls)
         }
         if let take = attack.take, attack.spot == nil {
-            NSLog("[Brain] Walls for pillbox %d: %d, firing from (%d, %d)", pill.number, take.walls.count, take.spot.x, take.spot.y)
+            NSLog("[Brain] Walls for pillbox %d: %d, and %d against other pillboxes, firing from (%d, %d)",
+                  pill.number, take.walls.count, take.coverWalls.count, take.spot.x, take.spot.y)
             attack.spot = take.spot
             attack.phase = .buildingWalls(startTick: tickCount)
             currentPath = nil
@@ -265,9 +271,12 @@ extension BaseCollectorBrain {
         attack.phase = .approaching
         if attack.spot == nil || replanCounter >= replanInterval || currentPath == nil {
             guard let spot = attack.take?.spot ?? world.firingSpot(at: pill, near: tankTile,
-                                              minDistance: pillSpotMinDistance, maxDistance: pillSpotMaxDistance),
-                  planPathToTarget(from: tankTile, to: spot, breakWalls: true) else {
-                abandonPillAttack(pill)
+                                              minDistance: pillSpotMinDistance, maxDistance: pillSpotMaxDistance) else {
+                abandonPillAttack(pill, reason: gameState.tanktrees < 2 ? "no firing spot, and no trees for walls" : "no firing spot")
+                return
+            }
+            guard planPathToTarget(from: tankTile, to: spot, breakWalls: true) else {
+                abandonPillAttack(pill, reason: "no path to the firing spot")
                 return
             }
             attack.spot = spot
@@ -325,11 +334,17 @@ extension BaseCollectorBrain {
             attack.phase = .approaching
             return
         }
-        let missing = take.walls.filter { !world.isShellBlock(at: $0) }
-        let built = take.walls.count - missing.count
+        let missing = take.allWalls.filter { !world.isShellBlock(at: $0) }
+        let built = take.allWalls.count - missing.count
         let outOfTrees = gameState.tanktrees < 2 && gameState.builderstate == 1
         if missing.isEmpty || tickCount - startTick > wallBuildTimeout || outOfTrees {
-            NSLog("[Brain] %d of %d walls for pillbox %d", built, take.walls.count, pill.number)
+            NSLog("[Brain] %d of %d walls for pillbox %d", built, take.allWalls.count, pill.number)
+            // Without its cover walls, the firing spot is in the range of
+            // other pillboxes.
+            if take.coverWalls.contains(where: { !world.isWall(at: $0) }) {
+                abandonPillAttack(pill)
+                return
+            }
             if built == 0 {
                 attack.take = nil
                 attack.spot = nil
@@ -363,14 +378,21 @@ extension BaseCollectorBrain {
               !world.enemyTanks.contains(where: { distance($0.position, wall.vec2f) < builderEnemyDistance }) else { return }
         guard world.builderCanWalk(from: gameState.tankposition, to: wall) else {
             NSLog("[Brain] The builder cannot reach the wall at (%d, %d)", wall.x, wall.y)
-            attack.take = built == 0 ? nil : WallTake(spot: take.spot, walls: take.walls.filter { world.isShellBlock(at: $0) },
+            if take.coverWalls.contains(where: { !world.isWall(at: $0) }) {
+                abandonPillAttack(pill)
+                return
+            }
+            attack.take = built == 0 ? nil : WallTake(spot: take.spot, coverWalls: take.coverWalls,
+                                                      walls: take.walls.filter { world.isShellBlock(at: $0) },
                                                       staging: staging)
             if built == 0 { attack.spot = nil }
             attack.phase = .approaching
             return
         }
-        // A carried pillbox stops 15 shells, a wall 5.
-        if gameState.tankpillcount > 0 && gameState.tanktrees >= pillTrees && world.canPlacePill(at: wall) {
+        // A carried pillbox stops 15 shells, a wall 5. Cover walls are walls:
+        // the line-of-fire check counts only walls.
+        if !take.coverWalls.contains(wall), gameState.tankpillcount > 0, gameState.tanktrees >= pillTrees,
+           world.canPlacePill(at: wall) {
             NSLog("[Brain] Builder: blocker pillbox at (%d, %d) for pillbox %d", wall.x, wall.y, pill.number)
             cmd.buildercommand = .BUILDERPILL
         } else {
@@ -401,11 +423,16 @@ extension BaseCollectorBrain {
         cmd.fire = abs(diff) < window.halfWidth - 0.003 && gameState.gunrange >= window.entryDistance + 0.15
     }
 
+    /// The steps for which the brain does not attack a pillbox again after
+    /// it found no way to attack it: a minute.
+    var pillRetrySteps: Int { 3000 }
+
     /// Gives up the attack on `pill` for a while, because the tank cannot
     /// reach it or a tile to shoot it from.
-    func abandonPillAttack(_ pill: PillInfo) {
-        NSLog("[Brain] Abandoning pillbox %d at (%d, %d)", pill.number, pill.pos.x, pill.pos.y)
+    func abandonPillAttack(_ pill: PillInfo, reason: String = "no way to attack it") {
+        NSLog("[Brain] Abandoning pillbox %d at (%d, %d): %@", pill.number, pill.pos.x, pill.pos.y, reason)
         unreachableTargets[pill.pos] = tickCount
+        pillRetryAfter[pill.pos] = tickCount + pillRetrySteps
         pillAttack = nil
         currentPath = nil
         state = .scanning
@@ -430,7 +457,8 @@ extension BaseCollectorBrain {
         }.count
         let minInterval = refuelBases >= 2 ? pillAttackMinIntervalManyBases : pillAttackMinInterval
         let candidates = world.pills.filter { pill in
-            guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil, isWanted(pill) else { return false }
+            guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil,
+                  (pillRetryAfter[pill.pos] ?? 0) <= tickCount, isWanted(pill) else { return false }
             if pill.armorLevel == 0 { return true }
             guard includeLive && hasRefuelBase && readyToFight,
                   !spawnPoints.contains(where: { $0.floatDistance(to: pill.pos) <= spawnSafetyDistance }) else { return false }
