@@ -2647,7 +2647,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         if let loadError = loadError {
             NSApp.presentError(loadError)
         }
-        boloView.window?.invalidateCursorRects(for: boloView)
+        // The map view does not exist yet when GSAutomaticallyLoadRobot selects
+        // a robot during setup.
+        if let boloView = boloView {
+            boloView.window?.invalidateCursorRects(for: boloView)
+        }
     }
 
     private func setupRobotsMenu() {
