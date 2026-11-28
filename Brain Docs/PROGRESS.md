@@ -256,6 +256,41 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   when the tank needs one.
 - **Exploration.** The brain explores only while bases or pillboxes are
   unseen, and it goes where the most unknown map is near.
+- **Shells through a hostile base.** A shell explodes on a hostile base only
+  while the base has 5 armour or more, and the estimate of a base cannot see
+  the refuelling of its owner. Now the estimate (`HostileBaseArmour.swift`)
+  keeps the shots at a base. A shell of the tank that shows inside the tile
+  of the base or beyond it, on the line of a shot, sets the estimate to 4 or
+  less. The tank then drives onto the base and stops firing at it. Measured
+  against the earlier robot (HEAD 564e2a6): tournament duels, 128 seeds in
+  both directions, -0.01 ± 0.14 bases held over the game; open duels
+  +0.12 ± 0.12; four-player games, 64 seeds, +0.10 ± 0.05. Per game in 256
+  tournament duels (A, B): hostile captures 7.74, 7.88; failed tries
+  ("stops the tank") 2.19, 2.18; shells fired at bases, from the traces of
+  the first seat, 21.3, 31.4. A shell passed a base 0.71 times per game in A
+  (0.50 in open duels). The change saves about 10 shells per game and does
+  not change the result in the simulator, where an estimate is rarely too
+  high. The scenario `hostile-base-weak` (a base with 3 armour, map
+  character `W`) tests the detection. Scenarios: 41 of 41 with the new one.
+- **Refuelling over the bases.** The brain keeps the stocks of each friendly
+  base with the tick of the sighting and estimates the stocks now
+  (`BaseStocks.swift`). It chooses the base by the cost in ticks of the
+  drive, the refuel time and the shortage that the base leaves
+  (`RefuelPlanner.swift`). On a base that has nothing more to give, the tank
+  goes on when it has armour 15 above the retreat armour and 10 shells, else
+  it goes to a better base, else it stays. In 30-minute tournament games with
+  the same robot in every seat, 16 seeds, first player (new, earlier):
+  three players, share of the time in `refueling` 17.5% and 21.3% (last 5
+  minutes 17.7% and 23.4%), bases held 4.05 and 4.05, deaths 11.4 and 8.3;
+  four players, share 18.0% and 15.2% (last 5 minutes 16.7% and 15.9%),
+  bases held 3.03 and 3.03, deaths 14.0 and 13.1. The simulator does not
+  show the 75% of the real game, so the effect there is small. Tournament
+  duels, 128 seeds in both directions: +0.16 ± 0.14 bases held over the game
+  (606 and 589 deaths); open duels +0.13 ± 0.12 (636 and 665); against the
+  robot with only the first change +0.04 ± 0.14; four-player games +0.10 ±
+  0.06. Scenarios: 40 of 41. `everard-duel` seed 4 has 7 deaths, and the
+  limit is 5: the deaths come on retreats and on bases, as in the
+  earlier robot's other seeds, and the total deaths of the duels do not rise.
 - **Safety.** No attacks on pillboxes near spawn points, a careful approach
   to bases on the coast, no refuelling on an empty base, more danger near
   the places where the tank died, and a hostile base that stops the tank

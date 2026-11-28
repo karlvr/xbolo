@@ -44,6 +44,8 @@ struct TankStocks {
     var trees: Int32 = 0
     /// The pillboxes that the tank carries.
     var pills: Int32 = 0
+    var armour: Int32 = 0
+    var mines: Int32 = 0
 }
 
 /// An attempt to drive onto a hostile base. A base with 10 armour or more
@@ -160,11 +162,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The greatest distance in tiles between the centres of two tanks that
     /// touch, with a margin.
     let touchingTankDistance: Float = 1.0
-    /// The armour in each friendly base when the player last saw its
-    /// stocks, by base number. The status panel shows the stocks of the
-    /// nearest friendly base. A base refills slowly, so an empty base stays
-    /// nearly empty for a long time.
-    var baseArmour: [Int: Int32] = [:]
+    /// The stocks of each friendly base when the player last saw them, with an
+    /// estimate for now. The status panel shows the stocks of only the nearest
+    /// friendly base. A base refills slowly, so an empty base stays nearly
+    /// empty for a long time.
+    var friendlyStocks = FriendlyBaseStocks()
     /// The estimated armour of each hostile base, from the owner changes, the
     /// refill and the hits that the player sees.
     var hostileArmour = BaseArmourEstimates()
@@ -187,9 +189,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The ticks after which an attempt to drive onto a base has failed (5
     /// seconds).
     let captureTimeLimit: Int32 = 250
-    /// The armour above the retreat level with which the tank leaves an
-    /// empty base when there is no other.
-    let emptyBaseLeaveMargin: Int32 = 5
     /// The armour below which a base counts as empty. A base refills slowly,
     /// 1 armour each 1000/n ticks for n connected players, so 1 each 500
     /// ticks with 2 players. A base with less than this gives a
@@ -246,18 +245,21 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         wasAlive = true
 
         replanCounter += 1
-        stocks = TankStocks(shells: gameState.tankshells, trees: gameState.tanktrees, pills: gameState.tankpillcount)
+        stocks = TankStocks(shells: gameState.tankshells, trees: gameState.tanktrees, pills: gameState.tankpillcount,
+                            armour: gameState.tankarmor, mines: gameState.tankmines)
         lastBuilderPosition = gameState.builderposition
         lastTankPosition = gameState.tankposition
         world.openBlockedTiles(at: tickCount)
-        if gameState.nearestbase >= 0 {
-            baseArmour[Int(gameState.nearestbase)] = gameState.nearestbasearmour
-        }
 
         // Update world model
         world.update(from: gameState)
         gameTick = gameState.tick
+        friendlyStocks.update(from: gameState)
+        let passedBefore = hostileArmour.passedShells
         hostileArmour.update(from: gameState, firedAt: firedAtBase)
+        if hostileArmour.passedShells != passedBefore {
+            NSLog("[Brain] A shell flew on past a hostile base at tick %d — it has less than 5 armour", gameState.tick)
+        }
         firedAtBase = nil
         threatWatch.update(world: world, tank: gameState.tankposition, step: tickCount)
         posture = Posture.choose(hasOpponents: world.hasOpponents, threats: threatWatch,
@@ -660,12 +662,13 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
     }
 
-    /// Returns true when the tank has too few shells to attack and can refuel
-    /// on a friendly base. Then exploration waits: a neutral base needs no
-    /// shells, but every other target does.
+    /// Returns true when the tank has too few shells to attack and can get
+    /// shells on a friendly base. Then exploration waits: a neutral base needs
+    /// no shells, but every other target does. A tank whose bases have no
+    /// shells to give goes on without them.
     func needsShellsFirst(tankTile: TilePos) -> Bool {
         return stocks.shells <= Int32(kLowShellsThreshold) && world.neutralBases.isEmpty
-            && (refuelBaseCandidate(near: tankTile) != nil || baseUnderCalmFire(near: tankTile) != nil)
+            && (shellsAvailable(near: tankTile) >= RefuelPlanner.goOnShells || baseUnderCalmFire(near: tankTile) != nil)
     }
 
     /// Returns the nearest friendly base, not empty, that only one calm
@@ -852,12 +855,16 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         // Aim and fire at the base. A hostile base with 5 armour or more
-        // stops shells.
+        // stops shells, and a shell goes through a base with less. So the tank
+        // does not fire while it drives onto a base that the estimate puts
+        // below 5.
         let aimResult = aiming.aimAtSolid(tile: target.pos, gameState: gameState)
+        let current = hostileArmour.armour(of: target.number, at: gameState.tick) ?? BaseArmourEstimates.maxArmour
+        let shellsPass = driveOn && current < BaseArmourEstimates.hitDamage
         cmd.gunup = aimResult.gunup
         cmd.gundown = aimResult.gundown
-        cmd.fire = aimResult.fire
-        if aimResult.fire {
+        cmd.fire = aimResult.fire && !shellsPass
+        if cmd.fire {
             firedAtBase = target.number
         }
 
@@ -934,11 +941,23 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return
         }
 
+        // The stocks of a base that the tank passes can differ from the
+        // estimate. Change to a base that serves the tank better.
+        if replanCounter >= replanInterval, distToBase > 3,
+           pillDeliveryBase(tankTile: tankTile)?.number != base.number,
+           let better = betterBase(than: base, near: tankTile) {
+            logRefuelChoice("Changing the refuel base to", base: better)
+            refuelBase = better
+            currentPath = nil
+            replanCounter = replanInterval
+            return
+        }
+
         // Replan periodically (not every tick — A* is expensive). When no
         // path leads to this base, for example because an enemy tank blocks
         // it, refuel on another one.
         if replanCounter >= replanInterval && !planPathToTarget(from: tankTile, to: base.pos),
-           let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases.union([base.number])) {
+           let other = rankedRefuelBases(near: tankTile, excluding: [base.number]).first?.base {
             NSLog("[Brain] No path to the base at (%d, %d) — refuelling at (%d, %d)",
                   base.pos.x, base.pos.y, other.pos.x, other.pos.y)
             refuelBase = other
@@ -978,24 +997,24 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 return
             }
 
-            // When this base has no armour left, refuel on another one. When
-            // there is no other, go on as soon as the tank is out of danger
-            // of a retreat: a new base gives fresh stocks. While the builder
-            // puts carried pillboxes down here, stay.
-            if emptyBases.contains(base.number) && gameState.tankarmor < Int32(kMaxArmor - 2)
-                && !isPlacingPill(on: base, tankTile: tankTile) {
-                if let other = world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases) {
-                    NSLog("[Brain] Base at (%d, %d) is empty — refuelling at (%d, %d)",
-                          base.pos.x, base.pos.y, other.pos.x, other.pos.y)
+            // When the base has nothing more to give, do not wait for the
+            // slow refill: go on when the tank has enough, else refuel on a
+            // base that serves it better. While the builder puts carried
+            // pillboxes down here, stay.
+            if !isPlacingPill(on: base, tankTile: tankTile) {
+                switch decision(onBase: base, tankTile: tankTile) {
+                case .stay:
+                    break
+                case .goOn:
+                    NSLog("[Brain] Base at (%d, %d) has nothing more to give and the tank has enough — going on", base.pos.x, base.pos.y)
+                    state = .scanning
+                    return
+                case .moveTo(let other):
+                    logRefuelChoice("The base at (\(base.pos.x), \(base.pos.y)) has nothing more to give — refuelling at", base: other)
                     refuelBase = other
                     currentPath = nil
                     replanCounter = replanInterval
                     state = .retreatingToRefuel
-                    return
-                }
-                if gameState.tankarmor >= Int32(world.risk.retreatArmour) + emptyBaseLeaveMargin {
-                    NSLog("[Brain] Base at (%d, %d) is empty and there is no other — going on", base.pos.x, base.pos.y)
-                    state = .scanning
                     return
                 }
             }
@@ -1127,25 +1146,30 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
     }
 
-    /// The numbers of the friendly bases that were nearly out of armour when
-    /// the player last saw their stocks.
+    /// The numbers of the friendly bases that are nearly out of armour, by the
+    /// estimate of their stocks.
     var emptyBases: Set<Int> {
-        Set(baseArmour.filter { $0.value < emptyBaseArmour }.keys)
+        Set(world.friendlyBases.filter { base in
+            friendlyStocks.estimate(of: base.number, at: gameTick).map { $0.armour < Float(emptyBaseArmour) } ?? false
+        }.map(\.number))
     }
 
-    /// Returns the nearest safe friendly base to refuel on: one with armour
-    /// if there is one, else the nearest safe friendly base.
+    /// Returns the safe friendly base to refuel on: the base for the carried
+    /// pillboxes when it has armour, else the base with the lowest refuel
+    /// cost (see `rankedRefuelBases`).
     func refuelBaseCandidate(near tankTile: TilePos) -> BaseInfo? {
         if let delivery = pillDeliveryBase(tankTile: tankTile), !emptyBases.contains(delivery.number) {
             return delivery
         }
-        return world.nearestSafeFriendlyBase(to: tankTile, excluding: emptyBases)
-            ?? world.nearestSafeFriendlyBase(to: tankTile)
+        return rankedRefuelBases(near: tankTile).first?.base
     }
 
     func transitionToRetreat(tankTile: TilePos) {
         state = .retreatingToRefuel
         refuelBase = refuelBaseCandidate(near: tankTile)
+        if let base = refuelBase {
+            logRefuelChoice("Refuelling at", base: base)
+        }
         currentPath = nil
         replanCounter = replanInterval // Force immediate replan
     }

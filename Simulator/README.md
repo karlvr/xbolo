@@ -69,6 +69,7 @@ seeds to run and the results to expect. The map is either a `.bmap` file
 | `.` | grass | `m` | mined grass |
 | `T` | forest | `B` | neutral base |
 | `~` | river | `H` | hostile base |
+| `W` | hostile base with 3 armour | | |
 | `%` | swamp | `P` | neutral pill |
 | `o` | crater | `s` | start (at sea) |
 | `:` | rubble | | |

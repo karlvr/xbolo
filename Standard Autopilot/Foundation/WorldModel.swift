@@ -495,6 +495,27 @@ class WorldModel {
         return nearest(candidates.filter { pillsThreatening($0.pos).isEmpty })
     }
 
+    /// A friendly base that passes the safety rules for refuelling.
+    struct RefuelCandidate {
+        let base: BaseInfo
+        /// True when a friendly pillbox fires along the base. A tank there
+        /// can be hit by a pillbox of its own side, so the base ranks lower.
+        let onFireLine: Bool
+    }
+
+    /// Returns the friendly bases on which a tank can refuel: the bases that
+    /// no live hostile pillbox covers, or, when every base is covered, the
+    /// bases that only pillboxes behind walls cover. The rules are those of
+    /// `nearestSafeFriendlyBase`, but the result keeps all the bases so that
+    /// a caller can rank them by other measures too. Bases whose numbers are
+    /// in `excluding` do not count.
+    func refuelCandidates(excluding: Set<Int> = []) -> [RefuelCandidate] {
+        let candidates = friendlyBases.filter { !excluding.contains($0.number) }
+        let clear = candidates.filter { pillsInRange($0.pos).isEmpty }
+        let safe = clear.isEmpty ? candidates.filter { pillsThreatening($0.pos).isEmpty } : clear
+        return safe.map { RefuelCandidate(base: $0, onFireLine: isOnFireLine($0.pos.vec2f)) }
+    }
+
     /// Returns the live hostile pillboxes within `pillRange` of `pos`, with
     /// or without walls in between.
     func pillsInRange(_ pos: TilePos) -> [PillInfo] {

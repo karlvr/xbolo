@@ -9,9 +9,15 @@ import Foundation
 import BoloKit
 
 /// Estimates the armour of each hostile base. The game does not show the
-/// armour of a hostile base to a player, so the estimate comes from three
+/// armour of a hostile base to a player, so the estimate comes from four
 /// sources: the owner change of the base, the refill of all bases over time,
-/// and the shells that the tank fires at the base.
+/// the shells that the tank fires at the base, and the shells that fly on
+/// past the base.
+///
+/// A shell explodes on a hostile base only while the base has `hitDamage`
+/// armour or more. A shell that the tank fired at the base and that then
+/// shows beyond the base on the line of the shot shows that the base has less
+/// armour than that.
 ///
 /// Call `update` once for each game state, before any query. Read the
 /// estimate with `armour(of:at:)`. A tank captures a hostile base by driving
@@ -27,6 +33,39 @@ struct BaseArmourEstimates {
     static let hitDamage: Float = 5
     /// The number of ticks in which each player adds 1 armour to each base.
     static let refillTicks: Float = 1000
+
+    /// A shell that the tank fired at a hostile base. The tank sees every shell
+    /// in flight but not its owner, so the estimate keeps the shots of the tank
+    /// to tell its own shells from the others.
+    private struct Shot {
+        /// The number of the base that the tank aimed at.
+        var base: Int
+        var tick: Int32
+        /// The position of the tank when the shell started.
+        var origin: Vec2f
+        /// The direction of the gun in radians.
+        var angle: Float
+    }
+
+    /// The distance in tiles from the tank to the start of its shell.
+    private static let shellStart: Float = 0.5
+    /// The ticks after which a shell has left the range of the gun, with a
+    /// margin.
+    private static let shotLifetime: Int32 = 80
+    /// The greatest distance in tiles between the line of a shell and the
+    /// centre of the base for which the shell crosses the base tile.
+    private static let passLineMargin: Float = 0.3
+    /// The greatest distance in tiles before the centre of the base at which a
+    /// shell counts as inside the base tile, on any line. A base that stops a
+    /// shell makes it explode when it enters the tile, so the tank never sees
+    /// such a shell in the tile.
+    private static let passReach: Float = 0.3
+    /// The greatest difference in radians between the direction of a shell
+    /// and the angle of the gun when the tank fired.
+    private static let passAngleMargin: Float = 0.2
+    /// The greatest difference in tiles between the distance that a shell has
+    /// flown and the distance that follows from the ticks since the shot.
+    private static let passFlightMargin: Float = 0.6
 
     /// The estimate for one base.
     private struct Entry {
@@ -47,6 +86,12 @@ struct BaseArmourEstimates {
     /// The number of connected players at the last update. Each adds armour
     /// to every base.
     private var players = 1
+    /// The shells that the tank fired at a hostile base and that may still
+    /// fly.
+    private var shots: [Shot] = []
+    /// The number of times that a shell of the tank flew on past a hostile
+    /// base, so that the estimate dropped below `hitDamage`.
+    private(set) var passedShells = 0
 
     /// Records one game state: new hostile bases, the refill and the hits of
     /// the tank's shells.
@@ -68,8 +113,10 @@ struct BaseArmourEstimates {
 
         if let number = firedAt, lastTankShells > gameState.tankshells {
             hit(number, shots: Int(min(3, lastTankShells - gameState.tankshells)), at: tick)
+            shots.append(Shot(base: number, tick: tick, origin: gameState.tankposition, angle: gameState.tankangle))
         }
         lastTankShells = gameState.tankshells
+        shots.removeAll { tick &- $0.tick > Self.shotLifetime }
 
         for (number, base) in bases.enumerated() where base.x >= 0 {
             let owner = (owner: Int(base.owner), friendly: base.friendly)
@@ -85,6 +132,58 @@ struct BaseArmourEstimates {
                 entries[number] = Entry(armour: Self.maxArmour, tick: tick)
             }
         }
+
+        notePassedShells(in: gameState, bases: bases)
+    }
+
+    /// Looks for a shell of the tank that flies on beyond the hostile base
+    /// that the tank aimed at. A shell passes a base only when the base has
+    /// less than `hitDamage` armour, so the estimate then drops to just below
+    /// that.
+    ///
+    /// A shell counts when it started near the tank on a recorded shot, lies
+    /// at the distance that it flew since that shot, flies in the direction of
+    /// the gun, and has crossed the tile of the base.
+    private mutating func notePassedShells(in gameState: GSRobotGameState, bases: UnsafeBufferPointer<GSRobotBase>) {
+        guard !shots.isEmpty, gameState.shellscount > 0 else { return }
+        let tick = gameState.tick
+        let shells = UnsafeBufferPointer(start: gameState.shells, count: Int(gameState.shellscount))
+        for shot in shots where shot.base < bases.count && entries[shot.base] != nil {
+            let base = bases[shot.base]
+            let centre = Vec2f(x: Float(base.x) + 0.5, y: Float(base.y) + 0.5)
+            let expected = Self.shellStart + kShellVelocity / Float(kTicksPerSec) * Float(tick &- shot.tick)
+            for shell in shells {
+                let direction = Vec2f(x: cosf(shell.direction), y: -sinf(shell.direction))
+                guard abs(normalizeAngle(shell.direction - shot.angle)) <= Self.passAngleMargin else { continue }
+                // The distances along the line of the shell, and across it.
+                func along(_ point: Vec2f) -> Float {
+                    return (point.x - shell.position.x) * direction.x + (point.y - shell.position.y) * direction.y
+                }
+                func across(_ point: Vec2f) -> Float {
+                    return abs(-(point.x - shell.position.x) * direction.y + (point.y - shell.position.y) * direction.x)
+                }
+                let flown = -along(shot.origin)
+                guard across(shot.origin) <= Self.passLineMargin,
+                      abs(flown - expected) <= Self.passFlightMargin,
+                      across(centre) <= Self.passLineMargin,
+                      -along(centre) >= -Self.passReach else { continue }
+                notePassed(shot.base, at: tick)
+                break
+            }
+        }
+    }
+
+    /// Records that a shell of the tank flew past the hostile base `number`.
+    /// The base then has less than `hitDamage` armour.
+    private mutating func notePassed(_ number: Int, at tick: Int32) {
+        guard var entry = entries[number] else { return }
+        let armour = refilled(entry, at: tick)
+        if armour >= Self.hitDamage {
+            passedShells += 1
+        }
+        entry.armour = min(armour, Self.hitDamage - 1)
+        entry.tick = tick
+        entries[number] = entry
     }
 
     /// Returns the estimated armour of the hostile base `number` at `tick`,

@@ -92,10 +92,12 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
                 case ' ': case '-': t = kSeaTerrain; break;
                 case 'b': t = kBoatTerrain; break;
                 case 'm': t = kMinedGrassTerrain; break;
-                case 'B': case 'H':
+                case 'B': case 'H': case 'W':
                     if (nbases == MAX_BASES) { if (error) *error = SimScenarioError(path, @"too many bases"); return nil; }
                     // A hostile base belongs to a player who is not in the game.
-                    bases[nbases++] = (struct BMAP_BaseInfo){ x, y, c == 'H' ? 1 : NEUTRAL, MAX_BASE_ARMOUR, MAX_BASE_SHELLS, MAX_BASE_MINES };
+                    // A weak hostile base (W) has 3 armour, so shells go through it.
+                    bases[nbases++] = (struct BMAP_BaseInfo){ x, y, c == 'H' || c == 'W' ? 1 : NEUTRAL,
+                        c == 'W' ? 3 : MAX_BASE_ARMOUR, MAX_BASE_SHELLS, MAX_BASE_MINES };
                     t = kRoadTerrain;
                     break;
                 case 'P':

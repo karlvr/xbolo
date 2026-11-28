@@ -1,0 +1,15 @@
+{
+  "description": "Drive onto a hostile base that has 3 armour, as soon as a shell flies on past it: the base does not stop shells or the tank.",
+  "startDir": 0,
+  "ticks": 6000,
+  "expect": {"captures": 1, "maxCaptureTick": 1500, "maxDeaths": 0},
+  "map": [
+    "-........................",
+    "s........................",
+    "-........................",
+    "-........................",
+    "-..................W.....",
+    "-........................",
+    "-........................"
+  ]
+}
