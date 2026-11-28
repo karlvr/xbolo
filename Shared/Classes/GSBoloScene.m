@@ -316,6 +316,16 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
   return camera;
 }
 
+/** Returns the points of the view for each game pixel, at the current size
+ * and zoom of the view. */
+- (CGFloat)viewPointsPerGamePixel {
+  const CGFloat visibleWidth = self.size.width * _camera.xScale;
+  if (visibleWidth <= 0) {
+    return 1;
+  }
+  return self.anyView.bounds.size.width / visibleWidth;
+}
+
 - (void)moveCamera:(CGPoint)position animated:(BOOL)animated {
   const CGPoint delta = CGPointSubtract(position, _camera.position);
   if (CGPointEqualToPoint(delta, CGPointZero)) {
@@ -323,8 +333,16 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
   }
 
 #if TARGET_OS_OSX
+  /* Keep the pointer on the same map square: the pointer moves in points as
+   * far as the map moves. It moves only when that square stays in view, so a
+   * long jump of the camera does not take the pointer out of the view. */
+  const CGFloat pointsPerPixel = [self viewPointsPerGamePixel];
+  const CGPoint pointerDelta = CGPointMul(delta, pointsPerPixel);
   const NSPoint aPoint = [self.anyView convertPoint:self.anyView.window.mouseLocationOutsideOfEventStream fromView:nil];
-  const BOOL moveCursor = self.anyView.window.isKeyWindow && [self.anyView mouse:aPoint inRect:self.anyView.visibleRect];
+  const NSPoint newPoint = NSMakePoint(aPoint.x - pointerDelta.x, aPoint.y - pointerDelta.y);
+  const NSRect visibleRect = self.anyView.visibleRect;
+  const BOOL moveCursor = self.anyView.window.isKeyWindow && [self.anyView mouse:aPoint inRect:visibleRect] &&
+    [self.anyView mouse:newPoint inRect:visibleRect];
 #endif
 
   if (animated) {
@@ -339,8 +357,8 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
 
       action.timingFunction = ^float(float value) {
         CGPoint newMouseLocation = mouseLocation;
-        newMouseLocation.x -= (delta.x * value);
-        newMouseLocation.y += (delta.y * value);
+        newMouseLocation.x -= (pointerDelta.x * value);
+        newMouseLocation.y += (pointerDelta.y * value);
         CGWarpMouseCursorPosition(newMouseLocation);
 
         return value;
@@ -359,8 +377,8 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
       CFRelease(event);
 
       CGPoint newMouseLocation = mouseLocation;
-      newMouseLocation.x -= delta.x;
-      newMouseLocation.y += delta.y;
+      newMouseLocation.x -= pointerDelta.x;
+      newMouseLocation.y += pointerDelta.y;
       CGWarpMouseCursorPosition(newMouseLocation);
     }
 #endif
