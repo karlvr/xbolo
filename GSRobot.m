@@ -24,6 +24,99 @@
 #define LOG(...) (void)0
 #endif
 
+/// The name of the robot in the bundle at a path.
+static NSString *RobotNameForBundlePath(NSString *path)
+{
+    return path.lastPathComponent.stringByDeletingPathExtension;
+}
+
+@interface GSRobotLoadFailure ()
+
+- (instancetype)initWithBundleURL:(NSURL *)bundleURL error:(NSError *)error NS_DESIGNATED_INITIALIZER;
+
+@end
+
+@implementation GSRobotLoadFailure
+
+- (instancetype)initWithBundleURL:(NSURL *)bundleURL error:(NSError *)error
+{
+    if((self = [super init])) {
+        _bundleURL = [bundleURL copy];
+        _error = error;
+    }
+    return self;
+}
+
+- (NSString *)name
+{
+    return RobotNameForBundlePath(_bundleURL.path);
+}
+
+/// Returns true when macOS blocked the code because of its code signature.
+- (BOOL)isCodeSignatureFailure
+{
+    // This failure does not have its own error code: it has the code of a link
+    // error. Only the text from dyld identifies it. If that text changes, the
+    // failure gets the reason of its error code instead.
+    NSString *detail = _error.userInfo[NSDebugDescriptionErrorKey];
+    return [detail containsString:@"code signature"];
+}
+
+- (NSString *)reason
+{
+    if(self.isCodeSignatureFailure) {
+        return NSLocalizedString(@"code signature not accepted", @"Why a robot did not load");
+    }
+    if([_error.domain isEqualToString:NSCocoaErrorDomain]) {
+        switch(_error.code) {
+            case NSExecutableArchitectureMismatchError:
+                return NSLocalizedString(@"not made for this Mac’s processor", @"Why a robot did not load");
+            case NSExecutableLinkError:
+                return NSLocalizedString(@"a part that it needs is missing", @"Why a robot did not load");
+            case NSExecutableNotLoadableError:
+            case NSExecutableLoadError:
+                return NSLocalizedString(@"damaged or incomplete", @"Why a robot did not load");
+            case NSFileNoSuchFileError:
+                return NSLocalizedString(@"program file is missing", @"Why a robot did not load");
+            case NSFileReadCorruptFileError:
+                return NSLocalizedString(@"not a robot bundle", @"Why a robot did not load");
+        }
+    }
+    return NSLocalizedString(@"could not be loaded", @"Why a robot did not load");
+}
+
+- (NSString *)explanation
+{
+    NSString *cause = self.isCodeSignatureFailure
+        ? NSLocalizedString(@"macOS blocked the code of this robot because of its code signature.", @"Why a robot did not load")
+        : _error.localizedDescription;
+    return [NSString stringWithFormat:@"%@\n\n%@", cause, _bundleURL.path.stringByAbbreviatingWithTildeInPath];
+}
+
+@end
+
+/// The outcome of one search of the robot folders: the robots that loaded, and the
+/// bundles that did not.
+@interface GSRobotSearch : NSObject
+
+@property (readonly) NSMutableArray<GSRobot*> *robots;
+@property (readonly) NSMutableArray<GSRobotLoadFailure*> *failures;
+
+@end
+
+@implementation GSRobotSearch
+
+- (instancetype)init
+{
+    if((self = [super init])) {
+        _robots = [NSMutableArray array];
+        _failures = [NSMutableArray array];
+    }
+    return self;
+}
+
+@end
+
 @interface GSRobot ()
 
 - (instancetype)initWithBundle: (NSBundle *)bundle;
@@ -70,25 +163,36 @@
 
 + (NSArray *)availableRobots
 {
-    static NSMutableArray *robots = nil;
-    if(!robots)
-    {
-        robots = [NSMutableArray array];
+    return [[self search].robots copy];
+}
+
++ (NSArray *)loadFailures
+{
+    return [[self search].failures copy];
+}
+
+/// The outcome of the search of the robot folders. The first call does the search.
++ (GSRobotSearch *)search
+{
+    static GSRobotSearch *search = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        search = [[GSRobotSearch alloc] init];
 
         NSString *overrideRobotsDir = [[NSUserDefaults standardUserDefaults] stringForKey: @"GSRobotsDir"];
         if (overrideRobotsDir) {
-            [self _loadRobotsFromPath:overrideRobotsDir into:robots];
+            [self _loadRobotsFromPath:overrideRobotsDir into:search];
         } else {
             NSArray<NSURL *> *searchURLs = [GSRobot searchURLs];
             for (NSURL *url in searchURLs) {
-                [self _loadRobotsFromPath:[url path] into:robots];
+                [self _loadRobotsFromPath:[url path] into:search];
             }
         }
-    }
-    return robots;
+    });
+    return search;
 }
 
-+ (void)_loadRobotsFromPath:(NSString *)botsPath into:(NSMutableArray *)robots {
++ (void)_loadRobotsFromPath:(NSString *)botsPath into:(GSRobotSearch *)search {
     NSEnumerator<NSURL*> *enumerator = [[[NSFileManager defaultManager] contentsOfDirectoryAtURL:[NSURL fileURLWithPath:botsPath] includingPropertiesForKeys:nil options:(NSDirectoryEnumerationSkipsSubdirectoryDescendants | NSDirectoryEnumerationSkipsHiddenFiles) error:NULL] objectEnumerator];
     LOG(@"availableRobots: myPath:%@ enclosingPath:%@ botsPath:%@ enumerator:%@", myPath, enclosingPath, botsPath, enumerator);
 
@@ -99,11 +203,19 @@
         {
             NSBundle *bundle = [NSBundle bundleWithURL:fullURL];
             LOG(@"availableRobots: bundle:%@", bundle);
-            if([bundle load])
+            NSError *error = nil;
+            if(!bundle)
             {
-                [robots addObject: [[self alloc] initWithBundle: bundle]];
-                LOG(@"availableRobots: load succeeded");
+                error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:@{NSURLErrorKey: fullURL}];
             }
+            else if([bundle loadAndReturnError:&error])
+            {
+                [search.robots addObject: [[self alloc] initWithBundle: bundle]];
+                LOG(@"availableRobots: load succeeded");
+                continue;
+            }
+            NSLog(@"Could not load the robot at %@: %@", fullURL.path, error);
+            [search.failures addObject: [[GSRobotLoadFailure alloc] initWithBundleURL:fullURL error:error]];
         }
     }
 }
@@ -125,7 +237,7 @@
 
 - (NSString *)name
 {
-    return [_bundle.bundlePath.lastPathComponent stringByDeletingPathExtension];
+    return RobotNameForBundlePath(_bundle.bundlePath);
 }
 
 - (BOOL)loadWithError:(NSError**)error

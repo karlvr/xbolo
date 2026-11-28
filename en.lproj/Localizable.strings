@@ -131,3 +131,23 @@
 "Mines May Be Hidden" = "Mines May Be Hidden";
 
 "Mines Will Always Be Visible" = "Mines Will Always Be Visible";
+
+// Robots that did not load
+
+"%@ — %@" = "%@ — %@";
+
+"code signature not accepted" = "code signature not accepted";
+
+"not made for this Mac’s processor" = "not made for this Mac’s processor";
+
+"a part that it needs is missing" = "a part that it needs is missing";
+
+"damaged or incomplete" = "damaged or incomplete";
+
+"program file is missing" = "program file is missing";
+
+"not a robot bundle" = "not a robot bundle";
+
+"could not be loaded" = "could not be loaded";
+
+"macOS blocked the code of this robot because of its code signature." = "macOS blocked the code of this robot because of its code signature.";

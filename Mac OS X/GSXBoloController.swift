@@ -2652,10 +2652,11 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private func setupRobotsMenu() {
         let robots = GSRobot.availableRobots
+        let failures = GSRobot.loadFailures
         var autoMenu: NSMenuItem? = nil
         let autoName = UserDefaults.standard.string(forKey: "GSAutomaticallyLoadRobot")
 
-        if !robots.isEmpty {
+        if !robots.isEmpty || !failures.isEmpty {
             let menu = NSMenu(title: "Robots")
             let manualItem = NSMenuItem(title: "Manual Control", action: #selector(choseRobotMenuItem(_:)), keyEquivalent: "")
             menu.addItem(manualItem)
@@ -2670,6 +2671,8 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                 }
             }
 
+            addRobotLoadFailures(failures, to: menu)
+
             let robotItem = NSMenuItem(title: "Robots", action: nil, keyEquivalent: "")
             robotItem.submenu = menu
             NSApp.mainMenu?.addItem(robotItem)
@@ -2677,6 +2680,21 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
         if let autoMenu = autoMenu {
             choseRobotMenuItem(autoMenu)
+        }
+    }
+
+    /// Adds an item that cannot be chosen for each robot that did not load, with the reason.
+    private func addRobotLoadFailures(_ failures: [GSRobotLoadFailure], to menu: NSMenu) {
+        guard !failures.isEmpty else { return }
+        if menu.items.last?.isSeparatorItem == false {
+            menu.addItem(.separator())
+        }
+        let format = NSLocalizedString("%@ — %@", comment: "The name of a robot, then why it did not load")
+        for failure in failures {
+            // AppKit disables a menu item that has no action.
+            let item = NSMenuItem(title: String(format: format, failure.name, failure.reason), action: nil, keyEquivalent: "")
+            item.toolTip = failure.explanation
+            menu.addItem(item)
         }
     }
 

@@ -13,18 +13,43 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// A robot bundle that was found in a robot folder but could not be loaded. Use it to
+/// show a person which robot is not available, and why.
+@interface GSRobotLoadFailure : NSObject
+
+/// The name of the robot, from the file name of its bundle.
+@property (readonly, copy) NSString *name;
+/// The location of the bundle.
+@property (readonly, copy) NSURL *bundleURL;
+/// The error from the attempt to load the bundle.
+@property (readonly) NSError *error;
+/// A short localized phrase that gives the cause. It fits in a label such as a menu item.
+@property (readonly, copy) NSString *reason;
+/// A localized explanation of the cause, followed by the location of the bundle.
+@property (readonly, copy) NSString *explanation;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+/// A computer player that comes from a `.xbolorobot` bundle. Get the robots from
+/// `availableRobots`, load one, then step it while it controls the tank.
 @interface GSRobot : NSObject
 {
     NSBundle *_bundle;
     id <GSRobot> _robot;
-    
+
     NSConditionLock *_condLock;
     GSRobotGameState *_gamestate;
     NSMutableArray<NSString*> *_messages;
     BOOL _halt;
 }
 
+/// The robots whose bundles loaded. The first use of this property or of `loadFailures`
+/// searches the robot folders, and the result does not change after that.
 @property (class, copy, readonly) NSArray<GSRobot*> *availableRobots;
+/// The bundles from the same search that could not be loaded.
+@property (class, copy, readonly) NSArray<GSRobotLoadFailure*> *loadFailures;
 @property (class, copy, readonly) NSArray<NSURL*> *searchURLs;
 
 @property (readonly) NSString *name;
