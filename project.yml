@@ -432,7 +432,6 @@ targets:
     settings:
       base:
         CLANG_ENABLE_OBJC_ARC: YES
-        CODE_SIGN_IDENTITY: "-"
         # BoloKit renames its Shell struct when the engine headers define one.
         GCC_PREPROCESSOR_DEFINITIONS:
           - INTERNAL_GSROBOT_INCLUDE
@@ -442,8 +441,15 @@ targets:
           - "$(inherited)"
           - "@executable_path"
           - "@executable_path/../Frameworks"
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.brain
         PRODUCT_NAME: xbolo-brain
         SDKROOT: macosx
+        # The app embeds the tool, so an archive must not install it too.
+        SKIP_INSTALL: YES
+      configs:
+        Release:
+          # Apple notarizes an executable only with the hardened runtime.
+          ENABLE_HARDENED_RUNTIME: YES
 
   XBolo Map Editor:
     type: application
