@@ -227,10 +227,6 @@ float forestvis(Vec2f v) {
   }
 }
 
-int foresthidden(Vec2f v) {
-  return forestvis(v) <= 0.25;
-}
-
 float calcvis(Vec2f v) {
   int i;
   int x, y;
