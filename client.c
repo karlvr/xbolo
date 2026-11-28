@@ -1451,6 +1451,12 @@ TRY
           shell->pill = clupdateshells[i].pill;
           shell->dir = clupdateshells[i].shelldir*((k2Pif)/FWIDTH);
           shell->range = ntohs(clupdateshells[i].range)/FWIDTH;
+          if (shell->pill) {
+            /* A pillbox shell flies straight from the centre of its pillbox,
+             * so it has flown PILLSHELLREACH less its range from there. */
+            Vec2f origin = sub2f(shell->point, mul2f(dir2vec(shell->dir), PILLSHELLREACH - shell->range));
+            shell->pillsquare = GSMakePoint(origin.x, origin.y);
+          }
           if (addlist(node, shell)) LOGFAIL(errno)
           node = nextlist(node);
         }
@@ -5267,10 +5273,11 @@ TRY
 
               if ((shell = (struct Shell *)malloc(sizeof(struct Shell))) == NULL) LOGFAIL(errno)
               shell->owner = client.pills[i].owner;
-              shell->point = add2f(pill, mul2f(diff, PILLSHELLSTART/mag));
+              shell->dir = vec2dir(add2f(compi, compj));
+              shell->point = add2f(pill, mul2f(dir2vec(shell->dir), PILLSHELLSTART));
               shell->boat = 0;
               shell->pill = 1;
-              shell->dir = vec2dir(add2f(compi, compj));
+              shell->pillsquare = GSMakePoint(client.pills[i].x, client.pills[i].y);
 
               shell->range = PILLSHELLREACH - PILLSHELLSTART;
 
@@ -5322,7 +5329,7 @@ TRY
   p = GSMakePoint(shell->point.x, shell->point.y);
 
   if ((pill = findpill(p.x, p.y)) != -1) {
-    if (client.pills[pill].armour > 0) {
+    if (client.pills[pill].armour > 0 && !(shell->pill && GSEqualPoints(p, shell->pillsquare))) {
       if (player == client.player) {
         sendcldamage(p.x, p.y, shell->boat);
         if ((explosion = (struct Explosion *)malloc(sizeof(struct Explosion))) == NULL) LOGFAIL(errno)

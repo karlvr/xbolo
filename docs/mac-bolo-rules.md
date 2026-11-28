@@ -44,7 +44,7 @@ change normal play.
 | Base refill | 1 unit each 600/n ticks for n players; a hit restarted the count | 1 unit each 1000/n ticks; hits do not restart it | replay logs; Puppy Love's “one unit per player every twenty seconds” |
 | Forest hiding from pillboxes | smooth visibility, and visible within 2 squares | hidden when every square within 9 pixels of the tank's centre, on each axis, is forest; no exception near a pillbox | Stuart's manual (“completely enclosed in forest”); replay logs: 319,754 of 320,198 cases |
 | Shell speed | 7 squares a second | 6.25 squares a second (2 pixels a tick), for tank and pillbox shells | replay logs |
-| Start and reach of a pillbox shell | starts 0.71 squares out | starts 0.5 squares out and lands 8.5 squares out | replay logs |
+| Start and reach of a pillbox shell | starts 0.71 squares out | starts 0.5 squares out in the direction of its flight, passes through its own pillbox's square, and lands 8.5 squares out | replay logs (the start is inside the pillbox's square at most angles) |
 | Pillbox target range | 8 squares | 8.5 squares, as far as its shells fly | replay logs: 102,929 contested shots |
 | Pillbox shells in flight | no limit | no pillbox fires at a tank while 12 pillbox shells fly at it | replay logs: 979 of 1,030 games reach the limit |
 | Explosion and respawn after a death | explosion after 45 ticks, new tank after 150 (3 seconds); a mine kill exploded at once | explosion after 49 ticks, new tank after 300 (6 seconds); a mine kill follows the same times | replay logs: crater 48 to 50 ticks, new tank 302 to 308 ticks on one machine |

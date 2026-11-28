@@ -77,8 +77,8 @@
 /* The speed of tank and pillbox shells, in squares per second: 2 pixels a
  * tick, as in Mac Bolo. */
 #define SHELLVEL            (6.25)
-/* A pillbox shell starts this far from the centre of the pillbox and lands
- * PILLSHELLREACH from it, as in Mac Bolo. */
+/* A pillbox shell starts this far from the centre of the pillbox, in the
+ * direction of its flight, and lands PILLSHELLREACH from it, as in Mac Bolo. */
 #define PILLSHELLSTART      (0.5)
 #define PILLSHELLREACH      (8.5)
 /* A pillbox fires at the nearest hostile tank within PILLRANGE squares, but
@@ -489,6 +489,10 @@ struct Shell {
   Vec2f point;
   int boat;
   int pill;
+  /* The square of the pillbox that fired the shell, when pill is set. The
+   * shell passes through that square, as in Mac Bolo, because it starts
+   * inside it at most angles. */
+  GSPoint pillsquare;
   float dir;
   float range;
 } ;
