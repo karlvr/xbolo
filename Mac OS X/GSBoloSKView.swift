@@ -1,14 +1,12 @@
 import SpriteKit
 
-private let gameCursor: NSCursor = {
-    NSCursor(image: NSImage(named: "Cursor")!, hotSpot: NSPoint(x: 8, y: 8))
-}()
-
 @objc class GSBoloSKView: SKView, GSBoloViewProtocol {
     @IBOutlet @objc var boloController: GSXBoloController!
     private var modifiers: NSEvent.ModifierFlags = []
     private var _scene: GSBoloScene!
     private var boundsChangeObserver: NSObjectProtocol?
+    /// The zoom to apply to each new scene.
+    private var zoomFactor: CGFloat = 1
 
     override init(frame frameRect: CGRect) {
         super.init(frame: frameRect)
@@ -47,6 +45,7 @@ private let gameCursor: NSCursor = {
 
     func reset() {
         _scene = GSBoloScene(size: bounds.size)
+        _scene.zoom(to: zoomFactor)
         presentScene(_scene)
     }
 
@@ -64,7 +63,9 @@ private let gameCursor: NSCursor = {
     }
 
     func zoom(to zoom: CGFloat) {
+        zoomFactor = zoom
         _scene.zoom(to: zoom)
+        window?.invalidateCursorRects(for: self)
     }
 
     func tankCenter() {
@@ -120,7 +121,7 @@ private let gameCursor: NSCursor = {
     override var isOpaque: Bool { true }
 
     override func resetCursorRects() {
-        let activeCursor = boloController.robotActive ? NSCursor.arrow : gameCursor
+        let activeCursor = boloController.robotActive ? NSCursor.arrow : GameCursor.cursor(forZoom: zoomFactor)
         addCursorRect(visibleRect, cursor: activeCursor)
         activeCursor.setOnMouseEntered(true)
     }

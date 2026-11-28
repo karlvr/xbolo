@@ -1,10 +1,6 @@
 import MetalKit
 import SpriteKit
 
-private let gameCursor: NSCursor = {
-    NSCursor(image: NSImage(named: "Cursor")!, hotSpot: NSPoint(x: 8, y: 8))
-}()
-
 @available(macOS 10.13, *)
 @objc class GSBoloMTKView: MTKView, GSBoloViewProtocol {
     @IBOutlet @objc var boloController: GSXBoloController!
@@ -94,6 +90,7 @@ private let gameCursor: NSCursor = {
     func zoom(to zoom: CGFloat) {
         zoomFactor = zoom
         renderer?.scene.zoom(to: zoom)
+        window?.invalidateCursorRects(for: self)
     }
 
     func tankCenter() {
@@ -149,7 +146,7 @@ private let gameCursor: NSCursor = {
     override var isOpaque: Bool { true }
 
     override func resetCursorRects() {
-        let activeCursor = boloController.robotActive ? NSCursor.arrow : gameCursor
+        let activeCursor = boloController.robotActive ? NSCursor.arrow : GameCursor.cursor(forZoom: zoomFactor)
         addCursorRect(visibleRect, cursor: activeCursor)
         activeCursor.setOnMouseEntered(true)
     }
