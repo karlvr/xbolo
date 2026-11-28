@@ -98,8 +98,10 @@ xcodebuild -project "$PROJECT" -scheme "Mac OS X" -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$BUILD/DerivedData" \
   -archivePath "$ARCHIVE" -xcconfig "$ROOT/scripts/archive.xcconfig" \
   MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive -quiet
-[[ "$(ls "$ARCHIVE/Products")" == Applications ]] ||
-  die "the archive has more than the app in $ARCHIVE/Products, so Xcode cannot export it"
+if [[ "$(ls "$ARCHIVE/Products")" != Applications ]]; then
+  (cd "$ARCHIVE/Products" && find . -type f -not -path './Applications/*') >&2
+  die "the archive installs the files above in addition to the app, so Xcode cannot export it. Set SKIP_INSTALL for their targets in project.yml."
+fi
 
 log "Exporting with Developer ID"
 cat >"$BUILD/ExportOptions.plist" <<EOF
@@ -124,20 +126,22 @@ info() { /usr/libexec/PlistBuddy -c "Print $1" "$APP/Contents/Info.plist"; }
   die "the app has the build number $(info CFBundleVersion), not $BUILD_NUMBER"
 codesign --verify --strict --deep "$APP"
 
-# The app and each bundle in it must have the signature of the team. With the
-# hardened runtime, macOS does not load a library of a different team, and
-# Apple notarizes an executable only when it has the hardened runtime.
+# Each binary in the app, in any folder, must have the Developer ID signature
+# of the team and a secure timestamp. Apple notarizes an executable only when
+# it also has the hardened runtime.
 while IFS= read -r -d '' code; do
-  # Capture the output first: `grep -q` exits at the first match, and under
+  # Capture each output first: `grep -q` exits at the first match, and under
   # pipefail the writer's broken pipe would count as a failure.
+  kind="$(file -b "$code")"
+  grep -q '^Mach-O' <<<"$kind" || continue
   signature="$(codesign -dvv "$code" 2>&1)"
   grep -q "^TeamIdentifier=$TEAM_ID\$" <<<"$signature" || die "$code is not signed by team $TEAM_ID"
   grep -q '^Authority=Developer ID Application:' <<<"$signature" || die "$code does not have a Developer ID signature"
-  if [[ "$code" == *.app || "$code" == *.appex ]]; then
+  grep -q '^Timestamp=' <<<"$signature" || die "$code does not have a secure timestamp"
+  if grep -q 'executable' <<<"$kind"; then
     grep -q 'flags=.*runtime' <<<"$signature" || die "$code does not have the hardened runtime"
   fi
-done < <(find "$APP" -type d \( -name '*.app' -o -name '*.appex' -o -name '*.framework' \
-  -o -name '*.qlgenerator' -o -name '*.bundle' -o -name '*.xpc' \) -print0)
+done < <(find "$APP" -type f -print0)
 
 if [[ $MODE == release ]]; then
   log "Notarizing the app"
