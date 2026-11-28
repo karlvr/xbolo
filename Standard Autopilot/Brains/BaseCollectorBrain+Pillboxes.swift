@@ -249,10 +249,15 @@ extension BaseCollectorBrain {
         // Plan walls when one sortie without them cannot kill the pillbox.
         // Plan walls too when no tile out of the range of other pillboxes is
         // free to fire from: walls can shut those pillboxes out.
-        if !attack.wallsPlanned, attack.spot == nil, gameState.builderstate != 0, gameState.tanktrees >= 2,
-           wantsWallTake(pill: pill, gameState: gameState)
-            || world.firingSpot(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
-                                maxDistance: pillSpotMaxDistance) == nil {
+        // When the tank has too few trees for the walls, it gets them first.
+        let needsWalls = !attack.wallsPlanned && attack.spot == nil && gameState.builderstate != 0
+            && (wantsWallTake(pill: pill, gameState: gameState, ignoringTrees: true)
+                || world.firingSpot(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
+                                    maxDistance: pillSpotMaxDistance) == nil)
+        if needsWalls, startTreeTripForTake(gameState: gameState, tankTile: tankTile) {
+            return
+        }
+        if needsWalls, gameState.tanktrees >= Int32(2 * wallTakeWalls) {
             attack.wallsPlanned = true
             attack.take = world.wallTake(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
                                          maxDistance: pillSpotMaxDistance, wallCount: wallTakeWalls)
@@ -320,8 +325,8 @@ extension BaseCollectorBrain {
     /// Returns true when the attack on `pill` should use walls: one sortie
     /// without them cannot kill it, and the tank has a builder and the trees
     /// for a wall.
-    func wantsWallTake(pill: PillInfo, gameState: GSRobotGameState) -> Bool {
-        return gameState.builderstate != 0 && gameState.tanktrees >= Int32(2 * wallTakeWalls)
+    func wantsWallTake(pill: PillInfo, gameState: GSRobotGameState, ignoringTrees: Bool = false) -> Bool {
+        return gameState.builderstate != 0 && (ignoringTrees || gameState.tanktrees >= Int32(2 * wallTakeWalls))
             && pill.armorLevel > expectedSortieHits(interval: pillHeat.fireInterval(of: pill.number))
     }
 

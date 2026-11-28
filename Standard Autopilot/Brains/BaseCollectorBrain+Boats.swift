@@ -18,10 +18,23 @@ extension BaseCollectorBrain {
     var boatBuildTimeout: Int { 1500 }
 
     /// Returns true when the tank needs a new boat to explore: it has no
-    /// boat, it has the trees for one, and it cannot walk to a boat.
-    func needsBoat(gameState: GSRobotGameState, tankTile: TilePos) -> Bool {
-        guard gameState.tankhasboat == 0, gameState.tanktrees >= boatTrees else { return false }
+    /// boat, it has the trees for one, and it cannot walk to a boat. With
+    /// `ignoringTrees`, the trees do not count.
+    func needsBoat(gameState: GSRobotGameState, tankTile: TilePos, ignoringTrees: Bool = false) -> Bool {
+        guard gameState.tankhasboat == 0, ignoringTrees || gameState.tanktrees >= boatTrees else { return false }
         return !world.boatTiles().contains { pathfinder.findPath(from: tankTile, to: $0, allowBoats: false) != nil }
+    }
+
+    /// Starts to build a boat at `site` when the tank has the trees for it,
+    /// and else starts a trip for the trees. Returns true when either
+    /// started.
+    func startBuildingBoatOrGetTrees(at site: (river: TilePos, stand: TilePos), gameState: GSRobotGameState,
+                                     tankTile: TilePos) -> Bool {
+        if gameState.tanktrees >= boatTrees {
+            startBuildingBoat(at: site)
+            return true
+        }
+        return startTreeTrip(needed: boatTrees, resumesPillAttack: false, gameState: gameState, tankTile: tankTile)
     }
 
     func startBuildingBoat(at site: (river: TilePos, stand: TilePos)) {

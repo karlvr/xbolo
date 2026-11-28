@@ -82,6 +82,12 @@ class Pathfinder {
     /// The cost of boarding a boat.
     static let boardingCost: Float = 10
 
+    /// The tiles that cost less to cross, in the order of `y * kWorldWidth + x`,
+    /// or nil for none. A path that has a choice then leads past them.
+    var discountedTiles: [Bool]?
+    /// The factor of the cost of a tile in `discountedTiles`.
+    static let discountFactor: Float = 0.5
+
     init(world: WorldModel) {
         self.world = world
     }
@@ -177,7 +183,10 @@ class Pathfinder {
                     // Danger and border are multipliers: slow terrain near a pillbox
                     // costs proportionally more (you're exposed longer). This avoids
                     // distorting paths onto worse terrain just to avoid pillboxes.
-                    let baseCost = isDiagonal ? cost * 1.414 : cost
+                    var baseCost = isDiagonal ? cost * 1.414 : cost
+                    if let discounted = discountedTiles, discounted[ny * width + nx] {
+                        baseCost *= Self.discountFactor
+                    }
                     let dangerMult = 1.0 + world.dangerCost(at: neighbor, inBoat: nextInBoat)
                     let borderAdd = world.borderCost(at: neighbor, inBoat: nextInBoat)
 

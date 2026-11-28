@@ -23,7 +23,9 @@ extension BaseCollectorBrain {
 
     /// The friendly pillboxes that the builder puts around each base.
     var pillsPerBase: Int { posture.pillsPerBase }
-    /// The trees below which the builder gets more from forest nearby.
+    /// The trees below which the builder gets more from forest nearby, while
+    /// the tank waits on a friendly base. While the tank drives, the lower
+    /// `treeStockTarget` counts.
     var treeReserve: Int32 { 20 }
     /// The trees for one pillbox.
     var pillTrees: Int32 { 4 }
@@ -78,7 +80,7 @@ extension BaseCollectorBrain {
         }) {
             NSLog("[Brain] Builder: repair pillbox at (%d, %d) on the way", damaged.pos.x, damaged.pos.y)
             send(.BUILDERPILL, to: damaged.pos, cmd: cmd)
-        } else if gameState.tanktrees < treeReserve, gameState.tankhasboat == 0, isDrivingState,
+        } else if gameState.tanktrees < treeStockTarget, gameState.tankhasboat == 0, isDrivingState,
                   let forest = world.nearestForest(to: tankTile, within: Int(passingTreeReach.rounded(.up))),
                   distance(forest.vec2f, gameState.tankposition) <= passingTreeReach,
                   !failedRoads.contains(forest), builderIsSafe(at: forest) {
@@ -95,7 +97,7 @@ extension BaseCollectorBrain {
         case .navigatingToBase, .exploring, .retreatingToRefuel, .scanning:
             return true
         case .attackingBase, .refueling, .escaping, .attackingPill, .fightingTank, .buildingBoat, .angeringPill,
-             .fetchingBuilder:
+             .fetchingBuilder, .gettingTrees:
             return false
         }
     }

@@ -48,6 +48,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
+| `BaseCollectorBrain+Trees.swift` | Goes to forest for the trees that a goal needs, and keeps a moderate stock of trees. |
 | `BaseCollectorBrain+Forts.swift` | Chooses the fort, takes pillboxes to it, and makes friendly pillboxes fire fast when an enemy tank comes near. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
 | `BaseCollectorBrain+Boats.swift` | Builds a boat on a river, to reach other islands. |
@@ -68,6 +69,7 @@ Its states are:
 | `buildingBoat` | Drive next to a river that reaches the sea, and build a boat on it. |
 | `angeringPill` | Shoot a friendly pillbox about 3 times when an enemy tank is in its range, so that it fires fast at the enemy. |
 | `fetchingBuilder` | Drive to the builder when it has been out of the tank for 30 seconds, because a river or a wall can stop its way back. |
+| `gettingTrees` | Drive to the nearest safe forest tile, stop next to it, and send the builder for trees until the tank has the trees that a goal needs. The state ends after 40 seconds. |
 
 A fight starts in any state when an enemy tank with a clear shot comes near,
 except during a retreat, an escape or the fire of a pillbox. In any state the
@@ -112,16 +114,21 @@ The order of goals is:
 2. With opponents, take carried pillboxes to the fort.
 3. Capture neutral bases.
 4. With opponents, attack a pillbox near the fort, for the fort.
-5. Capture hostile bases that no live hostile pillbox covers.
-6. Pick up dead pillboxes, and build a boat for a base on another island.
-7. Attack a pillbox of an enemy player that guards a hostile base, so that
+5. With a carried pillbox to put down and fewer than 4 trees, get trees
+   (not before a neutral base).
+6. Capture hostile bases that no live hostile pillbox covers.
+7. Pick up dead pillboxes, and build a boat for a base on another island.
+   A boat needs 20 trees, so the tank gets them first.
+8. Attack a pillbox of an enemy player that guards a hostile base, so that
    the base opens.
-8. With 5 shells or fewer, refuel before anything else: every target but a
+9. With 5 shells or fewer, refuel before anything else: every target but a
    neutral base needs shells.
-9. Explore while there are bases or pillboxes that the player has not seen.
-10. Attack live pillboxes, and park.
+10. Explore while there are bases or pillboxes that the player has not seen.
+11. Attack live pillboxes, and park. A pillbox attack that needs walls or
+    a blocker pillbox gets the trees first.
 
-When the brain parks, it refuels on a safe base, or it leaves the range of
+When the brain parks, it first gets trees if it has fewer than 12 (only in
+a game without opponents). Then it refuels on a safe base, or it leaves the range of
 hostile pillboxes, or it brakes. Without a safe base and without shells, it
 refuels on a friendly base that only one calm pillbox covers: the pillbox
 takes 5 armour each 100 ticks, and the base gives 5 armour each 46 ticks.
@@ -188,10 +195,34 @@ jobs that it can:
    saves 1.4 seconds for each crossing, and a bridge also keeps the river
    from taking shells and mines. The builder keeps 6 trees for a pillbox.
 
-While the tank drives on foot with fewer than 20 trees, the builder gets
-trees from forest within 3 tiles. In a tournament game the tank spawns
-without trees, so most trees come from these. The builder does not work in
-the range of hostile pillboxes or within 10 tiles of an enemy tank.
+While the tank drives on foot with fewer than 12 trees (the stock target),
+the builder gets trees from forest within 3 tiles. A full stock of 40 is a
+waste, because trees grow back slowly. 12 trees cover the next take or two:
+a blocker pillbox takes 4 trees, a wall 2, and a placed pillbox 4. In a
+tournament game the tank spawns without trees, so most trees come from
+these. The builder does not work in the range of hostile pillboxes or within
+10 tiles of an enemy tank.
+
+In a game without opponents, the path search also prefers the tiles within 2
+tiles of forest while the tank has fewer than 12 trees and drives to explore,
+to attack a pillbox or to a hostile base. A race for a base, a retreat, an
+escape and a fight keep the plain paths. With opponents, duels showed that
+the detours cost more than the trees give.
+
+### Trees for a goal
+
+A goal that needs trees that the tank does not have starts a trip for trees
+(`gettingTrees`): a wall or a blocker pillbox for a pillbox take (2 trees,
+or 4 with a carried pillbox), a pillbox placement (4) and a boat (20). The
+tank drives to the nearest forest tile within 20 tiles that no hostile
+pillbox covers, with no enemy tank within 10 tiles and a path of low cost. It
+stops within 1.8 tiles of the tile and sends the builder for trees. The trip
+ends when the tank has the trees that the goal needs and at least 12, after
+40 seconds, or when a hostile pillbox covers the tank. A trip that ends
+without the trees that the goal needs blocks new trips for 30 seconds, and
+the goal then goes on as before, for example with an abandoned attack. After
+a trip for a take, the brain goes back to the attack. After the other trips
+it chooses its goal again.
 
 ### Forts
 

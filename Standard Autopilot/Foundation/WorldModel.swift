@@ -710,6 +710,38 @@ class WorldModel {
         return best
     }
 
+    /// Returns the forest tiles within `radius` tiles of `pos`, nearest first.
+    /// The builder gets trees from forest.
+    func forestTiles(near pos: TilePos, within radius: Int) -> [TilePos] {
+        var found: [TilePos] = []
+        for dy in -radius...radius {
+            for dx in -radius...radius {
+                let spot = TilePos(x: pos.x + dx, y: pos.y + dy)
+                if tile(at: spot) == .forestTile, spot.floatDistance(to: pos) <= Float(radius) {
+                    found.append(spot)
+                }
+            }
+        }
+        return found.sorted { $0.floatDistance(to: pos) < $1.floatDistance(to: pos) }
+    }
+
+    /// Returns a map of the tiles within `radius` tiles of a forest tile, in
+    /// the order of `y * kWorldWidth + x`. A path through such a tile lets
+    /// the builder get trees.
+    func nearForestMap(radius: Int) -> [Bool] {
+        var near = [Bool](repeating: false, count: kWorldWidth * kWorldHeight)
+        for y in 0..<kWorldHeight {
+            for x in 0..<kWorldWidth where tile(at: TilePos(x: x, y: y)) == .forestTile {
+                for ny in max(0, y - radius)...min(kWorldHeight - 1, y + radius) {
+                    for nx in max(0, x - radius)...min(kWorldWidth - 1, x + radius) {
+                        near[ny * kWorldWidth + nx] = true
+                    }
+                }
+            }
+        }
+        return near
+    }
+
     /// Returns the seconds that the tank saves each time it crosses `pos` on
     /// foot after the builder works on the tile with `BUILDERROAD`, or nil
     /// when the builder cannot build a road there. On forest the builder gets

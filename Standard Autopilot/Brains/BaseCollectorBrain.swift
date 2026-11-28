@@ -34,6 +34,7 @@ enum BrainState {
     case buildingBoat          // Building a boat on a river, to reach other islands
     case angeringPill          // Shooting a friendly pillbox so that it fires fast at an enemy tank
     case fetchingBuilder       // Driving to the builder, which cannot walk back to the tank
+    case gettingTrees          // Driving to forest and sending the builder for trees that a goal needs
 }
 
 /// The stocks of the tank on this step, for the decisions that do not get the
@@ -330,6 +331,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleAngeringPill(cmd: cmd, gameState: gameState, tankTile: tankTile)
         case .fetchingBuilder:
             handleFetchingBuilder(cmd: cmd, gameState: gameState, tankTile: tankTile)
+        case .gettingTrees:
+            handleGettingTrees(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
         // Fire at an enemy tank in the line of fire, in any state.
@@ -374,6 +377,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var builderJob: BuilderJob?
     /// The tiles where the builder could not put a pillbox down.
     var failedPlacements: Set<TilePos> = []
+    /// The trip for trees in progress, if any.
+    var treeTrip: TreeTrip?
+    /// The step count before which the brain does not start a trip for trees.
+    var treeTripBlockedUntil = 0
+    /// The tiles within `treeDetourRadius` of forest, and the step count at
+    /// which the brain made the map. Nil before the first map.
+    var nearForest: [Bool]?
+    var nearForestTick = 0
     /// The tiles where the builder could not build a road or get trees.
     var failedRoads: Set<TilePos> = []
     /// How often the tank drove onto each tile on foot in this game.
@@ -414,6 +425,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         switch state {
         case .navigatingToBase, .retreatingToRefuel, .exploring, .escaping, .fetchingBuilder:
             return true
+        case .gettingTrees:
+            // The tank waits next to the forest while the builder works.
+            return treeTrip.map { distance($0.forest.vec2f, lastTankPosition) > treeTripStopDistance } ?? false
         case .buildingBoat:
             return boatSite.map { tilePosFromVec2f(lastTankPosition) != $0.stand } ?? false
         case .attackingPill:
@@ -445,6 +459,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return angryPill.flatMap { world.pill(number: $0.pill)?.pos }
         case .fetchingBuilder:
             return tilePosFromVec2f(lastBuilderPosition)
+        case .gettingTrees:
+            return treeTrip?.forest
         case .scanning:
             return nil
         }
@@ -479,6 +495,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // A pillbox near the fort, for the fort.
             NSLog("[Brain] Pillbox %d for the fort", pill.number)
             startPillAttack(pill)
+        } else if target?.ownership != .neutral, startTreeTripForPlacement(gameState: gameState, tankTile: tankTile) {
+            // The builder needs trees to put the carried pillbox down.
         } else if let target = target {
             targetBase = target
             NSLog("[Brain] Target: %@ base at (%d, %d)", "\(target.ownership)", target.pos.x, target.pos.y)
@@ -488,11 +506,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // A dead pillbox only needs the tank to drive over it.
             startPillAttack(pill)
         } else if world.neutralBases.contains(where: { unreachableTargets[$0.pos] != nil }),
-                  needsBoat(gameState: gameState, tankTile: tankTile),
-                  let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites) {
+                  needsBoat(gameState: gameState, tankTile: tankTile, ignoringTrees: true),
+                  let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites),
+                  startBuildingBoatOrGetTrees(at: site, gameState: gameState, tankTile: tankTile) {
             // A neutral base that the tank cannot reach on foot may be on
             // another island.
-            startBuildingBoat(at: site)
         } else if let pill = siegePillTarget(tankTile: tankTile, gameState: gameState) {
             // Every hostile base has a pillbox in range: take one of those
             // pillboxes, so that a base opens.
@@ -508,9 +526,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // has not seen, before the long fights with live pillboxes. After
             // a round on foot, other islands need a boat.
             explorationExhaustedTick = nil
-            if exploreByBoat, needsBoat(gameState: gameState, tankTile: tankTile),
-               let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites) {
-                startBuildingBoat(at: site)
+            if exploreByBoat, needsBoat(gameState: gameState, tankTile: tankTile, ignoringTrees: true),
+               let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites),
+               startBuildingBoatOrGetTrees(at: site, gameState: gameState, tankTile: tankTile) {
+                // The boat or the trees for it come first.
             } else {
                 transitionToExploring(tankTile: tankTile)
             }
@@ -533,6 +552,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Waits safely when the brain has nothing to do: it refuels on a friendly
     /// base that no pillbox covers, or leaves pillbox range, or stops.
     func park(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        // A tank with nothing to do gets the trees that its next goals need.
+        if startTreeTripForStock(gameState: gameState, tankTile: tankTile) {
+            return
+        }
         if let base = refuelBaseCandidate(near: tankTile) {
             refuelBase = base
             if tankTile == base.pos {
@@ -957,6 +980,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         pillAttack = nil
         fightPlayer = nil
         angryPill = nil
+        treeTrip = nil
         exploreFailCount = 0
         // Keep failedExploreChunks: a place that the tank could not reach
         // stays so after a respawn.
@@ -1038,6 +1062,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     @discardableResult
     func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false, allowBoats: Bool = true) -> Bool {
         replanCounter = 0
+        updateTreeDetour()
         currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && stocks.shells >= wallBreakMinShells,
                                           allowBoats: allowBoats)
         steering.resetPathProgress()
