@@ -35,6 +35,50 @@
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the brain, and
 [PROGRESS.md](PROGRESS.md) gives the results and the open problems.
 
+## Parked work (2026-11-29)
+
+The brain work paused on 2026-11-29. Do these steps before the list under
+Next.
+
+1. **Fight arena and a tuned classical fighter.** The branch
+   `claude/fight-arena-wip` holds work that nobody has checked: an arena for
+   short one-on-one fights, a CMA-ES tuner in plain Python, and the fight
+   code split into a controller. The tuned values scored about 0.90 against
+   the current fighter in the arena. Review and build the work, check the
+   gain in full-game duels, and then move it to the brain branch. The commit
+   message on that branch has the details.
+2. **A learned fighter.** Train a small network for tank fights in the
+   arena with evolution strategies in plain Python, and run its forward
+   pass in Swift. Install PyTorch only for gradient methods, such as a
+   network that copies recorded moves.
+3. **Straighter steering.** In games against a person, the tank does not
+   drive quite straight. Measure the wobble before a change.
+4. **Shots at enemy builders.** See item 6 under Next.
+5. **Cover cleared by pillboxes.** When no firing spot can see a pillbox,
+   stand behind the cover on the line of fire of an enemy or neutral
+   pillbox, in its range and out of forest. Its shells clear the cover and
+   save the tank's own shells: one shell turns forest into grass, and a
+   wall takes 5 shells. An angry pillbox clears faster. Each hit halves its
+   interval to at least 6 ticks, and it cools by 1 tick each 32 ticks. A
+   calm pillbox (100 ticks) clears a wall in about 10 s, and after 3 hits
+   (about 12 ticks) in about 1.2 s. Use the heat model of the brain to
+   predict the time. When the cover is gone, the angry pillbox also hits
+   the tank fast, so move or attack at once.
+6. **Forest cuts for firing spots.** The builder cuts forest (4 trees a
+   tile) to open a firing spot.
+7. **Pillboxes on water.** Never attack from a boat: any hit sets the boat
+   to 0, and a tank without a boat crawls on river and drowns at sea. Build
+   a bridge (road on river, 2 trees a tile, not on sea) on the line of fire,
+   2 to 3 tiles wide. A hit knocks the tank back 0.5 to 1 tile, away from
+   the pillbox, so a bridge on that line keeps the tank on it. The bridge
+   must reach a firing spot within about 7 tiles of the pillbox. At a width
+   of 3 tiles, it costs about 6 trees for each tile of length.
+8. **Friendly pillboxes on Training Barrage.** The robots graze the
+   pillboxes that protect their own bases and destroy them.
+9. **Open checks.** The scenario `everard-duel` with seed 4 sometimes has 6
+   deaths, over its limit of 5. The fix of the explore loop has no test in
+   a game against a person yet.
+
 ## Next
 
 1. **Learn from games against people.** Read the recordings of robot
