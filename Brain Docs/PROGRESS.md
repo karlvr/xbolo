@@ -270,6 +270,20 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   between walls or in front of a base, closes its tile to paths for 10
   seconds, so that the path goes around it. Before, two tanks could push
   against each other for minutes.
+- **Base capture.** The brain estimates the armour of each hostile base
+  (`HostileBaseArmour.swift`): 0 after a player takes the base from another
+  player, 90 after a player takes it from neutral or when the brain sees it
+  first, plus the refill, minus 5 for each shell that the tank fires at it.
+  The tank drives onto a base with an estimate below 10, and also after 6
+  hits, because the estimate can be too high. When the base obstructs the
+  tank for 0.4 seconds, the tank shoots again. A base with an estimate below
+  10 needs no shells, so the tank does not leave it for shells, and after a
+  refuel the base choice prefers a weakened base. Before, a tank that shot a
+  base down left it for shells and captured it only when it got stuck.
+  Against the brain before: +0.90 ± 0.15 bases held in 256 tournament
+  duels, +1.10 ± 0.13 in 256 open duels, and +0.47 ± 0.13 as the first of
+  four players in 128 tournament games. Deaths rose by 5% in duels and by
+  23% in four-player games.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.

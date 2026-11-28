@@ -46,6 +46,16 @@ struct TankStocks {
     var pills: Int32 = 0
 }
 
+/// An attempt to drive onto a hostile base. A base with 10 armour or more
+/// stops the tank, so the attempt ends when the base obstructs the tank for
+/// `captureObstructedLimit` ticks or the time limit passes.
+struct CaptureTry {
+    let base: Int
+    let startTick: Int32
+    /// The tick at which the base started to obstruct the tank, or nil.
+    var obstructedSince: Int32?
+}
+
 // MARK: - Base Collector Brain
 
 /// A robot brain that captures bases, explores the map, attacks and captures
@@ -70,6 +80,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         didSet {
             if state != oldValue {
                 NSLog("[Brain] %@ → %@", "\(oldValue)", "\(state)")
+                // An attempt to drive onto a base ends with the attack.
+                captureTry = nil
             }
         }
     }
@@ -83,6 +95,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var debugPath: (version: Int, waypoints: [[Int]])?
     var refuelBase: BaseInfo?
     var tickCount = 0
+    /// The game tick of the last game state.
+    var gameTick: Int32 = 0
     var replanCounter = 0
     var pathFailCount = 0
     var lastTankTile = TilePos(x: -1, y: -1)
@@ -145,6 +159,28 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// nearest friendly base. A base refills slowly, so an empty base stays
     /// nearly empty for a long time.
     var baseArmour: [Int: Int32] = [:]
+    /// The estimated armour of each hostile base, from the owner changes, the
+    /// refill and the hits that the player sees.
+    var hostileArmour = BaseArmourEstimates()
+    /// The attempt to drive onto the hostile base that the brain attacks, or
+    /// nil while the tank shoots it.
+    var captureTry: CaptureTry?
+    /// The number of the hostile base that the brain aimed to fire at on the
+    /// last step, or nil.
+    var firedAtBase: Int?
+    /// The hits on a hostile base after which the tank tries to drive onto
+    /// it, also when the estimate is 10 armour or more, because the estimate
+    /// can be too high.
+    let speculativeCaptureHits = 6
+    /// The distance in tiles from the centre of a base within which a tank
+    /// that drives onto it can be stopped by the base.
+    let captureStopDistance: Float = 1.6
+    /// The ticks of obstruction after which a tank has failed to drive onto a
+    /// base (0.4 seconds).
+    let captureObstructedLimit: Int32 = 20
+    /// The ticks after which an attempt to drive onto a base has failed (5
+    /// seconds).
+    let captureTimeLimit: Int32 = 250
     /// The armour above the retreat level with which the tank leaves an
     /// empty base when there is no other.
     let emptyBaseLeaveMargin: Int32 = 5
@@ -209,6 +245,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         // Update world model
         world.update(from: gameState)
+        gameTick = gameState.tick
+        hostileArmour.update(from: gameState, firedAt: firedAtBase)
+        firedAtBase = nil
         threatWatch.update(world: world, tank: gameState.tankposition, step: tickCount)
         posture = Posture.choose(hasOpponents: world.hasOpponents, threats: threatWatch, at: tickCount)
         world.risk = posture.risk
@@ -735,12 +774,19 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         let distToTarget = distance(gameState.tankposition, target.pos.vec2f)
 
-        // Stop within firing range. A tank cannot drive backwards, so a tank
-        // nearer than that stays and fires: a hostile base stops the shell
-        // even when the tank is next to it.
-        let idealRange: Float = 4.0
-        if distToTarget > idealRange + 1.5 {
-            // Too far, move closer
+        // A base with less than 10 armour does not stop the tank: drive onto
+        // it to capture it. The estimate can be wrong, so the tank also tries
+        // after some hits, and shoots again when the base stops it.
+        let estimate = hostileArmour.armour(of: target.number, at: gameState.tick) ?? BaseArmourEstimates.maxArmour
+        let weakened = estimate < BaseArmourEstimates.blockingArmour
+        let driveOn = weakened || hostileArmour.hitsSinceTry(of: target.number) >= speculativeCaptureHits
+            || captureTry?.base == target.number
+        if driveOn && driveOntoBase(target, cmd: cmd, gameState: gameState) {
+            // The tank drives onto the base and shoots it on the way.
+        } else if distToTarget > 4.0 + 1.5 {
+            // Stop within firing range. A tank cannot drive backwards, so a
+            // tank nearer than that stays and fires: a hostile base stops
+            // the shell even when the tank is next to it.
             let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState)
             applySteeringToCmd(steer, cmd: cmd)
         } else {
@@ -767,11 +813,49 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         cmd.gunup = aimResult.gunup
         cmd.gundown = aimResult.gundown
         cmd.fire = aimResult.fire
+        if aimResult.fire {
+            firedAtBase = target.number
+        }
 
-        // Check if we need to retreat for ammo
-        if gameState.tankshells <= Int32(kLowShellsThreshold) {
+        // Retreat for shells, unless the shells that are left can bring the
+        // base below 10 armour: a capture needs no shells.
+        let shells = gameState.tankshells
+        if shells <= Int32(kLowShellsThreshold)
+            && estimate - BaseArmourEstimates.hitDamage * Float(shells) >= BaseArmourEstimates.blockingArmour {
+            NSLog("[Brain] Out of shells at a base with about %.0f armour — refuelling", estimate)
             transitionToRetreat(tankTile: tankTile)
         }
+    }
+
+    /// Steers the tank onto the hostile base `target` and returns true. When
+    /// the base stops the tank or the attempt takes too long, it records that
+    /// the base has at least 10 armour and returns false.
+    func driveOntoBase(_ target: BaseInfo, cmd: GSRobotCommandState, gameState: GSRobotGameState) -> Bool {
+        if captureTry?.base != target.number {
+            captureTry = nil
+        }
+        var attempt = captureTry ?? CaptureTry(base: target.number, startTick: gameState.tick)
+        if captureTry == nil {
+            NSLog("[Brain] Driving onto the base at (%d, %d) at tick %d, about %.0f armour",
+                  target.pos.x, target.pos.y, gameState.tick, hostileArmour.armour(of: target.number, at: gameState.tick) ?? -1)
+        }
+        let near = distance(gameState.tankposition, target.pos.vec2f) < captureStopDistance
+        if near && gameState.tankobstructed {
+            attempt.obstructedSince = attempt.obstructedSince ?? gameState.tick
+        } else {
+            attempt.obstructedSince = nil
+        }
+        let stopped = attempt.obstructedSince.map { gameState.tick &- $0 >= captureObstructedLimit } ?? false
+        if stopped || gameState.tick &- attempt.startTick >= captureTimeLimit {
+            NSLog("[Brain] The base at (%d, %d) stops the tank at tick %d — it has 10 armour or more", target.pos.x, target.pos.y, gameState.tick)
+            hostileArmour.noteBlocked(target.number, at: gameState.tick)
+            captureTry = nil
+            return false
+        }
+        captureTry = attempt
+        let steer = steering.steerToward(target: target.pos.vec2f, gameState: gameState)
+        applySteeringToCmd(steer, cmd: cmd)
+        return true
     }
 
     func handleRetreating(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
@@ -980,6 +1064,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         exploreTarget = nil
         escapeTarget = nil
         pillAttack = nil
+        captureTry = nil
         fightPlayer = nil
         angryPill = nil
         treeTrip = nil
@@ -1044,9 +1129,20 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // those pillboxes first.
         // A hostile base takes shells, so without them the brain does other
         // things until it can refuel.
-        if stocks.shells > Int32(kLowShellsThreshold),
-           let best = world.hostileBases.filter({ isReachable($0) && world.pillsInRange($0.pos).isEmpty })
-            .min(by: { cost($0) < cost($1) }) {
+        // A weakened base is an unfinished target: its capture needs no
+        // shells, and each armour point that is left adds half a tile to its
+        // cost.
+        func armour(_ base: BaseInfo) -> Float {
+            return hostileArmour.armour(of: base.number, at: gameTick) ?? BaseArmourEstimates.maxArmour
+        }
+        func hostileCost(_ base: BaseInfo) -> Float {
+            return cost(base) + 0.5 * armour(base)
+        }
+        let canShoot = stocks.shells > Int32(kLowShellsThreshold)
+        if let best = world.hostileBases.filter({ base in
+            isReachable(base) && world.pillsInRange(base.pos).isEmpty
+                && (canShoot || armour(base) < BaseArmourEstimates.blockingArmour)
+        }).min(by: { hostileCost($0) < hostileCost($1) }) {
             return best
         }
 

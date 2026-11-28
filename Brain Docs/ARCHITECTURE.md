@@ -35,6 +35,7 @@ The brain has two layers:
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
 | `ThreatWatch.swift` | Keeps the steps of the last enemy tank within 30 tiles and the last loss of a friendly base. |
+| `HostileBaseArmour.swift` | Estimates the armour of each hostile base from its owner changes, the refill and the shells that the tank fires at it. |
 | `Posture.swift` | Chooses the strategy (quick expansion or attrition) and the care (careful or fast) from the threats. |
 
 ### Base Collector brain
@@ -59,7 +60,7 @@ Its states are:
 |---|---|
 | `scanning` | Choose a target base. The cost of a base is its distance plus a cost for each hostile pillbox that covers it. |
 | `navigatingToBase` | Follow the path to the target base. |
-| `attackingBase` | Shoot a hostile base until the brain can capture it. |
+| `attackingBase` | Shoot a hostile base until its estimated armour is below 10, then drive onto it. When the base stops the tank, shoot again. |
 | `retreatingToRefuel` | Go to the nearest safe friendly base when the armour is low, or when the shells run out during an attack on a base. |
 | `refueling` | Stay on a friendly base until the stocks are full. |
 | `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
