@@ -432,6 +432,10 @@ targets:
     settings:
       base:
         CLANG_ENABLE_OBJC_ARC: YES
+        # The entitlements turn off library validation, so that the hardened
+        # tool can load a robot bundle that another developer signs. This
+        # applies to every library that the tool loads.
+        CODE_SIGN_ENTITLEMENTS: Brain Client/XBoloBrain.entitlements
         # BoloKit renames its Shell struct when the engine headers define one.
         GCC_PREPROCESSOR_DEFINITIONS:
           - INTERNAL_GSROBOT_INCLUDE
