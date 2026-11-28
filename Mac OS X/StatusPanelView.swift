@@ -221,6 +221,15 @@ private struct PixelBar: View {
 struct BuilderStatusSwiftUIView: View {
     let state: GSBuilderStatusViewState
     let direction: CGFloat
+    @Environment(\.displayScale) private var displayScale
+
+    /// The side of the builder art, in Mac Bolo pixels.
+    private static let artSide = 33
+    /// The side of the disc of a dead builder, in Mac Bolo pixels.
+    private static let deadDiscSide = 31
+    /// The square of the radius of that disc, in Mac Bolo pixels from the
+    /// middle pixel. With it, the disc has the same pixels as in Mac Bolo.
+    private static let deadDiscRadiusSquared = 234
 
     var body: some View {
         Canvas { context, size in
@@ -245,9 +254,8 @@ struct BuilderStatusSwiftUIView: View {
                 context.fill(transformed, with: .color(.white))
 
             case .dead:
-                let oval = Path(ellipseIn: CGRect(x: 2, y: 2, width: size.width - 4, height: size.height - 4))
-                context.fill(oval, with: .color(.gray.opacity(0.5)))
-                context.stroke(oval, with: .color(.gray), lineWidth: lineWidth * 2 / 3)
+                context.fill(Self.deadBuilderPath(in: size, displayScale: displayScale),
+                             with: .color(.white), style: FillStyle(antialiased: false))
 
             case .ready:
                 break
@@ -256,5 +264,31 @@ struct BuilderStatusSwiftUIView: View {
                 break
             }
         }
+    }
+
+    /// Returns the white pixels of a dead builder, at the size of the view:
+    /// a disc with a checkerboard of single pixels, as Mac Bolo draws it. The
+    /// black pixels of the checkerboard are the black of the panel.
+    private static func deadBuilderPath(in size: CGSize, displayScale: CGFloat) -> Path {
+        // One Mac Bolo pixel, in whole screen pixels, so that the
+        // checkerboard stays sharp.
+        let scale = max(displayScale, 1)
+        let pixel = max(1, (size.width / CGFloat(artSide) * scale).rounded(.down)) / scale
+        let discSide = CGFloat(deadDiscSide) * pixel
+        let origin = CGPoint(x: ((size.width - discSide) / 2 * scale).rounded() / scale,
+                             y: ((size.height - discSide) / 2 * scale).rounded() / scale)
+        let middle = deadDiscSide / 2
+
+        var path = Path()
+        for y in 0..<deadDiscSide {
+            for x in 0..<deadDiscSide where (x + y) % 2 == 0 {
+                let dx = x - middle, dy = y - middle
+                if dx * dx + dy * dy <= deadDiscRadiusSquared {
+                    path.addRect(CGRect(x: origin.x + CGFloat(x) * pixel, y: origin.y + CGFloat(y) * pixel,
+                                        width: pixel, height: pixel))
+                }
+            }
+        }
+        return path
     }
 }
