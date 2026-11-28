@@ -861,6 +861,26 @@ class WorldModel {
         return best
     }
 
+    /// Returns the deep forest tile nearest to `pos` within `radius` tiles that
+    /// a tank can drive to, and that is at least `clearance` tiles from every
+    /// position in `avoiding`, or nil. A tank in deep forest is hidden from
+    /// other players that are more than 3 tiles away.
+    func nearestHidingTile(to pos: TilePos, within radius: Int, clearance: Float, avoiding: [Vec2f]) -> TilePos? {
+        var best: TilePos?
+        var bestDistance = Float.greatestFiniteMagnitude
+        for dy in -radius...radius {
+            for dx in -radius...radius {
+                let spot = TilePos(x: pos.x + dx, y: pos.y + dy)
+                let d = spot.floatDistance(to: pos)
+                guard d < bestDistance, d <= Float(radius), isDeepForest(at: spot), movementCost(at: spot) != nil,
+                      !avoiding.contains(where: { distance($0, spot.vec2f) < clearance }) else { continue }
+                best = spot
+                bestDistance = d
+            }
+        }
+        return best
+    }
+
     /// Returns the forest tiles within `radius` tiles of `pos`, nearest first.
     /// The builder gets trees from forest.
     func forestTiles(near pos: TilePos, within radius: Int) -> [TilePos] {

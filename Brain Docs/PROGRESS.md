@@ -487,6 +487,98 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   that cuts forest on a firing spot (the ring of the pillboxes of Everard
   Island has none), a boat or a bridge for a pillbox in water, and the angry
   pillbox that clears a wall fast.
+- **Retreat, fight and flight against an enemy tank.** In a tournament game
+  of 47 minutes against a person, each robot died 14 times, and 11 of the 14
+  deaths of one robot came during a retreat or on a base, with 0 to 10
+  armour and the tank of the person 2 to 8 tiles away. The retreat at 10
+  armour was tuned in robot duels, where the enemy chases less. In 256
+  tournament duels of the earlier brain (HEAD 1b2c61a, robot against robot),
+  67% of the deaths came in the state `retreatingToRefuel` (397 of 596 for
+  each robot), 21% in `refueling`, and 3% in `fightingTank`. The brain now:
+  (1) keeps the armour of each enemy tank from the hits of its own shells
+  (`EnemyWatch.swift`: 40 for a new tank, 5 less for each hit, and a tank
+  out of sight for 6 seconds counts as new); (2) raises the retreat armour
+  when an enemy tank within 8 tiles comes towards the tank at 0.3 tiles a
+  second or more and is stronger (`FightOrFlight.swift`): to the armour of
+  the hits that the way to the base costs (0.25 hits for each second, a
+  robot hits about 0.14 and a person more), one hit more, and at most 20,
+  and it keeps 10 or 15 with no such enemy; (3) fights when it can take as
+  many hits as the enemy and has 2 shells for each hit that the enemy can
+  take, also during a retreat and with less than 20 armour, and also when it
+  has the shells and a clear shot and the way to the base costs as many
+  hits as it has left; (4) adds a cost to the choice of the refuel base and
+  to the path of a retreat for tiles near enemy tanks; (5) hides in deep
+  forest within 7 tiles, for at most 10 seconds, when an enemy tank hunts
+  the tank and the base is more than 12 tiles away
+  (`BaseCollectorBrain+Hiding.swift`); (6) fires from a base at an enemy
+  tank for 3 seconds after a hit; (7) keeps 5 more armour in a pillbox
+  sortie for the way home, and drives back in only when its armour covers
+  the hits of the drive, which depend on the fire interval of the pillbox
+  from the pillbox heat, and of the way out.
+  Measured against HEAD 1b2c61a on the same seeds, both directions
+  (difference per game of the bases held, ± the standard error; deaths of
+  the new robot against the old one): tournament duels, 128 seeds each of
+  the seeds 101 to 228 and 229 to 356: -0.23 ± 0.14 and -0.02 ± 0.14 (522
+  against 624 deaths, and 571 against 670); open duels: -0.23 ± 0.12 and
+  -0.09 ± 0.11 (653 against 736, and 691 against 760); four-player games,
+  64 seeds: -0.14 ± 0.10 (214 against 250); 30-minute tournament duels in
+  `everard-pills`, 64 seeds: -0.40 ± 0.26 (885 against 947), with 1.00
+  against 1.47 pillboxes captured by the first player; 16 games of 30 minutes
+  with 3 players and the same brain in each seat: bases held 3.86 against
+  3.79 and 3.94 against 4.12 at the end, 516 deaths against 521 in all
+  seats, 0.81 against 0.69 pillboxes captured; alone on Everard Island for 60
+  minutes, 24 games each: deaths 79 and 80 (tournament and open, before: 101
+  and 114), all bases after 4.7 and 4.5 minutes (as before), pillboxes held
+  at 30 and 60 minutes 7.5 and 15 in a tournament game (before 9 and 15) and
+  8 and 15 in an open game (9 and 15), and the 4 take times as before; 43 of
+  43 scenarios pass. Deaths in the 256 tournament duels of the seeds 101 to
+  228, new against old: retreating 254 against 456, refuelling 107 against 96,
+  attacking pillboxes 0 against 4, fighting 122 against 20, other 39 against
+  48, 4 against 5 with carried pillboxes. The hits that a tank takes during a
+  retreat fell from 7.9 to 6.3 for each duel (open: 7.8 to 5.5). In the
+  duels, the first player of the new brain took 0.20 against 0.21 pillboxes
+  (tournament) and 0.30 against 0.24 (open). In the 30-minute duels, deaths
+  while attacking pillboxes were 4 against 16.
+  What this shows. The deaths during a retreat halve, and the deaths in
+  fights rise by about as much, so the total falls by 10% to 15% in duels
+  and 14% in four-player games. The deaths on a base do not fall: in 11 of
+  the 14 deaths on a base that the traces of 48 tournament duels show, the
+  enemy tank stood within 1.4 tiles of the tank, and in 9 the tank had 2
+  shells or fewer, so it could not fire back (in a tournament game the shells come from bases
+  only). The bases held fall by about 0.1 to 0.2 in duels: the tank
+  starts 1 retreat in 4 more often (2226 against 1781 retreats in 256 open duels),
+  and it spends about 3% more of the game on a base and 2% more on the way
+  to one. The 30-minute games with 3 players show no
+  loss, but their error is about 0.35 bases. A retreat at a higher armour is a
+  trade: it costs bases in duels, where the enemy robot chases little, and it
+  is meant for a person who chases.
+  What failed on the way, as bases held over 128 tournament duels of the seeds
+  101 to 228 (before the final constants): the first version (0.5 hits for each
+  second, at most 30 armour, enemy tanks within 11 tiles): -0.23 ± 0.13,
+  -0.38 ± 0.13 without the fights (the raise of the retreat armour alone
+  costs time and saves 5% of the deaths), and -0.01 ± 0.14 without the raise, with
+  543 against 641 deaths; fights with no limit on the shells (a tank on a
+  base that fires at each enemy tank in sight) burned the shells that a base
+  refills slowly, and 16 games of 30 minutes with 3 players spent 27.5% of
+  the time in `refueling` against 17% and held 3.74 against 3.79 bases, so the
+  tank fires from the base only after a hit; without the fights that start
+  because the way to the base costs too much, deaths fell to 493 against 583
+  and the bases to -0.28 ± 0.14 (-0.33 ± 0.12 in open duels), so these fights
+  stay; hiding in forest made no difference (-0.06 with and without it, in
+  256 duels; it hid 82 times in 256 duels), and the paths and the choice of
+  base with a cost for enemy tanks made no difference either (-0.17 against
+  -0.23). A retreat that ends a sortie with nothing left dies on the first
+  hit of the way home: with a reserve of 5, 10 and 15 armour for the way home,
+  24 games alone of 60 minutes gave 79, 60 and 25 deaths in a tournament game
+  (before 96) and 15, 10.5 and 3 pillboxes held at 60 minutes. A reserve of 5
+  keeps all of the pillboxes at 60 minutes, but in the 30-minute pillbox
+  duels it cut the captures by about 30% (1.00 against 1.47 per game).
+  Pillboxes protect bases, so the brain keeps no reserve (0). Measured with
+  0 against the brain before (HEAD 1b2c61a): -0.18 ± 0.14 bases held in 256
+  tournament duels (536 against 624 deaths), -0.35 ± 0.27 in 128 pillbox
+  duels (933 against 966 deaths, 71 against 68 friendly pillboxes at the
+  end), and alone on Everard Island 96 and 103 deaths with 15 pillboxes at
+  60 minutes.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.

@@ -88,6 +88,29 @@ class Pathfinder {
     /// The factor of the cost of a tile in `discountedTiles`.
     static let discountFactor: Float = 0.5
 
+    /// The positions of enemy tanks that the path keeps away from. A tank that
+    /// drives within `tankDangerRange` tiles of an enemy tank is in reach of its
+    /// gun and takes hits, so the cost of a tile grows towards the enemy.
+    var tankThreats: [Vec2f] = []
+    /// The distance in tiles within which an enemy tank adds to the cost of a
+    /// tile.
+    static let tankDangerRange: Float = 9
+    /// The danger of a tile next to an enemy tank, like the weight of a hot
+    /// pillbox for a damaged tank.
+    static let tankDangerWeight: Float = 8
+
+    /// Returns the danger of `pos` from the enemy tanks of `tankThreats`.
+    private func tankDanger(at pos: TilePos) -> Float {
+        var total: Float = 0
+        for threat in tankThreats {
+            let d = distance(pos.vec2f, threat)
+            if d < Self.tankDangerRange {
+                total += Self.tankDangerWeight * (1 - d / Self.tankDangerRange)
+            }
+        }
+        return total
+    }
+
     init(world: WorldModel) {
         self.world = world
     }
@@ -188,6 +211,7 @@ class Pathfinder {
                         baseCost *= Self.discountFactor
                     }
                     let dangerMult = 1.0 + world.dangerCost(at: neighbor, inBoat: nextInBoat)
+                        + (tankThreats.isEmpty ? 0 : tankDanger(at: neighbor))
                     let borderAdd = world.borderCost(at: neighbor, inBoat: nextInBoat)
 
                     // Penalty for stepping from water to land when on a boat.

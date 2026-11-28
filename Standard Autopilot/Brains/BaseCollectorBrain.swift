@@ -91,6 +91,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 NSLog("[Brain] %@ → %@", "\(oldValue)", "\(state)")
                 // An attempt to drive onto a base ends with the attack.
                 captureTry = nil
+                hidingSpot = nil
             }
         }
     }
@@ -252,6 +253,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         wasAlive = true
 
         replanCounter += 1
+        if gameState.tankarmor < lastArmour {
+            lastHitTick = gameState.tick
+        }
+        lastArmour = gameState.tankarmor
         stocks = TankStocks(shells: gameState.tankshells, trees: gameState.tanktrees, pills: gameState.tankpillcount,
                             armour: gameState.tankarmor, mines: gameState.tankmines)
         lastBuilderPosition = gameState.builderposition
@@ -268,6 +273,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             NSLog("[Brain] A shell flew on past a hostile base at tick %d — it has less than 5 armour", gameState.tick)
         }
         firedAtBase = nil
+        for player in enemyWatch.update(gameState: gameState, enemies: world.enemyTanks) {
+            NSLog("[Brain] Hit the tank of player %d: about %.0f armour left", player,
+                  enemyWatch.armour(of: player, at: gameState.tick))
+        }
         threatWatch.update(world: world, tank: gameState.tankposition, step: tickCount)
         posture = Posture.choose(hasOpponents: world.hasOpponents, threats: threatWatch,
                                  carriedPills: Int(gameState.tankpillcount), at: tickCount)
@@ -343,7 +352,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // pillbox's fire, the attack ends the fight itself: a turn away costs
         // more armour.
         let underPillFire = state == .attackingPill && (pillAttack?.underFire ?? false)
-        if shouldRetreat(gameState: gameState) && state != .retreatingToRefuel && state != .refueling && !underPillFire {
+        fightOrFlight = makeFightOrFlight(gameState: gameState, tankTile: tankTile)
+        if shouldRetreat(gameState: gameState) && state != .retreatingToRefuel && state != .refueling && !underPillFire
+            && fightOrFlight.advice != .fight {
             transitionToRetreat(tankTile: tankTile)
         }
 
@@ -456,6 +467,18 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var traffic = TileTraffic()
     /// The times of the last threats from other players.
     var threatWatch = ThreatWatch()
+    /// The estimated armour of each enemy tank.
+    var enemyWatch = EnemyWatch()
+    /// The forest tile where the tank hides during a retreat, or nil.
+    var hidingSpot: HidingSpot?
+    /// The step count before which the tank does not hide.
+    var hidingBlockedUntil = 0
+    /// The game tick of the last fall of the tank's armour, and the armour on
+    /// the last step. A tank on a base gains armour, so a fall is a hit.
+    var lastHitTick: Int32 = -10000
+    var lastArmour: Int32 = 0
+    /// The weighing of a retreat against a fight, made on each step.
+    var fightOrFlight = FightOrFlight(armour: Float(kMaxArmor), shells: 0, threat: nil, baseTiles: nil, profileRetreatArmour: 0)
     /// The stance that the brain chose at the last step.
     var posture = Posture.alone
     /// The tiles of pillboxes that the brain could not attack, and the step
@@ -491,7 +514,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// refuel or in range of a base that it attacks.
     var isMovingState: Bool {
         switch state {
-        case .navigatingToBase, .retreatingToRefuel, .exploring, .escaping, .fetchingBuilder:
+        case .retreatingToRefuel:
+            // A tank that hides in forest waits on purpose.
+            return hidingSpot?.arrivedTick == nil
+        case .navigatingToBase, .exploring, .escaping, .fetchingBuilder:
             return true
         case .gettingTrees:
             // The tank waits next to the forest while the builder works.
@@ -954,6 +980,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         let distToBase = distance(gameState.tankposition, base.pos.vec2f)
 
+        if handleHiding(cmd: cmd, gameState: gameState, tankTile: tankTile) {
+            return
+        }
+
         // Check if we've arrived
         // A base refuels a tank on its tile.
         if tankTile == base.pos && gameState.tankspeed < 1.0 {
@@ -986,7 +1016,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Replan periodically (not every tick — A* is expensive). When no
         // path leads to this base, for example because an enemy tank blocks
         // it, refuel on another one.
-        if replanCounter >= replanInterval && !planPathToTarget(from: tankTile, to: base.pos),
+        if replanCounter >= replanInterval && !planPathToTarget(from: tankTile, to: base.pos, avoidingTanks: true),
            let other = rankedRefuelBases(near: tankTile, excluding: [base.number]).first?.base {
             NSLog("[Brain] No path to the base at (%d, %d) — refuelling at (%d, %d)",
                   base.pos.x, base.pos.y, other.pos.x, other.pos.y)
@@ -994,7 +1024,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // Plan to the other base now. When no path leads there either, the
             // next try waits for the replan interval, so that two blocked
             // bases do not cost a full search in each step.
-            planPathToTarget(from: tankTile, to: other.pos)
+            planPathToTarget(from: tankTile, to: other.pos, avoidingTanks: true)
             return
         }
 
@@ -1011,6 +1041,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     func handleRefueling(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         // Stay on the base - brake
         cmd.decelerate = true
+        defendBase(cmd: cmd, gameState: gameState)
 
         // Make sure we're on the base tile: a base refuels a tank on its
         // tile only.
@@ -1177,6 +1208,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         pillAttack = nil
         captureTry = nil
         fightPlayer = nil
+        hidingSpot = nil
         angryPill = nil
         treeTrip = nil
         boatNeededUntil = 0
@@ -1190,8 +1222,29 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Returns true when the tank needs to refuel and a friendly base exists
     /// to refuel on. Without such a base, the brain goes on and avoids danger.
     func shouldRetreat(gameState: GSRobotGameState) -> Bool {
-        return gameState.tankarmor <= Int32(world.risk.retreatArmour)
+        return Float(gameState.tankarmor) <= fightOrFlight.retreatArmour
             && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
+    }
+
+    /// Returns the weighing of a retreat against a fight for the enemy tank
+    /// that is nearest to the tank, with the distance to the best refuel base.
+    func makeFightOrFlight(gameState: GSRobotGameState, tankTile: TilePos) -> FightOrFlight {
+        let tank = gameState.tankposition
+        var threat: TankThreat?
+        var baseTiles: Float?
+        if let enemy = world.enemyTanks.min(by: { distance($0.position, tank) < distance($1.position, tank) }) {
+            let dist = distance(enemy.position, tank)
+            if dist <= FightOrFlight.hunterDistance && dist > 0.01 {
+                let approach = (enemy.velocity.x * (tank.x - enemy.position.x) + enemy.velocity.y * (tank.y - enemy.position.y)) / dist
+                threat = TankThreat(player: enemy.player, distance: dist, approach: approach,
+                                    armour: enemyWatch.armour(of: enemy.player, at: gameState.tick),
+                                    canShoot: dist <= fightEngageDistance && hasClearShot(at: enemy, gameState: gameState)
+                                        && gameState.tankhasboat == 0)
+                baseTiles = rankedRefuelBases(near: tankTile).first.map { $0.base.pos.floatDistance(to: tankTile) * 1.25 }
+            }
+        }
+        return FightOrFlight(armour: Float(gameState.tankarmor), shells: Float(gameState.tankshells), threat: threat,
+                             baseTiles: baseTiles, profileRetreatArmour: Float(world.risk.retreatArmour))
     }
 
     /// The numbers of the friendly bases that are nearly out of armour, by the
@@ -1214,6 +1267,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     func transitionToRetreat(tankTile: TilePos) {
         state = .retreatingToRefuel
+        if let threat = fightOrFlight.threat, fightOrFlight.isHunted {
+            NSLog("[Brain] Retreating at %.0f armour from the tank of player %d, %.1f tiles away, with about %.0f armour",
+                  fightOrFlight.armour, threat.player, threat.distance, threat.armour)
+        }
         refuelBase = refuelBaseCandidate(near: tankTile)
         if let base = refuelBase {
             logRefuelChoice("Refuelling at", base: base)
@@ -1276,11 +1333,15 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Plans the path to `to`. With `breakWalls`, the path can go through
     /// walls that the tank shoots on the way, when the tank has the shells.
     /// With `allowBoats` false, the path does not board a boat; a tank in a
-    /// boat keeps it until it lands.
+    /// boat keeps it until it lands. With `avoidingTanks`, the path keeps
+    /// away from the enemy tanks in sight.
     @discardableResult
-    func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false, allowBoats: Bool = true) -> Bool {
+    func planPathToTarget(from: TilePos, to: TilePos, breakWalls: Bool = false, allowBoats: Bool = true,
+                          avoidingTanks: Bool = false) -> Bool {
         replanCounter = 0
         updateTreeDetour()
+        pathfinder.tankThreats = avoidingTanks ? world.enemyTanks.map(\.position) : []
+        defer { pathfinder.tankThreats = [] }
         currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && stocks.shells >= wallBreakMinShells,
                                           allowBoats: allowBoats)
         steering.resetPathProgress()

@@ -25,11 +25,11 @@ The brain has two layers:
 | File | Purpose |
 |---|---|
 | `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
-| `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder, with the work that each place needs (`PillSpot`). |
+| `WorldModel.swift` | The map as the player sees it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, the deep forest tile where a tank hides, and places for the builder, with the work that each place needs (`PillSpot`). |
 | `FiringSpots.swift` | Finds a tile from which the tank shoots a pillbox through forest or walls that the shells clear, counts the shells of that cover, and gives the reason why each tile of the shooting ring of a pillbox is not a plain firing spot. |
 | `FireLines.swift` | The lines along which friendly pillboxes fire at the enemy tank that they target, and the queries that test a position or a walk against them. |
 | `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
-| `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. |
+| `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. It can add a cost for the tiles within 9 tiles of enemy tanks, for a retreat. |
 | `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
 | `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
 | `WallTake.swift` | Plans a wall or a pillbox that stops a pillbox's shells while the tank shoots it, and finds the directions in which the tank's shells pass it. |
@@ -37,6 +37,8 @@ The brain has two layers:
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
 | `ThreatWatch.swift` | Keeps the steps of the last enemy tank within 30 tiles and the last loss of a friendly base. |
+| `EnemyWatch.swift` | Estimates the armour of each enemy tank from the hits of the tank's shells: a new tank has 40 armour, each hit takes 5, and a tank that was out of sight for 6 seconds counts as new. |
+| `FightOrFlight.swift` | Weighs a retreat against a fight for a tank with an enemy tank near: the armour at which the tank retreats now, and the advice to carry on, retreat or fight. |
 | `HostileBaseArmour.swift` | Estimates the armour of each hostile base from its owner changes, the refill, the shells that the tank fires at it and the shells that fly on past it (a base with less than 5 armour does not stop a shell). |
 | `BaseStocks.swift` | Remembers the armour, shells and mines of each friendly base with the tick of the sighting, and estimates the stocks now from the refill. |
 | `RefuelPlanner.swift` | Gives the cost of a refuel base from the drive, what the base can give and what the tank still lacks. |
@@ -57,7 +59,8 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Forts.swift` | Chooses the fort, takes pillboxes to it, and makes friendly pillboxes fire fast when an enemy tank comes near. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
 | `BaseCollectorBrain+Boats.swift` | Builds a boat on a river, to reach other islands. |
-| `BaseCollectorBrain+Refuel.swift` | Ranks the safe friendly bases for refuelling, and decides when the tank leaves a base that has nothing more to give. |
+| `BaseCollectorBrain+Refuel.swift` | Ranks the safe friendly bases for refuelling, with a cost for enemy tanks that stand near the drive or the base, and decides when the tank leaves a base that has nothing more to give. |
+| `BaseCollectorBrain+Hiding.swift` | Hides a retreating tank in deep forest while an enemy tank hunts it and the base is far. |
 
 Its states are:
 
@@ -66,8 +69,8 @@ Its states are:
 | `scanning` | Choose a target base. The cost of a base is its distance plus a cost for each hostile pillbox that covers it. |
 | `navigatingToBase` | Follow the path to the target base. |
 | `attackingBase` | Shoot a hostile base until its estimated armour is below 10, then drive onto it. When the base stops the tank, shoot again. |
-| `retreatingToRefuel` | Go to the safe friendly base with the lowest refuel cost when the armour is low, or when the shells run out during an attack on a base. The cost counts the drive, the time that the base needs, and what it cannot give. The brain changes the base on the way when the stocks that it sees are different. |
-| `refueling` | Stay on a friendly base until the stocks are full. When the base has nothing more to give, go on if the tank has armour 15 above the retreat armour and 10 shells, else go to a better base, else stay. |
+| `retreatingToRefuel` | Go to the safe friendly base with the lowest refuel cost when the armour is low, or when the shells run out during an attack on a base. The cost counts the drive, the time that the base needs, what it cannot give, and the enemy tanks near the drive or the base. The path keeps away from enemy tanks. The brain changes the base on the way when the stocks that it sees are different. When an enemy tank hunts the tank and the base is more than 12 tiles away, the tank hides in deep forest within 7 tiles (`BaseCollectorBrain+Hiding.swift`), for at most 10 seconds. |
+| `refueling` | Stay on a friendly base until the stocks are full, and, for 3 seconds after a hit, fire at an enemy tank in range without a move off the base. When the base has nothing more to give, go on if the tank has armour 15 above the retreat armour and 10 shells, else go to a better base, else stay. |
 | `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
 | `escaping` | Leave the range of hostile pillboxes, or the fire line of a friendly pillbox. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
@@ -77,11 +80,42 @@ Its states are:
 | `fetchingBuilder` | Drive to the builder when it has been out of the tank for 30 seconds, because a river or a wall can stop its way back. |
 | `gettingTrees` | Drive to the nearest safe forest tile, stop next to it, and send the builder for trees until the tank has the trees that a goal needs. The state ends after 40 seconds. |
 
-A fight starts in any state when an enemy tank with a clear shot comes near,
-except during a retreat, an escape or the fire of a pillbox. In any state the
-tank fires at an enemy tank in its line of fire. The brain attacks a hostile
-base only when no live hostile pillbox covers it, because a hit on a base
-heats its owner's pillboxes near it.
+A fight starts in any state when an enemy tank with a clear shot comes near
+and the tank has 20 armour, except during a retreat, an escape or the fire
+of a pillbox. In any state the tank fires at an enemy tank in its line of
+fire.
+
+An enemy tank within 11 tiles that does not move away is a hunter
+(`FightOrFlight`). The brain keeps the hits that it landed on each enemy tank
+(`EnemyWatch`), and compares the hits that each tank can still take.
+
+- **Retreat armour.** With no hunter, the tank retreats at the armour of
+  its risk profile. A hunter within 8 tiles that moves towards the tank at 0.3
+  tiles a second or more, and that is stronger than the tank, raises the retreat
+  armour to the armour that the way to the base costs: 0.25 hits for each second
+  of the drive, and one hit more, at most 20 armour. A tank that is as strong as
+  the hunter keeps the armour of its profile.
+- **Fight or flight.** The tank is as strong as the hunter when it can take as
+  many hits as the hunter, and has 2 shells for each hit that the hunter can
+  take. A tank that is as strong turns and fights when it has a clear shot
+  within 6.5 tiles, with any armour, also during a retreat. A tank at the
+  retreat armour with such a shot also fights when the way to the base costs as
+  many hits as it has left and it has 8 shells: a retreat would give the hunter
+  free hits. A tank on a base with less than 20 armour does not leave the base:
+  for 3 seconds after a hit it turns to the enemy tank and fires from the
+  base. It does not fire without a hit, because a base refills shells slowly,
+  and a tank without shells waits long on its base.
+- **Away from the hunter.** The choice of the refuel base adds the cost of
+  enemy tanks that stand within 7 tiles of the drive or within 9 tiles of the
+  base, and the path of a retreat adds a cost to each tile within 9 tiles of an
+  enemy tank.
+- **Hiding.** A tank in deep forest is hidden from other tanks that are more
+  than 3 tiles away. The tank hides during a retreat when a hunter is near and
+  the base is far, and goes on when no enemy tank was within 14 tiles for 3
+  seconds, when one comes within 3.5 tiles, or after 10 seconds.
+
+The brain attacks a hostile base only when no live hostile pillbox covers it,
+because a hit on a base heats its owner's pillboxes near it.
 
 The brain chooses a posture in each step, on two axes (`Posture`). The
 strategy is quick expansion or attrition. The care is careful or fast.
@@ -171,11 +205,19 @@ than the fight. So the brain attacks in sorties:
    with room behind it. The tile must be known: a tile that the tank has
    not seen does not count.
 3. It fires until its armour only just covers the hits that push it out of
-   the pillbox's reach. A hit pushes the tank 0.5 to 1 tile from the
-   pillbox, and the spot is at the edge of the reach of the gun, so one hit
-   can put the tank out of reach. While the tank has more armour than it
-   needs for the way out, it drives back in and fires on. Then it stands
-   still, and the hits push it out.
+   the pillbox's reach, and one more hit for the way home. A hit pushes the
+   tank 0.5 to 1 tile from the pillbox, and the spot is at the edge of the
+   reach of the gun, so one hit can put the tank out of reach. While the
+   tank has more armour than it needs for the drive back in and for the way
+   out, it drives back in and fires on. Then it stands still, and the hits
+   push it out. The armour that it needs is 5 armour for each hit that the
+   pillbox lands during the drive (about 1 second: a hit each fire interval of
+   the pillbox, from the pillbox heat), 5 for each hit on the way out (at
+   most the hits that push the tank out of reach), 5 for one more hit, and 5
+   for the way home. A pillbox that fires each 50 ticks or slower needs 20 to
+   25 armour, one that fires each 25 ticks needs 35, and one that fires each
+   12 ticks or faster needs 45 or more, so the tank does not drive back in
+   under a hot pillbox.
 4. It refuels and attacks again.
 
 The tank ends most sorties with the message "Out of range of pillbox N".
@@ -184,9 +226,9 @@ the earlier brain (24 games of 30 minutes with 3 robots), 40 ended because a
 hit pushed the tank out of the reach of its gun, with 26.6 armour left on
 average, and 10 ended with 39.5 armour left because the tank lost the clear
 line of fire for a moment while it braked. The tank now drives back in and
-fires on while it has more armour than it needs for the way out, and it
-drives back to the firing spot for up to half a second when it loses the
-line. Sorties now end at 20.4 armour on average, with 6.5 armour left on the
+fires on while it has more armour than it needs for the drive and the way
+out (see above), and it drives back to the firing spot for up to half a second
+when it loses the line. Sorties now end at 20.4 armour on average, with 6.5 armour left on the
 pillbox (before: 7.7).
 
 The ways to a firing spot, in the order of their cost:

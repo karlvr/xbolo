@@ -65,8 +65,40 @@ extension BaseCollectorBrain {
                 + (candidate.onFireLine ? WorldModel.fireLineBaseDetour : 0)
             let arrival = gameTick &+ Int32(tiles * RefuelPlanner.ticksPerTile)
             let cost = planner.cost(tilesAway: tiles, stocks: stocksOf(candidate.base, at: arrival))
+                + enemyDetourTiles(to: candidate.base.pos, from: tankTile) * RefuelPlanner.ticksPerTile
             return RankedBase(base: candidate.base, cost: cost)
         }.sorted { $0.cost < $1.cost }
+    }
+
+    /// The distance in tiles from a straight drive to a base within which an
+    /// enemy tank makes the drive dangerous.
+    var enemyDriveDistance: Float { 7 }
+    /// The distance in tiles from a base within which an enemy tank makes the
+    /// refuel dangerous.
+    var enemyBaseDistance: Float { 9 }
+    /// The distance from the tank within which the brain counts an enemy tank
+    /// for the choice of a base.
+    var enemyBaseChoiceDistance: Float { 25 }
+
+    /// Returns the cost in tiles that the enemy tanks in sight add to a drive
+    /// from `tankTile` to `base`. For each enemy tank, the cost is 4 tiles for
+    /// each tile by which it stands within `enemyDriveDistance` of the drive,
+    /// and 3 tiles for each tile by which it stands within `enemyBaseDistance`
+    /// of the base. A tank that drives past an enemy tank, or to a base next to
+    /// one, takes hits.
+    func enemyDetourTiles(to base: TilePos, from tankTile: TilePos) -> Float {
+        let from = tankTile.vec2f
+        let to = base.vec2f
+        let segment = Vec2f(x: to.x - from.x, y: to.y - from.y)
+        let lengthSquared = max(segment.x * segment.x + segment.y * segment.y, 0.01)
+        var total: Float = 0
+        for enemy in world.enemyTanks where distance(enemy.position, from) <= enemyBaseChoiceDistance {
+            let t = min(max(((enemy.position.x - from.x) * segment.x + (enemy.position.y - from.y) * segment.y) / lengthSquared, 0), 1)
+            let closest = Vec2f(x: from.x + segment.x * t, y: from.y + segment.y * t)
+            total += 4 * max(0, enemyDriveDistance - distance(enemy.position, closest))
+            total += 3 * max(0, enemyBaseDistance - distance(enemy.position, to))
+        }
+        return total
     }
 
     /// Returns the estimated shells that the safe friendly base with the
