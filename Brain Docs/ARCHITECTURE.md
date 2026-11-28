@@ -38,6 +38,7 @@ The brain has two layers:
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
 | `ThreatWatch.swift` | Keeps the steps of the last enemy tank within 30 tiles and the last loss of a friendly base. |
 | `EnemyWatch.swift` | Estimates the armour of each enemy tank from the hits of the tank's shells: a new tank has 40 armour, each hit takes 5, and a tank that was out of sight for 6 seconds counts as new. |
+| `ChaseWatch.swift` | Measures how often each enemy tank hits the tank while it chases. It finds the source of each hit on the tank from the shell that ends its flight at the tank and the fall of the armour by 5: an enemy tank in gun range on the line of the shell, a hostile pillbox in its range, or no visible source. For each enemy tank it keeps the hits for each second of chase, from a prior rate with a small weight. A chase is the time in which an enemy tank hunts the tank and the tank does not fight back. |
 | `FightOrFlight.swift` | Weighs a retreat against a fight for a tank with an enemy tank near: the armour at which the tank retreats now, and the advice to carry on, retreat or fight. |
 | `HostileBaseArmour.swift` | Estimates the armour of each hostile base from its owner changes, the refill, the shells that the tank fires at it and the shells that fly on past it (a base with less than 5 armour does not stop a shell). |
 | `BaseStocks.swift` | Remembers the armour, shells and mines of each friendly base with the tick of the sighting, and estimates the stocks now from the refill. |
@@ -90,11 +91,14 @@ An enemy tank within 11 tiles that does not move away is a hunter
 (`EnemyWatch`), and compares the hits that each tank can still take.
 
 - **Retreat armour.** With no hunter, the tank retreats at the armour of
-  its risk profile. A hunter within 8 tiles that moves towards the tank at 0.3
-  tiles a second or more, and that is stronger than the tank, raises the retreat
-  armour to the armour that the way to the base costs: 0.25 hits for each second
-  of the drive, and one hit more, at most 20 armour. A tank that is as strong as
-  the hunter keeps the armour of its profile.
+  its risk profile. The profile is tuned for the hits that a robot lands in a
+  chase (0.25 a second, `ChaseWatch`). A hunter within 8 tiles that moves
+  towards the tank at 0.3 tiles a second or more, and that is stronger than the
+  tank, raises the retreat armour when its measured rate is higher: by 5 armour
+  for each hit that the way to the base costs at the excess rate, at most to 20
+  armour. A hunter that hits at the rate of a robot or less leaves the armour
+  of the profile. A tank that is as strong as the hunter keeps the armour of
+  its profile.
 - **Fight or flight.** The tank is as strong as the hunter when it can take as
   many hits as the hunter, and has 2 shells for each hit that the hunter can
   take. A tank that is as strong turns and fights when it has a clear shot
@@ -108,7 +112,12 @@ An enemy tank within 11 tiles that does not move away is a hunter
 - **Away from the hunter.** The choice of the refuel base adds the cost of
   enemy tanks that stand within 7 tiles of the drive or within 9 tiles of the
   base, and the path of a retreat adds a cost to each tile within 9 tiles of an
-  enemy tank.
+  enemy tank. Each cost is scaled by the caution that the enemy earns, from 0 to
+  1 (`avoidanceWeight`). The caution is 0 when the sum of the measured rates of
+  all opponents is the rate of one robot (0.25 hits a second) or less, and 1
+  when it is twice that rate or more. So a duel against a robot has the plain
+  retreat of the profile, a duel against a person who hits often has the full
+  cost, and a game with 3 opponents has the full cost.
 - **Hiding.** A tank in deep forest is hidden from other tanks that are more
   than 3 tiles away. The tank hides during a retreat when a hunter is near and
   the base is far, and goes on when no enemy tank was within 14 tiles for 3

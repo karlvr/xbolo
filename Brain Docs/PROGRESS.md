@@ -579,6 +579,113 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   duels (933 against 966 deaths, 71 against 68 friendly pillboxes at the
   end), and alone on Everard Island 96 and 103 deaths with 15 pillboxes at
   60 minutes.
+- **Chase rate of each enemy tank.** The retreat raise of the entry before
+  used 0.25 hits a second for every enemy, and it cost bases against robots.
+  The brain now measures the rate for each enemy tank (`ChaseWatch.swift`).
+  It reads only what a player sees: a fall of the armour by 5 while a shell
+  ends its flight at the tank (or still flies through it, because the game
+  state lists a shell for one tick after the hit), the line of that shell
+  followed backwards, the visible enemy tanks in gun range and the hostile
+  pillboxes in their range. A hit that follows no shell (a tank or a pillbox
+  within 1.6 tiles fires a shell that starts and ends its flight between two
+  game states) goes to the nearest of them. A chase is the time in which an
+  enemy tank is within 11 tiles and does not move away, and the tank does not
+  fight back. The rate of each enemy is its hits for each second of chase, from
+  a prior of 0.25 with the weight of 6 seconds, and the evidence fades with a
+  time constant of 180 seconds. Check of the sources against the engine events
+  (128 tournament duels, 2 robots): the robot logged 2982 hits by tanks, 1890
+  by pillboxes and 221 from no visible source, and the engine events had 2749
+  hits with only a tank in range, 1907 with only a pillbox, 274 with both and
+  54 with neither. The measured rate of a robot that chases a robot is 0.263
+  in tournament duels (7499 hits in 28492 seconds of chase) and 0.163 in open
+  duels (4639 in 28541), so the 0.25 of the entry before was the rate of a
+  tournament duel, and the raise for it was the cost of retreating early
+  against an enemy that hits as the profile expects. The retreat armour is now
+  the armour of the profile plus 5 for each hit that the way to the base costs
+  at the rate above 0.25 (at most 20), with the rate of all hunters together.
+  A robot that hunts alone keeps the armour of the profile: in 768 duels of
+  each game type, the retreat armour at a retreat from a hunter was on average
+  11.1 against the profile 10.0 in tournament games (raised in 18% of 1819
+  retreats, mostly by a fraction of a hit that does not change the integer
+  armour at which the tank retreats) and 10.5 in open games (7%). The caution of the paths and of the
+  choice of the refuel base to keep away from enemy tanks (4 and 3 tiles of
+  cost for each tile within 7 and 9 tiles) scales the same way: 0 when the sum
+  of the measured rates of all opponents is 0.25 or less, and 1 at 0.5 or
+  more. So a duel against a robot has the plain retreat, a game with 3 robots
+  has the full cost, and a person who hits twice as often as a robot has the
+  full cost.
+  What costs bases in the entry before. The knobs of the entry before (all off:
+  the same games as HEAD 1b2c61a, bit for bit) were switched off one by one in
+  128 tournament and 128 open duels (seeds 101 to 228); the rows give bases held,
+  deaths, and the share of the time in `retreatingToRefuel` of the new robot
+  against the old one in the tournament games:
+  all rules (excess raise): -0.07 and -0.20, 579 and 681 deaths, 18.5% against
+  16.6%; without the fights (as strong, and flight costs too much): -0.18
+  and -0.20, 553 and 603, 18.9% against 17.0%; without hiding: -0.08 and -0.18,
+  576 and 674, 18.0% against 16.9%; without the keep-away paths and base cost:
+  0.00 and -0.14, 604 and 713, 16.8% against 16.5%; without the fire from a
+  base: -0.09 and -0.18, 581 and 675; without the pillbox sortie reserve:
+  -0.06 and -0.19, 577 and 691. The keep-away cost adds 1.6 points of time in
+  `retreatingToRefuel` in tournament duels, and 4.5% fewer deaths (57 of 1260)
+  are its gain. The fights add no time and do not cost bases, and they move
+  deaths from the retreat to the fight. The other rules make no difference in
+  duels. Each row is one set of seeds, so a difference of 0.1 bases is not
+  certain: the standard error is 0.12 to 0.15. With the
+  raise at 0.25 for every enemy, the retreats were 21% more often in open
+  duels (8.61 against 7.10 for each game in 768 games); with the measured rate
+  they are 10% more often (7.88 against 7.14). In four-player games (64 seeds,
+  first player against 3 old robots, deaths of the first player against 250
+  of the old robot) the keep-away cost and the raise cut the deaths: the entry
+  before 221 deaths and -0.15 ± 0.10, the same rules with the rates of one
+  robot 282 and -0.20 ± 0.09, with the cost scaled by the number of opponents
+  241 and -0.07 ± 0.10 (then 259 against 285 and +0.03 ± 0.09 on the seeds
+  165 to 228), and the entry before 249 against 285 and -0.06 ± 0.10 there.
+  Measured against HEAD 1b2c61a with the final rules (bases held, difference
+  per game ± the standard error; deaths of the new robot against the old
+  one): tournament duels, 128 seeds each of the seeds 101 to 228, 229 to 356
+  and 357 to 484: -0.01 ± 0.14, -0.03 ± 0.14 and +0.06 ± 0.14 (all 768 games
+  +0.01 ± 0.08; 1827 against 1985 deaths); open duels: -0.14 ± 0.12, -0.04
+  ± 0.12 and +0.02 ± 0.12 (all 768 games -0.05 ± 0.07; 2198 against 2270
+  deaths). The entry before on the same seeds, all 768 games: -0.14 ± 0.08
+  (1667 against 1951 deaths) in tournament and -0.12 ± 0.07 (2043 against
+  2171) in open duels; paired by seed, the new robot holds 0.11 ± 0.03 bases
+  more than the entry before in all 1536 games. Deaths of the new robot in
+  tournament duels by state (all 768 games): retreating 984, refuelling 298,
+  fighting 393, attacking pillboxes 12, other 140 (the entry before 824, 307,
+  367, 17, 152). Retreats for each game against the old robot: 8.57 against
+  8.56 (tournament) and 7.88 against 7.14 (open); the time in
+  `retreatingToRefuel` 17.4% against 16.9% and 13.3% against 13.1% (the entry
+  before 18.8% against 16.8% and 14.5% against 13.9%). Four-player games, 64 seeds
+  (128 games) each of the seeds 101 to 164 and 165 to 228: -0.02 ± 0.07 (500 against 535
+  deaths; the entry before -0.11 ± 0.07 and 470 deaths). 30-minute tournament
+  duels in `everard-pills`, 64 seeds twice: -0.01 ± 0.27 and +0.28 ± 0.28 (896
+  against 973 and 904 against 1087 deaths; 1.50 against 1.48 and 1.66 against
+  1.22 pillboxes captured by the first player; the entry before -0.35 ± 0.27
+  and -0.32 ± 0.27, 933 against 966 and 914 against 1008 deaths). 16 games of
+  30 minutes with 3 players and the same brain in each seat, seeds 101 to 116:
+  3.91 bases held for the first player against 3.79 for HEAD 1b2c61a and 3.98
+  for the entry before, and 535, 521 and 501 deaths in all seats. Scenarios:
+  42 of 43 pass (`everard-duel`, seed 4, 6 deaths where 5 are the limit; the
+  entry before and HEAD 1b2c61a pass), and 24 of 24 islands pass.
+  The deaths are the price: against the robot of HEAD 1b2c61a the new robot
+  dies 5% less in duels and the entry before 10% less, and each 1% of deaths
+  that a keep-away rule or the raise saves costs about 0.013 bases in duels.
+  The goal of bases held at least as at HEAD 1b2c61a holds (-0.02 ± 0.05 in
+  1536 duels, -0.02 ± 0.07 in four-player games, +0.13 ± 0.19 in pillbox
+  duels), and the goal of deaths at most as in the entry before does not: 4025
+  against 3710 in the 1536 duels, the cost of the bases that the entry before
+  lost. Against an enemy that hits more often the brain retreats earlier. No
+  robot in the simulator hits more often: hunters that engage at 11 tiles, that
+  fire with a wide aim at 1.3 to 2.4 tiles or that fight at 5 armour land 0.24
+  to 0.28 hits a second on the new robot, and a new robot without shell dodging
+  0.22 to 0.28. So the response was tested, with the build before the last two
+  changes (the same raise), with a robot that counts each hit on it three times (64 tournament duels each; the rows show the share of
+  hunter retreats with a raised retreat armour, the mean retreat armour, and
+  the mean armour at the start of the retreat): against HEAD 1b2c61a, 22% and
+  11.3 and 10.3 for the normal count against 48% and 14.3 and 11.9 for three
+  times; against the hunter that engages at 11 tiles 27%, 11.9 and 10.8 against
+  44%, 13.8 and 11.9. The entry before retreated at 14.9 to 15.3 armour from
+  every robot. A real person was not tested.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.

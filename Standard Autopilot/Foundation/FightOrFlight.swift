@@ -19,6 +19,10 @@ struct TankThreat {
     let approach: Float
     /// The estimated armour of the enemy tank (see `EnemyWatch`).
     let armour: Float
+    /// The hits for each second that the enemy tanks that hunt the tank land
+    /// on it in all while they chase it (see `ChaseWatch`). With more than one
+    /// hunter, it is the sum of their rates.
+    let chaseRate: Float
     /// True when the tank has a clear shot at the enemy within the range at
     /// which it fights.
     let canShoot: Bool
@@ -64,11 +68,11 @@ struct FightOrFlight {
     /// The speed in tiles per second at which an enemy tank must move towards
     /// the tank to raise its retreat armour.
     static let closingSpeed: Float = 0.3
-    /// The hits for each second that an enemy tank lands on a tank that runs
-    /// from it. In duels, a robot that follows hits about once in 7 seconds,
-    /// and a person hits more often. A higher value makes the tank retreat
-    /// early and lose time for its bases, so the value is near the robot.
-    static let chaseHitsPerSecond: Float = 0.25
+    /// The hits for each second of chase for which the retreat armour of the
+    /// profile is tuned: the rate that a robot lands in duels, from the
+    /// measure of `ChaseWatch`. An enemy that hits more often raises the
+    /// retreat armour, and an enemy that hits less often does not.
+    static let profileChaseRate: Float = ChaseWatch.priorRate
     /// The share of the shells that hit an enemy tank in a fight.
     static let shellAccuracy: Float = 0.5
     /// The most armour at which the tank retreats from an enemy tank.
@@ -79,10 +83,16 @@ struct FightOrFlight {
     /// The armour that one hit takes from a tank.
     static let hitArmour: Float = 5
 
+    /// Returns true when an enemy tank at `distance` tiles that moves
+    /// towards the tank at `approach` tiles a second hunts the tank.
+    static func isHunter(distance: Float, approach: Float) -> Bool {
+        return distance <= hunterDistance && approach >= leavingSpeed
+    }
+
     /// True when the threat is an enemy tank that hunts the tank.
     var isHunted: Bool {
         guard let threat = threat else { return false }
-        return threat.distance <= Self.hunterDistance && threat.approach >= Self.leavingSpeed
+        return Self.isHunter(distance: threat.distance, approach: threat.approach)
     }
 
     /// The hits that the tank can take before it dies.
@@ -97,21 +107,33 @@ struct FightOrFlight {
         return hitsLeft >= enemyHitsLeft && shells >= enemyHitsLeft / Self.shellAccuracy
     }
 
-    /// The hits that a retreat to the base costs, when the enemy follows to
-    /// the base. It is 0 without an enemy that hunts.
-    var flightHits: Float {
+    /// Returns the hits that a retreat to the base costs when the enemy tank
+    /// lands `rate` hits for each second of the way. It is 0 without an enemy
+    /// that hunts.
+    private func hitsOnFlight(atRate rate: Float) -> Float {
         guard isHunted, let tiles = baseTiles else { return 0 }
-        return Self.chaseHitsPerSecond * tiles * RefuelPlanner.ticksPerTile / Float(kTicksPerSec)
+        return rate * tiles * RefuelPlanner.ticksPerTile / Float(kTicksPerSec)
     }
 
+    /// The hits that a retreat to the base costs, when the enemy follows to
+    /// the base and lands hits at its measured rate.
+    var flightHits: Float { hitsOnFlight(atRate: threat?.chaseRate ?? 0) }
+
+    /// The hits that a retreat to the base costs beyond the hits that the
+    /// profile of the tank already counts: the enemy lands hits above
+    /// `profileChaseRate`. It is 0 for an enemy that hits at that rate or
+    /// less.
+    var extraFlightHits: Float { hitsOnFlight(atRate: max(0, (threat?.chaseRate ?? 0) - Self.profileChaseRate)) }
+
     /// The armour at which the tank retreats now. An enemy tank that hunts a
-    /// weaker tank raises it to what the way to the base costs in hits, so
-    /// that the tank starts early.
+    /// weaker tank and lands hits above `profileChaseRate` raises it by the
+    /// armour of the extra hits that the way to the base costs, so that the
+    /// tank starts early. An enemy that hits at that rate or less leaves the
+    /// armour of the profile.
     var retreatArmour: Float {
         guard isHunted, !isAsStrong, let threat = threat, threat.distance <= Self.raiseDistance,
               threat.approach >= Self.closingSpeed else { return profileRetreatArmour }
-        let needed = Self.hitArmour * (flightHits.rounded(.up) + 1)
-        return max(profileRetreatArmour, min(Self.highestRetreatArmour, needed))
+        return max(profileRetreatArmour, min(Self.highestRetreatArmour, profileRetreatArmour + Self.hitArmour * extraFlightHits))
     }
 
     /// What the tank does about the enemy tank now.

@@ -255,6 +255,8 @@ class WorldModel {
     var risk = RiskProfile.alone
     /// True when a player who is not an ally is in the game.
     private(set) var hasOpponents = false
+    /// The numbers of the connected players who are not allies.
+    private(set) var opponentPlayers: [Int] = []
     /// How much more the brain fears pillbox fire than at full armour: 1 at
     /// full armour (40), 4 at 10 armour, and at most the highest factor of
     /// `risk`.
@@ -288,6 +290,7 @@ class WorldModel {
         hasBoat = gameState.tankhasboat != 0
         let playerList = UnsafeBufferPointer(start: gameState.players, count: Int(gameState.playerscount))
         hasOpponents = playerList.contains { $0.connected && !$0.allied }
+        opponentPlayers = playerList.indices.filter { playerList[$0].connected && !playerList[$0].allied }
         tankArmour = gameState.tankarmor
 
         bases.removeAll()

@@ -88,10 +88,17 @@ class Pathfinder {
     /// The factor of the cost of a tile in `discountedTiles`.
     static let discountFactor: Float = 0.5
 
-    /// The positions of enemy tanks that the path keeps away from. A tank that
-    /// drives within `tankDangerRange` tiles of an enemy tank is in reach of its
-    /// gun and takes hits, so the cost of a tile grows towards the enemy.
-    var tankThreats: [Vec2f] = []
+    /// An enemy tank that a path keeps away from.
+    struct TankAvoidance {
+        let position: Vec2f
+        /// The share of the full cost that the tank adds, from 0 to 1.
+        let weight: Float
+    }
+
+    /// The enemy tanks that the path keeps away from. A tank that drives within
+    /// `tankDangerRange` tiles of an enemy tank is in reach of its gun and takes
+    /// hits, so the cost of a tile grows towards the enemy.
+    var tankThreats: [TankAvoidance] = []
     /// The distance in tiles within which an enemy tank adds to the cost of a
     /// tile.
     static let tankDangerRange: Float = 9
@@ -103,9 +110,9 @@ class Pathfinder {
     private func tankDanger(at pos: TilePos) -> Float {
         var total: Float = 0
         for threat in tankThreats {
-            let d = distance(pos.vec2f, threat)
+            let d = distance(pos.vec2f, threat.position)
             if d < Self.tankDangerRange {
-                total += Self.tankDangerWeight * (1 - d / Self.tankDangerRange)
+                total += threat.weight * Self.tankDangerWeight * (1 - d / Self.tankDangerRange)
             }
         }
         return total

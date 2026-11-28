@@ -236,6 +236,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 // Just died — reset everything for respawn
                 NSLog("[Brain] Tank died — resetting state")
                 NSLog("[Brain] Tank died carrying %d pillboxes and %d trees, builder state %d", stocks.pills, stocks.trees, lastBuilderState)
+                NSLog("[Brain] Chase so far: %@ (hits on the tank: %d by tanks, %d by pillboxes, %d unknown)", chaseWatch.summary,
+                      chaseWatch.hitCounts.tanks, chaseWatch.hitCounts.pillboxes, chaseWatch.hitCounts.unknown)
                 world.deathSpots = Array((world.deathSpots + [lastTankTile]).suffix(maxDeathSpots))
                 resetBrainState()
             }
@@ -273,6 +275,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             NSLog("[Brain] A shell flew on past a hostile base at tick %d — it has less than 5 armour", gameState.tick)
         }
         firedAtBase = nil
+        updateChaseWatch(gameState: gameState)
         for player in enemyWatch.update(gameState: gameState, enemies: world.enemyTanks) {
             NSLog("[Brain] Hit the tank of player %d: about %.0f armour left", player,
                   enemyWatch.armour(of: player, at: gameState.tick))
@@ -469,6 +472,15 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var threatWatch = ThreatWatch()
     /// The estimated armour of each enemy tank.
     var enemyWatch = EnemyWatch()
+    /// The hits for each second of chase that each enemy tank lands.
+    var chaseWatch = ChaseWatch()
+    /// The sum of the hits for each second of chase that the enemy tanks that
+    /// hunt the tank land, on the last step. Several hunters hit more often
+    /// than one.
+    var huntersRate: Float = 0
+    /// The sum of the hits for each second of chase that all the opponents land,
+    /// on the last step.
+    var opponentsRate: Float = 0
     /// The forest tile where the tank hides during a retreat, or nil.
     var hidingSpot: HidingSpot?
     /// The step count before which the tank does not hide.
@@ -1235,9 +1247,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         if let enemy = world.enemyTanks.min(by: { distance($0.position, tank) < distance($1.position, tank) }) {
             let dist = distance(enemy.position, tank)
             if dist <= FightOrFlight.hunterDistance && dist > 0.01 {
-                let approach = (enemy.velocity.x * (tank.x - enemy.position.x) + enemy.velocity.y * (tank.y - enemy.position.y)) / dist
+                let approach = approachSpeed(of: enemy, toward: tank)
                 threat = TankThreat(player: enemy.player, distance: dist, approach: approach,
                                     armour: enemyWatch.armour(of: enemy.player, at: gameState.tick),
+                                    chaseRate: huntersRate,
                                     canShoot: dist <= fightEngageDistance && hasClearShot(at: enemy, gameState: gameState)
                                         && gameState.tankhasboat == 0)
                 baseTiles = rankedRefuelBases(near: tankTile).first.map { $0.base.pos.floatDistance(to: tankTile) * 1.25 }
@@ -1268,8 +1281,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     func transitionToRetreat(tankTile: TilePos) {
         state = .retreatingToRefuel
         if let threat = fightOrFlight.threat, fightOrFlight.isHunted {
-            NSLog("[Brain] Retreating at %.0f armour from the tank of player %d, %.1f tiles away, with about %.0f armour",
-                  fightOrFlight.armour, threat.player, threat.distance, threat.armour)
+            NSLog("[Brain] Retreating at %.0f armour from the tank of player %d, %.1f tiles away, with about %.0f armour, "
+                  + "which hits %.2f times a second; the retreat armour is %.0f, the profile %.0f",
+                  fightOrFlight.armour, threat.player, threat.distance, threat.armour, threat.chaseRate,
+                  fightOrFlight.retreatArmour, fightOrFlight.profileRetreatArmour)
         }
         refuelBase = refuelBaseCandidate(near: tankTile)
         if let base = refuelBase {
@@ -1340,7 +1355,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                           avoidingTanks: Bool = false) -> Bool {
         replanCounter = 0
         updateTreeDetour()
-        pathfinder.tankThreats = avoidingTanks ? world.enemyTanks.map(\.position) : []
+        pathfinder.tankThreats = avoidingTanks
+            ? world.enemyTanks.map { Pathfinder.TankAvoidance(position: $0.position, weight: avoidanceWeight(of: $0.player)) }
+            : []
         defer { pathfinder.tankThreats = [] }
         currentPath = pathfinder.findPath(from: from, to: to, breakWalls: breakWalls && stocks.shells >= wallBreakMinShells,
                                           allowBoats: allowBoats)

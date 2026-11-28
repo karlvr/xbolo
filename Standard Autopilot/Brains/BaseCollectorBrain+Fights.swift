@@ -39,6 +39,51 @@ extension BaseCollectorBrain {
             && world.shellPathIsClear(from: gameState.tankposition, to: enemyTile)
     }
 
+    /// Returns the speed in tiles a second at which `enemy` moves towards
+    /// `position`. It is negative when the enemy moves away, and 0 when the
+    /// two stand on the same point.
+    func approachSpeed(of enemy: EnemyTank, toward position: Vec2f) -> Float {
+        let dist = distance(enemy.position, position)
+        guard dist > 0.01 else { return 0 }
+        return (enemy.velocity.x * (position.x - enemy.position.x) + enemy.velocity.y * (position.y - enemy.position.y)) / dist
+    }
+
+    /// Returns the share of the full caution that the tank of `player` earns,
+    /// from 0 to 1: the larger of the danger of that tank and the danger of
+    /// all the opponents together (`ChaseWatch.danger`). A robot that is the
+    /// only opponent earns none, and each further opponent adds its rate, so
+    /// that a game with 3 robots earns the full caution. Use it to scale a
+    /// rule that costs time to keep away from enemy tanks.
+    func avoidanceWeight(of player: Int) -> Float {
+        return max(chaseWatch.danger(of: player), ChaseWatch.danger(ofRate: opponentsRate))
+    }
+
+    /// Records the hits on the tank and the enemy tanks that chase it
+    /// (`ChaseWatch`). A tank in the state `fightingTank` fights back, so it
+    /// is not chased. Call this once on each game state.
+    func updateChaseWatch(gameState: GSRobotGameState) {
+        let tank = gameState.tankposition
+        let chasers = Set(world.enemyTanks.filter {
+            FightOrFlight.isHunter(distance: distance($0.position, tank), approach: approachSpeed(of: $0, toward: tank))
+        }.map(\.player))
+        huntersRate = chasers.reduce(0) { $0 + chaseWatch.rate(of: $1) }
+        opponentsRate = world.opponentPlayers.reduce(0) { $0 + chaseWatch.rate(of: $1) }
+        let sources = chaseWatch.update(gameState: gameState, enemies: world.enemyTanks, pillboxes: world.pills,
+                                        chasers: chasers, fighting: state == .fightingTank)
+        for source in sources {
+            switch source {
+            case .tank(let player):
+                NSLog("[Brain] Hit by the tank of player %d in the state %@: %.1f hits in %.0f seconds of chase, rate %.2f",
+                      player, "\(state)", chaseWatch.chaseHits(of: player), chaseWatch.chaseSeconds(of: player),
+                      chaseWatch.rate(of: player))
+            case .pillbox(let number):
+                NSLog("[Brain] Hit by pillbox %d in the state %@", number, "\(state)")
+            case .unknown:
+                NSLog("[Brain] Hit by an unknown source in the state %@", "\(state)")
+            }
+        }
+    }
+
     /// Starts a fight when an enemy tank is near and the tank is fit to
     /// fight, or when `fightOrFlight` advises a fight: then the tank also
     /// fights during a retreat and with little armour. A tank that escapes or

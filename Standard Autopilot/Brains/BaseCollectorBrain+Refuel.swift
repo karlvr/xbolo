@@ -84,8 +84,10 @@ extension BaseCollectorBrain {
     /// from `tankTile` to `base`. For each enemy tank, the cost is 4 tiles for
     /// each tile by which it stands within `enemyDriveDistance` of the drive,
     /// and 3 tiles for each tile by which it stands within `enemyBaseDistance`
-    /// of the base. A tank that drives past an enemy tank, or to a base next to
-    /// one, takes hits.
+    /// of the base, times the caution that the enemy earns (`avoidanceWeight`):
+    /// an opponent that is alone and hits as seldom as a robot adds nothing. A
+    /// tank that drives past an enemy tank, or to a base next to one, takes
+    /// hits.
     func enemyDetourTiles(to base: TilePos, from tankTile: TilePos) -> Float {
         let from = tankTile.vec2f
         let to = base.vec2f
@@ -95,8 +97,9 @@ extension BaseCollectorBrain {
         for enemy in world.enemyTanks where distance(enemy.position, from) <= enemyBaseChoiceDistance {
             let t = min(max(((enemy.position.x - from.x) * segment.x + (enemy.position.y - from.y) * segment.y) / lengthSquared, 0), 1)
             let closest = Vec2f(x: from.x + segment.x * t, y: from.y + segment.y * t)
-            total += 4 * max(0, enemyDriveDistance - distance(enemy.position, closest))
-            total += 3 * max(0, enemyBaseDistance - distance(enemy.position, to))
+            let cost = 4 * max(0, enemyDriveDistance - distance(enemy.position, closest))
+                + 3 * max(0, enemyBaseDistance - distance(enemy.position, to))
+            total += cost * avoidanceWeight(of: enemy.player)
         }
         return total
     }
