@@ -26,6 +26,7 @@ The brain has two layers:
 |---|---|
 | `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
 | `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder. |
+| `FireLines.swift` | The lines along which friendly pillboxes fire at the enemy tank that they target, and the queries that test a position or a walk against them. |
 | `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
 | `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. |
 | `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
@@ -36,7 +37,7 @@ The brain has two layers:
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
 | `ThreatWatch.swift` | Keeps the steps of the last enemy tank within 30 tiles and the last loss of a friendly base. |
 | `HostileBaseArmour.swift` | Estimates the armour of each hostile base from its owner changes, the refill and the shells that the tank fires at it. |
-| `Posture.swift` | Chooses the strategy (quick expansion or attrition) and the care (careful or fast) from the threats. |
+| `Posture.swift` | Chooses the strategy (quick expansion or attrition) and the care (careful or fast) from the threats and from the pillboxes that the tank carries. |
 
 ### Base Collector brain
 
@@ -49,7 +50,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
-| `BaseCollectorBrain+Trees.swift` | Goes to forest for the trees that a goal needs, and keeps a moderate stock of trees. |
+| `BaseCollectorBrain+Trees.swift` | Goes to forest for the trees that a goal needs, and works out the tree budget. |
 | `BaseCollectorBrain+Forts.swift` | Chooses the fort, takes pillboxes to it, and makes friendly pillboxes fire fast when an enemy tank comes near. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
 | `BaseCollectorBrain+Boats.swift` | Builds a boat on a river, to reach other islands. |
@@ -64,7 +65,7 @@ Its states are:
 | `retreatingToRefuel` | Go to the nearest safe friendly base when the armour is low, or when the shells run out during an attack on a base. |
 | `refueling` | Stay on a friendly base until the stocks are full. |
 | `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
-| `escaping` | Leave the range of hostile pillboxes. |
+| `escaping` | Leave the range of hostile pillboxes, or the fire line of a friendly pillbox. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
 | `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
 | `buildingBoat` | Drive next to a river that reaches the sea, and build a boat on it. |
@@ -83,7 +84,11 @@ strategy is quick expansion or attrition. The care is careful or fast.
 
 - With no opponent in the game, the posture is quick expansion and careful.
   An opponent is a connected player who is not an ally.
-- With opponents, the care is always fast.
+- With opponents, the care is fast, except while the tank carries pillboxes
+  that it must put down (in quick expansion, the one blocker does not count).
+  A tank that carries such pillboxes is careful, and it does not attack
+  hostile bases: a pillbox that the tank drops when it dies has 0 armour and
+  goes to the enemy.
 - With opponents, the strategy is quick expansion when no enemy tank was
   within 30 tiles for 1 minute and no friendly base was lost for 2 minutes.
   Otherwise it is attrition. The start of a game with opponents counts as a
@@ -110,14 +115,15 @@ a retreat that finds no path to its base goes to another base.
 
 The order of goals is:
 
-1. Pick up a dead pillbox within 15 tiles. A tank that dies drops its
+1. With carried pillboxes to put down and fewer than 4 trees for each,
+   get trees. This comes before every other goal.
+2. Pick up a dead pillbox within 15 tiles. A tank that dies drops its
    pillboxes with 0 armour, and any tank can pick them up.
-2. With opponents, take carried pillboxes to the fort.
-3. Capture neutral bases.
-4. With opponents, attack a pillbox near the fort, for the fort.
-5. With a carried pillbox to put down and fewer than 4 trees, get trees
-   (not before a neutral base).
-6. Capture hostile bases that no live hostile pillbox covers.
+3. With opponents, take carried pillboxes to the fort.
+4. Capture neutral bases.
+5. With opponents, attack a pillbox near the fort, for the fort.
+6. Capture hostile bases that no live hostile pillbox covers, unless the
+   tank carries pillboxes to put down.
 7. Pick up dead pillboxes, and build a boat for a base on another island.
    A boat needs 20 trees, so the tank gets them first.
 8. Attack a pillbox of an enemy player that guards a hostile base, so that
@@ -128,8 +134,10 @@ The order of goals is:
 11. Attack live pillboxes, and park. A pillbox attack that needs walls or
     a blocker pillbox gets the trees first.
 
-When the brain parks, it first gets trees if it has fewer than 12 (only in
-a game without opponents). Then it refuels on a safe base, or it leaves the range of
+A retreat and an escape come before all of these.
+
+When the brain parks, it first gets trees if it has fewer than its tree
+budget (only in a game without opponents). Then it refuels on a safe base, or it leaves the range of
 hostile pillboxes, or it brakes. Without a safe base and without shells, it
 refuels on a friendly base that only one calm pillbox covers: the pillbox
 takes 5 armour each 100 ticks, and the base gives 5 armour each 50 ticks.
@@ -190,36 +198,56 @@ jobs that it can:
 1. It puts a carried pillbox down 2 to 3 tiles from the base, off roads and
    off the tiles that the tank drives over, because a pillbox stops tanks.
 2. It repairs a damaged friendly pillbox near the base.
-3. It gets trees from forest within 8 tiles when the tank has fewer than
-   20, from the forest that the tank crosses most first.
+3. It gets trees from forest within 8 tiles when the tank has fewer than its
+   tree budget, from the forest that the tank crosses most first.
 4. It builds a road on the tile within 8 tiles where a road saves the most
    time over the crossings so far. A road on river, swamp, crater or rubble
    saves 1.4 seconds for each crossing, and a bridge also keeps the river
    from taking shells and mines. The builder keeps 6 trees for a pillbox.
 
-While the tank drives on foot with fewer than 12 trees (the stock target),
-the builder gets trees from forest within 3 tiles. A full stock of 40 is a
-waste, because trees grow back slowly. 12 trees cover the next take or two:
-a blocker pillbox takes 4 trees, a wall 2, and a placed pillbox 4. In a
-tournament game the tank spawns without trees, so most trees come from
-these. The builder does not work in the range of hostile pillboxes or within
-10 tiles of an enemy tank.
+The builder works on a tile only when the tile is safe (`builderIsSafe`): no
+hostile pillbox covers it, no enemy tank is within 10 tiles of it, and the
+walk from the tank to it does not come within a tile of a fire line (see
+Fire lines). The same check applies on a base and away from it.
+
+The tree budget (`treeBudget`) is what the brain needs now: 4 trees for each
+carried pillbox, 2 for each wall that the next pillbox take needs, 20 when a
+goal needs a boat, and 20 for roads and repairs, at most 40. A full stock of
+40 is a waste, because trees grow back slowly. In a tournament game the tank
+spawns without trees, so most trees come from the builder. While the tank
+drives on foot with fewer trees than the budget, the builder gets trees from
+forest within 3 tiles. The builder does not work in the range of hostile
+pillboxes or within 10 tiles of an enemy tank.
+
+When an enemy tank is 7.5 to 12 tiles from the tank, and the tank is nearly
+still and has a builder, a carried pillbox and 4 trees, the builder puts one
+pillbox down at once (`nearEnemyPillSpot`). The builder stays in the tank when
+the enemy tank is nearer, because the enemy shoots the builder: in tests, half
+of the builders that went out for a pillbox with an enemy tank within 7 tiles
+died. The tile is 1 to 2 tiles from the tank, the enemy tank
+is in the range of a pillbox there with no wall in between, and the tank is
+not on the fire line of the new pillbox. A pillbox on the map has 15 armour
+and stays ours when the tank dies. A pillbox that the tank carries when it
+dies has 0 armour and goes to the enemy. The brain puts at most 4 pillboxes
+down in this way within 4 tiles of the tank.
 
 In a game without opponents, the path search also prefers the tiles within 2
-tiles of forest while the tank has fewer than 12 trees and drives to explore,
-to attack a pillbox or to a hostile base. A race for a base, a retreat, an
-escape and a fight keep the plain paths. With opponents, duels showed that
-the detours cost more than the trees give.
+tiles of forest while the tank has fewer trees than the budget and drives to
+explore, to attack a pillbox or to a hostile base. A race for a base, a
+retreat, an escape and a fight keep the plain paths. With opponents, duels
+showed that the detours cost more than the trees give.
 
 ### Trees for a goal
 
 A goal that needs trees that the tank does not have starts a trip for trees
 (`gettingTrees`): a wall or a blocker pillbox for a pillbox take (2 trees,
-or 4 with a carried pillbox), a pillbox placement (4) and a boat (20). The
+or 4 with a carried pillbox), the carried pillboxes (4 for each) and a boat
+(20). Carried pillboxes come first: the trip starts as soon as the tank has
+picked them up. The
 tank drives to the nearest forest tile within 20 tiles that no hostile
 pillbox covers, with no enemy tank within 10 tiles and a path of low cost. It
 stops within 1.8 tiles of the tile and sends the builder for trees. The trip
-ends when the tank has the trees that the goal needs and at least 12, after
+ends when the tank has the trees that the goal needs and its tree budget, after
 40 seconds, or when a hostile pillbox covers the tank. A trip that ends
 without the trees that the goal needs blocks new trips for 30 seconds, and
 the goal then goes on as before, for example with an abandoned attack. After
@@ -234,16 +262,40 @@ up to 4 pillboxes around each base of the fort, and 2 around other bases.
 Each pillbox is 2 to 3 tiles from its base, so the pillboxes of one base
 cover each other. The tank takes its carried pillboxes to the fort when that
 is at most 25 tiles farther than the nearest safe base, and stays on the
-base until the builder has put them down. It attacks pillboxes within 12
-tiles of the fort that no other pillbox covers, to get more.
+base until the builder has put them down. A base can have no free tile:
+walls, roads and river around it leave no grass, swamp, crater or rubble 2 to
+3 tiles away (bases 4 and 6 on Everard Island). Then the tank takes the
+pillboxes to the nearest other safe base that has a free tile. It attacks
+pillboxes within 12 tiles of the fort that no other pillbox covers, to get
+more.
 
 A pillbox fires only at the nearest hostile tank, and each hit on it halves
 its fire interval, also a hit by its owner. So when an enemy tank is in the
 range of a friendly pillbox that fires slowly, the brain shoots that pillbox
-until it fires each 12 ticks, and the builder repairs it later.
+until it fires each 12 ticks, and the builder repairs it later. It does so
+only while the tank is clear of the fire lines of friendly pillboxes.
 
 In quick expansion, the brain does not build forts: they cost time and
 defend against nobody who is near.
+
+### Fire lines
+
+A friendly pillbox fires at the nearest enemy tank in its range of 8.5 tiles.
+Its shell starts 0.5 tiles from the pillbox, and it hits each tank that it
+meets, also a tank of its owner. It also kills a builder that it passes. So
+the segment from the pillbox to that enemy tank is dangerous for our tank and
+our builder. The world model keeps these segments (`fireLines`), cut short at
+the first wall, forest, boat or pillbox on the way, and it treats a distance
+of 1 tile from a segment as dangerous.
+
+- The brain does not make a pillbox angry while the tank is on or within 1.5
+  tiles of a fire line, and it stops when the tank comes onto one.
+- A tank that stands and waits on a fire line (on a base, at forest, at a
+  river) moves off it, in the state `escaping`. A tank that needs armour
+  stays on its base. A retreat and the choice of a base to park on prefer a
+  base off the fire lines, when one is within 25 tiles more.
+- The builder does not go to a tile when its walk from the tank comes near a
+  fire line.
 
 ### Walls
 

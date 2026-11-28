@@ -58,12 +58,13 @@ extension BaseCollectorBrain {
 
     /// Returns the tile around `base` where the builder puts a carried
     /// pillbox down, or nil when `base` has its pillboxes or no tile is free.
-    /// Tiles that the tank crosses often and tiles where a placement failed do
-    /// not count.
+    /// Tiles that the tank crosses often, tiles where a placement failed and
+    /// tiles that the builder cannot reach safely from `base` do not count.
     func pillSpot(around base: BaseInfo, fort: BaseInfo?) -> TilePos? {
         let busy = traffic.counts.filter { $0.value >= (buildsForts ? busyTileCrossings : 1) }.keys
         return world.pillPlacementSpot(around: base, maxPills: pillTarget(for: base, fort: fort),
-                                       excluding: failedPlacements.union(busy))
+                                       excluding: failedPlacements.union(busy),
+                                       isAllowed: { self.builderIsSafe(at: $0, from: base.pos.vec2f) })
     }
 
     /// True when the tank carries a pillbox and the trees to put it down.
@@ -79,18 +80,24 @@ extension BaseCollectorBrain {
 
     /// Returns the friendly base where the tank puts its carried pillboxes
     /// down: the base of the fort group with a free tile nearest to the fort
-    /// base. Returns nil when the tank cannot put a pillbox down, or when
-    /// that base is more than `fortDetour` farther than the nearest safe
+    /// base. A base can have no free tile, for example when walls and roads
+    /// surround it. Then the nearest other safe friendly base with a free tile
+    /// is the choice. Returns nil when the tank cannot put a pillbox down, or
+    /// when that base is more than `fortDetour` farther than the nearest safe
     /// friendly base.
     func pillDeliveryBase(tankTile: TilePos) -> BaseInfo? {
         guard buildsForts, canPlacePill, let fort = fortBase(near: tankTile),
               let nearest = world.nearestSafeFriendlyBase(to: tankTile) else { return nil }
-        let candidates = baseGroup(of: fort).filter {
-            world.pillsThreatening($0.pos).isEmpty && pillSpot(around: $0, fort: fort) != nil
+        func isOpen(_ base: BaseInfo) -> Bool {
+            return world.pillsThreatening(base.pos).isEmpty && pillSpot(around: base, fort: fort) != nil
         }
-        guard let best = candidates.min(by: { $0.pos.floatDistance(to: fort.pos) < $1.pos.floatDistance(to: fort.pos) }),
-              best.pos.floatDistance(to: tankTile) <= nearest.pos.floatDistance(to: tankTile) + fortDetour else { return nil }
-        return best
+        let best = baseGroup(of: fort).filter(isOpen)
+            .min(by: { $0.pos.floatDistance(to: fort.pos) < $1.pos.floatDistance(to: fort.pos) })
+            ?? world.friendlyBases.filter(isOpen)
+                .min(by: { $0.pos.floatDistance(to: tankTile) < $1.pos.floatDistance(to: tankTile) })
+        guard let base = best,
+              base.pos.floatDistance(to: tankTile) <= nearest.pos.floatDistance(to: tankTile) + fortDetour else { return nil }
+        return base
     }
 
     /// The distance from the fort base within which the brain takes live
@@ -128,6 +135,8 @@ extension BaseCollectorBrain {
     /// and the pillbox fires slowly. A pillbox fires only at the nearest
     /// hostile tank, and each hit on it halves its fire interval, also a hit
     /// by its owner. So a few shells make the pillbox fire fast at the enemy.
+    /// It does not start while the tank is on or near the fire line of a
+    /// friendly pillbox.
     func considerAngeringPill(gameState: GSRobotGameState) {
         switch state {
         case .angeringPill, .escaping, .buildingBoat:
@@ -139,6 +148,9 @@ extension BaseCollectorBrain {
         }
         guard buildsForts, gameState.tankhasboat == 0, gameState.tankshells > Int32(kLowShellsThreshold) + 3 else { return }
         let tank = gameState.tankposition
+        // An angry pillbox fires fast at the enemy tank, and its shells hit
+        // each tank on the way.
+        guard !world.isOnFireLine(tank, margin: WorldModel.fireLineClearance) else { return }
         let candidates = world.pills.filter { pill in
             pill.ownership == .friendly && pill.armorLevel >= angryMinArmour
                 && pillHeat.fireInterval(of: pill.number) > angryInterval
@@ -162,8 +174,12 @@ extension BaseCollectorBrain {
             return
         }
         let enemyNear = world.enemyTanks.contains { distance($0.position, pill.pos.vec2f) <= WorldModel.pillRange + 1 }
+        let onFireLine = world.isOnFireLine(gameState.tankposition)
         if pillHeat.fireInterval(of: pill.number) <= angryInterval || !enemyNear || pill.armorLevel < angryMinArmour
-            || tickCount - anger.startTick > angryTimeout || gameState.tankshells <= Int32(kLowShellsThreshold) {
+            || tickCount - anger.startTick > angryTimeout || gameState.tankshells <= Int32(kLowShellsThreshold) || onFireLine {
+            if onFireLine {
+                NSLog("[Brain] The tank is on the fire line of pillbox %d — stop making it angry", pill.number)
+            }
             NSLog("[Brain] Pillbox %d fires each %.0f ticks", pill.number, pillHeat.fireInterval(of: pill.number))
             endAngeringPill()
             return
@@ -181,6 +197,34 @@ extension BaseCollectorBrain {
         cmd.gunup = aim.gunup
         cmd.gundown = aim.gundown
         cmd.fire = aim.fire
+    }
+
+    // MARK: - Fire lines
+
+    /// The states in which the tank stands and waits.
+    private var isWaitingState: Bool {
+        switch state {
+        case .refueling, .scanning, .angeringPill, .gettingTrees, .buildingBoat:
+            return true
+        case .navigatingToBase, .attackingBase, .retreatingToRefuel, .exploring, .escaping, .attackingPill,
+             .fightingTank, .fetchingBuilder:
+            return false
+        }
+    }
+
+    /// Starts to leave the fire line of a friendly pillbox when the tank
+    /// stands on it and waits. The shells of the pillbox hit each tank on the
+    /// way to the enemy. A tank that needs to refuel stays on its base: a
+    /// retreat chooses a base that is off the fire lines when one is near.
+    func considerLeavingFireLine(gameState: GSRobotGameState, tankTile: TilePos) {
+        guard isWaitingState, gameState.tankhasboat == 0, gameState.tankspeed < 1.0,
+              world.isOnFireLine(gameState.tankposition),
+              !(state == .refueling && shouldRetreat(gameState: gameState)),
+              let safe = world.nearestSafeTile(from: tankTile) else { return }
+        NSLog("[Brain] The tank waits on the fire line of a friendly pillbox — moving to (%d, %d)", safe.x, safe.y)
+        escapeTarget = safe
+        planPathToTarget(from: tankTile, to: safe)
+        state = .escaping
     }
 
     private func endAngeringPill() {

@@ -103,6 +103,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var progress = ProgressTracker()
     /// True when the tank was alive on the previous step.
     var wasAlive = false
+    /// The state of the builder on the previous step: 0 dead, 1 in the tank,
+    /// 2 out of the tank.
+    var lastBuilderState: Int32 = 1
     var lastHadBoat = false
     var unreachableTargets: [TilePos: Int] = [:]  // pos -> tick when it was blacklisted
 
@@ -138,6 +141,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The river tile on which the builder builds a boat, and the land tile
     /// where the tank waits, while the brain builds a boat.
     var boatSite: (river: TilePos, stand: TilePos)?
+    /// The step count until which the budget of trees counts a boat: the brain
+    /// needed one at a goal that it could not reach on foot.
+    var boatNeededUntil = 0
     /// The step count at which the brain started to build the boat.
     var boatBuildStartTick = 0
     /// The river tiles where the brain could not build a boat.
@@ -222,6 +228,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             if wasAlive {
                 // Just died — reset everything for respawn
                 NSLog("[Brain] Tank died — resetting state")
+                NSLog("[Brain] Tank died carrying %d pillboxes and %d trees, builder state %d", stocks.pills, stocks.trees, lastBuilderState)
                 world.deathSpots = Array((world.deathSpots + [lastTankTile]).suffix(maxDeathSpots))
                 resetBrainState()
             }
@@ -232,6 +239,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // The tank spawned here, at the start or after a death.
             spawnPoints.insert(tilePosFromVec2f(gameState.tankposition))
         }
+        if lastBuilderState != 0 && gameState.builderstate == 0 && wasAlive {
+            NSLog("[Brain] Builder lost")
+        }
+        lastBuilderState = gameState.builderstate
         wasAlive = true
 
         replanCounter += 1
@@ -249,7 +260,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         hostileArmour.update(from: gameState, firedAt: firedAtBase)
         firedAtBase = nil
         threatWatch.update(world: world, tank: gameState.tankposition, step: tickCount)
-        posture = Posture.choose(hasOpponents: world.hasOpponents, threats: threatWatch, at: tickCount)
+        posture = Posture.choose(hasOpponents: world.hasOpponents, threats: threatWatch,
+                                 carriedPills: Int(gameState.tankpillcount), at: tickCount)
         world.risk = posture.risk
         pillHeat.update(pills: world.pills, tick: gameState.tick)
         world.hotPills = pillHeat.pills(firingFasterThan: hotPillInterval)
@@ -343,6 +355,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
         considerFight(gameState: gameState)
         considerAngeringPill(gameState: gameState)
+        considerLeavingFireLine(gameState: gameState, tankTile: tankTile)
         considerFetchingBuilder(gameState: gameState, tankTile: tankTile)
 
         // Run state machine
@@ -523,7 +536,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Look for the best target base. Neutral bases come first; before a
         // hostile base, the tank takes its carried pillboxes to the fort.
         let target = pickTargetBase(tankTile: tankTile)
-        if let pill = nearDeadPill(tankTile: tankTile) {
+        if startTreeTripForPills(gameState: gameState, tankTile: tankTile) {
+            // The builder needs trees to put the carried pillboxes down.
+        } else if let pill = nearDeadPill(tankTile: tankTile) {
             NSLog("[Brain] Dead pillbox %d near — picking it up", pill.number)
             startPillAttack(pill)
         } else if target?.ownership != .neutral, let delivery = pillDeliveryBase(tankTile: tankTile) {
@@ -535,8 +550,6 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // A pillbox near the fort, for the fort.
             NSLog("[Brain] Pillbox %d for the fort", pill.number)
             startPillAttack(pill)
-        } else if target?.ownership != .neutral, startTreeTripForPlacement(gameState: gameState, tankTile: tankTile) {
-            // The builder needs trees to put the carried pillbox down.
         } else if let target = target {
             targetBase = target
             NSLog("[Brain] Target: %@ base at (%d, %d)", "\(target.ownership)", target.pos.x, target.pos.y)
@@ -597,6 +610,12 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return
         }
         if let base = refuelBaseCandidate(near: tankTile) {
+            if tankTile != base.pos && world.isOnFireLine(base.pos.vec2f) {
+                // A friendly pillbox fires along this base. Wait until the
+                // enemy tank moves.
+                cmd.decelerate = true
+                return
+            }
             refuelBase = base
             if tankTile == base.pos {
                 // Already parked on the base, which refuels the tank. Stay in
@@ -663,11 +682,20 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     }
 
     func handleEscaping(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
-        guard let target = escapeTarget, !world.pillsThreatening(tankTile).isEmpty else {
+        guard let target = escapeTarget,
+              !world.pillsThreatening(tankTile).isEmpty || world.isOnFireLine(gameState.tankposition) else {
             escapeTarget = nil
             state = .scanning
             cmd.decelerate = true
             return
+        }
+        // A fire line moves with the enemy tank, so the tile can lose its
+        // clearance.
+        if world.isOnFireLine(target.vec2f, margin: WorldModel.fireLineClearance),
+           let next = world.nearestSafeTile(from: tankTile), next != target {
+            escapeTarget = next
+            replanCounter = replanInterval
+            return handleEscaping(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
         if replanCounter >= replanInterval {
             planPathToTarget(from: tankTile, to: target)
@@ -688,6 +716,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Check if target base ownership changed (someone else captured it)
         if world.base(at: target.pos)?.ownership == .friendly {
             // Already ours! Pick a new target.
+            state = .scanning
+            return
+        }
+
+        // A tank that carries pillboxes does not attack a base.
+        if target.ownership == .hostile && !posture.attacksBases {
+            NSLog("[Brain] Carrying %d pillboxes — not going to the hostile base at (%d, %d)", stocks.pills, target.pos.x, target.pos.y)
+            currentPath = nil
             state = .scanning
             return
         }
@@ -755,6 +791,14 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
 
     func handleAttacking(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         guard let target = targetBase else {
+            state = .scanning
+            return
+        }
+
+        // A tank that carries pillboxes does not attack a base.
+        if !posture.attacksBases && world.base(at: target.pos)?.ownership == .hostile {
+            NSLog("[Brain] Carrying %d pillboxes — leaving the hostile base at (%d, %d)", stocks.pills, target.pos.x, target.pos.y)
+            currentPath = nil
             state = .scanning
             return
         }
@@ -1068,6 +1112,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         fightPlayer = nil
         angryPill = nil
         treeTrip = nil
+        boatNeededUntil = 0
         exploreFailCount = 0
         // Keep failedExploreChunks: a place that the tank could not reach
         // stays so after a respawn.
@@ -1139,6 +1184,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return cost(base) + 0.5 * armour(base)
         }
         let canShoot = stocks.shells > Int32(kLowShellsThreshold)
+        // A tank that carries pillboxes to put down does not attack a base:
+        // the pillboxes that it drops when it dies go to the enemy.
+        guard posture.attacksBases else { return nil }
         if let best = world.hostileBases.filter({ base in
             isReachable(base) && world.pillsInRange(base.pos).isEmpty
                 && (canShoot || armour(base) < BaseArmourEstimates.blockingArmour)

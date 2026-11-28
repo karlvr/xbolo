@@ -284,6 +284,64 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   duels, +1.10 ± 0.13 in 256 open duels, and +0.47 ± 0.13 as the first of
   four players in 128 tournament games. Deaths rose by 5% in duels and by
   23% in four-player games.
+- **Fire lines of friendly pillboxes.** A friendly pillbox fires at the
+  nearest enemy tank in its range, and its shell hits each tank on the way,
+  also our tank, and kills a builder that it passes (`shelllogic`,
+  `shellcollisiontest` and `killpointbuilder` in `client.c`). In a real game,
+  a robot stood on its base between its own pillbox and the person's tank,
+  made the pillbox angry, and died of the pillbox's fire. The world model now
+  keeps the segment from each live friendly pillbox to its target
+  (`FireLines.swift`). The brain does not make a pillbox angry while the tank
+  is within 1.5 tiles of a segment, a tank that waits on a segment moves off
+  it, a retreat prefers a base off the segments, and the builder does not
+  walk to a tile when its route comes within a tile of a segment. A fire
+  line is rare in duels: in 256 tournament duels the brain left a line 1
+  time, and it made a pillbox angry 10 times against 11 times before.
+  Against the brain before, parts 1 and 2 gave -0.00 ± 0.13 bases held in
+  256 tournament duels (554 deaths against 556) and -0.01 ± 0.12 in 256 open
+  duels (624 against 628).
+- **Builder safety on bases.** On a base, the builder put pillboxes down and
+  repaired pillboxes without the check `builderIsSafe`, which the rules away
+  from a base had. Both now use it, and it also looks at the fire lines.
+  Before, a robot sent its builder to repair a pillbox in the line of fire,
+  and the builder died.
+- **A pillbox when an enemy tank is near.** A tank that dies drops its
+  pillboxes with 0 armour, and the enemy takes them. A pillbox on the map
+  has 15 armour and stays ours. So when the tank is nearly still, has a
+  builder, a carried pillbox and 4 trees, and an enemy tank is 7.5 to 12
+  tiles away, the builder puts one pillbox down 1 to 2 tiles from the tank,
+  on a tile that has the enemy within 8 tiles, a clear line of fire, and
+  the tank off the line (`nearEnemyPillSpot`). With the enemy nearer, about
+  half of the builders died (4 of 8, and 5 of 7 in two tests), so the rule
+  waits until the enemy is farther away. It is rare: 2 times in 256
+  tournament duels.
+- **The tree budget.** The tree stock of 12 and the reserve of 20 on a base
+  are now one budget (`treeBudget`): 4 trees for each carried pillbox, 2 for
+  each wall that the next pillbox take needs, 20 when a goal needs a boat,
+  and 20 for roads and repairs, at most 40. A reserve of 20 and one of 12
+  were even in duels (-0.06 ± 0.14 bases held in 256 tournament duels);
+  the brain keeps 20, because roads, walls, boats and repairs all take
+  trees. The trip for the trees of the
+  carried pillboxes is now the first goal after a retreat or an escape, and
+  the builder cuts forest on a base until the tank has the budget. While the
+  tank carries pillboxes to put down (not the one blocker in quick
+  expansion), it uses the careful risk profile and does not attack hostile
+  bases. In 256 tournament duels, a dying tank dropped 9 pillboxes against 7
+  for the brain before, and in 256 open duels 3 against 8.
+- **Bases without a free tile.** On Everard Island, bases 4 (121, 123) and 6
+  (139, 125) lie in a maze of walls and roads. The 20 tiles that are 2 to 3
+  tiles from the base hold only wall and road, so `pillPlacementSpot` finds
+  no grass, swamp, crater or rubble tile. A wider ring does not help,
+  because the builder walks in a straight line and the walls stop it. The one
+  tile that robot B used, (139, 122), was rubble from a shot wall, and
+  the busy-tile rule then took it. The brain took the pillboxes to the fort
+  base, found no tile there, and carried them. Now the delivery goes to the
+  nearest other safe friendly base that has a free tile.
+  Together, parts 1 to 5 give -0.02 ± 0.14 bases held in 256 tournament
+  duels (545 deaths against 551), -0.02 ± 0.12 in 256 open duels (628 against
+  637), and -0.02 ± 0.02 as the first of four players in 128 tournament
+  games (260 deaths against 272). The 40 scenarios pass 40 of 40, and the
+  brain before passes 39 of 40.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.

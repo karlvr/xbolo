@@ -23,12 +23,10 @@ extension BaseCollectorBrain {
 
     /// The friendly pillboxes that the builder puts around each base.
     var pillsPerBase: Int { posture.pillsPerBase }
-    /// The trees below which the builder gets more from forest nearby, while
-    /// the tank waits on a friendly base. While the tank drives, the lower
-    /// `treeStockTarget` counts.
-    var treeReserve: Int32 { 20 }
     /// The trees for one pillbox.
     var pillTrees: Int32 { 4 }
+    /// The trees for one wall.
+    var wallTrees: Int32 { 2 }
     /// The trees that the builder keeps for a pillbox when it builds roads.
     /// A road takes 2.
     var roadMinTrees: Int32 { pillTrees + 2 }
@@ -55,7 +53,9 @@ extension BaseCollectorBrain {
     /// hot pillbox dies before it can leave the range.
     var spawnSafetyDistance: Float { WorldModel.pillRange + 1 }
 
-    /// Uses the builder. While the tank waits on a friendly base out of the
+    /// Uses the builder. When an enemy tank is near, the builder puts a
+    /// carried pillbox down at once (`nearEnemyPillSpot`). While the tank
+    /// waits on a friendly base out of the
     /// range of hostile pillboxes, the builder puts carried pillboxes down
     /// around the base, where they defend it, and repairs damaged friendly
     /// pillboxes near it. It gets trees from forest nearby when the tank has
@@ -63,7 +63,8 @@ extension BaseCollectorBrain {
     /// spare, it builds roads on the slow tiles nearby that the tank crosses
     /// most. Away from a base, the builder repairs damaged friendly
     /// pillboxes nearby, and while the tank drives on foot, it gets trees
-    /// from forest next to the tank when the tank has few.
+    /// from forest next to the tank when the tank has few. The builder works
+    /// only on tiles that are safe (`builderIsSafe`).
     func useBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         guard gameState.builderstate == 1 else { return }
         if let job = builderJob {
@@ -71,7 +72,13 @@ extension BaseCollectorBrain {
             builderJob = nil
         }
         guard cmd.buildercommand == .BUILDERNILL, world.pillsThreatening(tankTile).isEmpty else { return }
-        if let base = world.base(at: tankTile), base.ownership == .friendly {
+        if let spot = nearEnemyPillSpot(gameState: gameState, tankTile: tankTile) {
+            let enemyDistance = world.enemyTanks.map { distance($0.position, gameState.tankposition) }.min() ?? 0
+            NSLog("[Brain] Builder: pillbox at (%d, %d), enemy tank near at %.1f tiles, %@, %d trees", spot.x, spot.y,
+                  enemyDistance, "\(state)", gameState.tanktrees)
+            builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)
+            send(.BUILDERPILL, to: spot, cmd: cmd)
+        } else if let base = world.base(at: tankTile), base.ownership == .friendly {
             useBuilderOnBase(base, cmd: cmd, gameState: gameState, tankTile: tankTile)
         } else if buildsForts, gameState.tanktrees > 0, state != .angeringPill, let damaged = world.pills.first(where: { pill in
             pill.ownership == .friendly && pill.armorLevel < pillRepairBelow
@@ -80,7 +87,7 @@ extension BaseCollectorBrain {
         }) {
             NSLog("[Brain] Builder: repair pillbox at (%d, %d) on the way", damaged.pos.x, damaged.pos.y)
             send(.BUILDERPILL, to: damaged.pos, cmd: cmd)
-        } else if gameState.tanktrees < treeStockTarget, gameState.tankhasboat == 0, isDrivingState,
+        } else if gameState.tanktrees < treeBudget, gameState.tankhasboat == 0, isDrivingState,
                   let forest = world.nearestForest(to: tankTile, within: Int(passingTreeReach.rounded(.up))),
                   distance(forest.vec2f, gameState.tankposition) <= passingTreeReach,
                   !failedRoads.contains(forest), builderIsSafe(at: forest) {
@@ -119,13 +126,13 @@ extension BaseCollectorBrain {
         } else if gameState.tanktrees > 0, let damaged = world.pills.first(where: { pill in
             pill.ownership == .friendly && pill.armorLevel < pillRepairBelow
                 && pill.pos.floatDistance(to: base.pos) <= pillRepairDistance
-                && world.builderCanWalk(from: position, to: pill.pos)
+                && builderIsSafe(at: pill.pos) && world.builderCanWalk(from: position, to: pill.pos)
         }) {
             // The builder repairs a damaged pillbox near the base, at about
             // 1 tree for each 4 armour.
             NSLog("[Brain] Builder: repair pillbox at (%d, %d)", damaged.pos.x, damaged.pos.y)
             send(.BUILDERPILL, to: damaged.pos, cmd: cmd)
-        } else if gameState.tanktrees < treeReserve,
+        } else if gameState.tanktrees < treeBudget,
                   let forest = roadSpot(from: position, forestOnly: true)
                     ?? world.nearestForest(to: tankTile, within: Int(builderReach)),
                   builderIsSafe(at: forest) {
@@ -237,11 +244,15 @@ extension BaseCollectorBrain {
         }
     }
 
-    /// Returns true when no hostile pillbox covers `tile` and no enemy tank
-    /// is within `builderEnemyDistance` of it.
-    func builderIsSafe(at tile: TilePos) -> Bool {
+    /// Returns true when the builder can work on `tile` safely: no hostile
+    /// pillbox covers `tile`, no enemy tank is within `builderEnemyDistance`
+    /// of it, and the walk from `origin` to `tile` does not come near the
+    /// fire line of a friendly pillbox. `origin` is the place where the
+    /// builder leaves the tank, and the tank is there by default.
+    func builderIsSafe(at tile: TilePos, from origin: Vec2f? = nil) -> Bool {
         return world.pillsThreatening(tile).isEmpty
             && !world.enemyTanks.contains { distance($0.position, tile.vec2f) < builderEnemyDistance }
+            && !world.routeCrossesFireLine(from: origin ?? lastTankPosition, to: tile.vec2f)
     }
 
     /// Returns the tile within `builderReach` of `position` where a road
@@ -265,4 +276,73 @@ extension BaseCollectorBrain {
         return best
     }
 
+
+    // MARK: - Pillbox when an enemy tank is near
+
+    /// The distances from the tank between which an enemy tank makes the
+    /// brain put a carried pillbox down at once. The enemy tank can shoot
+    /// the builder within the range of its gun, so the builder stays in the
+    /// tank when the enemy tank is nearer.
+    var nearEnemyDistance: ClosedRange<Float> { (kMaxRange + 0.5)...12 }
+    /// The distances from the tank, in tiles, between which the builder puts
+    /// a pillbox down when an enemy tank is near. A short walk keeps the
+    /// builder safe.
+    var nearEnemyPillDistance: ClosedRange<Float> { 1.0...2.3 }
+    /// The distance from the new pillbox within which the enemy tank must be:
+    /// a little less than the range of a pillbox, so that the pillbox fires.
+    var nearEnemyPillReach: Float { WorldModel.pillRange - 0.5 }
+    /// The speed of the tank, in tiles per second, above which the builder
+    /// stays in the tank. The builder walks back to the tank wherever it is,
+    /// and a tank that drives away leaves it among the enemy.
+    var nearEnemyMaxSpeed: Float { 1.5 }
+    /// The number of friendly pillboxes within 4 tiles of the tank after
+    /// which the brain puts no more down for an enemy tank.
+    var nearEnemyPillLimit: Int { 4 }
+
+    /// Returns the tile where the builder puts a carried pillbox down now
+    /// because an enemy tank is near, or nil when it should not. The tank
+    /// must carry a pillbox and have the trees for it, with its builder in
+    /// it, and it must be nearly still. The enemy tank must be
+    /// `nearEnemyDistance` away. A pillbox that stands is ours also when the
+    /// tank dies, but one that the tank drops when it dies goes to the
+    /// enemy.
+    ///
+    /// The tile is 1 to 2 tiles from the tank, so the builder walks a short
+    /// way. The enemy tank is in the range of a pillbox there, nothing stops
+    /// its shells, and the tank is not on its line of fire. Of such tiles,
+    /// the tile farthest from the enemy tank is the best.
+    func nearEnemyPillSpot(gameState: GSRobotGameState, tankTile: TilePos) -> TilePos? {
+        guard gameState.tankpillcount > 0, gameState.tanktrees >= pillTrees, gameState.tankhasboat == 0,
+              gameState.tankspeed <= nearEnemyMaxSpeed,
+              let enemy = world.enemyTanks.min(by: { distance($0.position, gameState.tankposition)
+                                                        < distance($1.position, gameState.tankposition) }),
+              nearEnemyDistance.contains(distance(enemy.position, gameState.tankposition)),
+              world.pills.filter({ $0.ownership == .friendly && $0.armorLevel > 0
+                                    && $0.pos.floatDistance(to: tankTile) <= 4 }).count < nearEnemyPillLimit else { return nil }
+        let tank = gameState.tankposition
+        let enemyDistance = distance(enemy.position, tank)
+        var best: TilePos?
+        var bestScore = -Float.greatestFiniteMagnitude
+        for dy in -2...2 {
+            for dx in -2...2 {
+                let spot = TilePos(x: tankTile.x + dx, y: tankTile.y + dy)
+                let walk = distance(spot.vec2f, tank)
+                guard nearEnemyPillDistance.contains(walk), world.canPlacePill(at: spot), !failedPlacements.contains(spot),
+                      distance(enemy.position, spot.vec2f) <= nearEnemyPillReach,
+                      world.pillsThreatening(spot).isEmpty,
+                      world.pillCanShoot(from: spot, at: enemy.position),
+                      FireLine(pill: -1, start: spot.vec2f, end: enemy.position).distance(to: tank)
+                        >= WorldModel.fireLineHalfWidth + WorldModel.fireLineClearance,
+                      !world.routeCrossesFireLine(from: tank, to: spot.vec2f),
+                      world.builderCanWalk(from: tank, to: spot) else { continue }
+                let busy: Float = traffic.count(at: spot) >= busyTileCrossings ? 1 : 0
+                let score = distance(enemy.position, spot.vec2f) - enemyDistance - 0.3 * walk - busy
+                if score > bestScore {
+                    best = spot
+                    bestScore = score
+                }
+            }
+        }
+        return best
+    }
 }

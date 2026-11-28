@@ -153,6 +153,9 @@ class WorldModel {
     private(set) var hasBoat: Bool = false
     /// The tanks of players who are not allies, that the player sees now.
     private(set) var enemyTanks: [EnemyTank] = []
+    /// The lines along which live friendly pillboxes fire at enemy tanks now.
+    /// A tank or a builder on one is in danger.
+    private(set) var fireLines: [FireLine] = []
     /// The numbers of the pillboxes that fire much faster than a calm one,
     /// because a tank hit them recently. Set this before the pathfinder
     /// runs.
@@ -294,6 +297,8 @@ class WorldModel {
                                   ownership: pill.friendly ? .friendly : .hostile, armorLevel: Int(pill.armour),
                                   owner: Int(pill.owner)))
         }
+
+        fireLines = makeFireLines()
 
         let signature = pills.flatMap { [$0.pos.x, $0.pos.y, $0.ownership == .hostile ? 1 : 0, $0.armorLevel] }
             + [hasBoat ? 1 : 0, Int(gameState.tankarmor)]
@@ -468,15 +473,26 @@ class WorldModel {
     /// A pillbox fires at a tank in its range even through walls: the walls
     /// stop its shells, but the shells wear the walls down. So a base in the
     /// range of a live hostile pillbox counts as safe only when there is no
-    /// other base, and then only when walls stand in between. Bases whose
-    /// numbers are in `excluding` do not count.
+    /// other base, and then only when walls stand in between. A base on the
+    /// fire line of a friendly pillbox counts only when there is no other base
+    /// within `fireLineBaseDetour` tiles more.
+    /// Bases whose numbers are in `excluding` do not count.
     func nearestSafeFriendlyBase(to pos: TilePos, excluding: Set<Int> = []) -> BaseInfo? {
         let candidates = friendlyBases.filter { !excluding.contains($0.number) }
         let nearest = { (bases: [BaseInfo]) in
             bases.min(by: { $0.pos.floatDistance(to: pos) < $1.pos.floatDistance(to: pos) })
         }
-        return nearest(candidates.filter { pillsInRange($0.pos).isEmpty })
-            ?? nearest(candidates.filter { pillsThreatening($0.pos).isEmpty })
+        let clear = candidates.filter { pillsInRange($0.pos).isEmpty }
+        if let base = nearest(clear) {
+            // A base on a fire line is the second choice, unless the other
+            // base is far.
+            if isOnFireLine(base.pos.vec2f), let other = nearest(clear.filter { !isOnFireLine($0.pos.vec2f) }),
+               other.pos.floatDistance(to: pos) <= base.pos.floatDistance(to: pos) + Self.fireLineBaseDetour {
+                return other
+            }
+            return base
+        }
+        return nearest(candidates.filter { pillsThreatening($0.pos).isEmpty })
     }
 
     /// Returns the live hostile pillboxes within `pillRange` of `pos`, with
@@ -487,9 +503,9 @@ class WorldModel {
         }
     }
 
-    /// Returns the nearest passable tile that no hostile pillbox threatens,
-    /// within `maxTiles` tiles of a search from `pos`, or nil when there is
-    /// none.
+    /// Returns the nearest passable tile that no hostile pillbox threatens
+    /// and that is clear of the fire lines of friendly pillboxes, within
+    /// `maxTiles` tiles of a search from `pos`, or nil when there is none.
     func nearestSafeTile(from pos: TilePos, maxTiles: Int = 600) -> TilePos? {
         var queue = [pos]
         var seen: Set<TilePos> = [pos]
@@ -497,7 +513,8 @@ class WorldModel {
         while head < queue.count && head < maxTiles {
             let current = queue[head]
             head += 1
-            if movementCost(at: current) != nil && pillsThreatening(current).isEmpty {
+            if movementCost(at: current) != nil && pillsThreatening(current).isEmpty
+                && !isOnFireLine(current.vec2f, margin: Self.fireLineClearance) {
                 return current
             }
             for dy in -1...1 {
@@ -659,8 +676,10 @@ class WorldModel {
     /// tiles from the base, on clear land off roads, and as far as possible
     /// from the other friendly pillboxes, so that the pillboxes cover the
     /// base from different sides. A pillbox stops tanks, so give the tiles
-    /// that the tank drives over in `excluding`: they do not count.
-    func pillPlacementSpot(around base: BaseInfo, maxPills: Int, excluding: Set<TilePos> = []) -> TilePos? {
+    /// that the tank drives over in `excluding`: they do not count. A tile
+    /// counts only when `isAllowed` returns true for it.
+    func pillPlacementSpot(around base: BaseInfo, maxPills: Int, excluding: Set<TilePos> = [],
+                           isAllowed: (TilePos) -> Bool = { _ in true }) -> TilePos? {
         let friendly = pills.filter { $0.ownership == .friendly && $0.pos.floatDistance(to: base.pos) <= 4 }
         guard friendly.count < maxPills else { return nil }
         var best: TilePos?
@@ -676,7 +695,7 @@ class WorldModel {
                 default:
                     continue
                 }
-                guard self.base(at: spot) == nil, !excluding.contains(spot),
+                guard self.base(at: spot) == nil, !excluding.contains(spot), isAllowed(spot),
                       builderCanWalk(from: base.pos.vec2f, to: spot) else { continue }
                 let nearest = friendly.map { $0.pos.floatDistance(to: spot) }.min() ?? 10
                 let score = nearest - d * 0.1

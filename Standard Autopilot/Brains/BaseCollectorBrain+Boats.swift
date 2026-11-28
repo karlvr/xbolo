@@ -30,6 +30,7 @@ extension BaseCollectorBrain {
     /// started.
     func startBuildingBoatOrGetTrees(at site: (river: TilePos, stand: TilePos), gameState: GSRobotGameState,
                                      tankTile: TilePos) -> Bool {
+        boatNeededUntil = tickCount + boatNeedSteps
         if gameState.tanktrees >= boatTrees {
             startBuildingBoat(at: site)
             return true
@@ -39,6 +40,7 @@ extension BaseCollectorBrain {
 
     func startBuildingBoat(at site: (river: TilePos, stand: TilePos)) {
         NSLog("[Brain] Building a boat at (%d, %d)", site.river.x, site.river.y)
+        boatNeededUntil = 0
         boatSite = site
         boatBuildStartTick = tickCount
         currentPath = nil
