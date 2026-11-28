@@ -70,6 +70,30 @@ final class BoloMainViewModel: ObservableObject {
     @Published var messageTarget: MessageTarget = .all
     /// True while the message field is open for the player to write a message.
     @Published var isComposingMessage = false
+    /// The zoom that the toast over the map shows. It is not published here,
+    /// so that a zoom does not update the whole window.
+    let zoomToast = ZoomToastModel()
+}
+
+/// The map zoom that the zoom toast shows for a moment after the player
+/// zooms in or out.
+final class ZoomToastModel: ObservableObject {
+    /// One showing of the toast.
+    struct Notice: Equatable {
+        /// The map zoom, where 1 is one game pixel for each point.
+        let zoom: CGFloat
+        /// A number that is new for each showing, so that the toast shows
+        /// again for the same zoom.
+        let serial: Int
+    }
+
+    /// The last zoom to show, or nil before the first.
+    @Published private(set) var notice: Notice?
+
+    /// Shows `zoom` in the toast for a moment. Call it on the main thread.
+    func show(zoom: CGFloat) {
+        notice = Notice(zoom: zoom, serial: (notice?.serial ?? 0) + 1)
+    }
 }
 
 /// The layout of the game window for one content size, and the size rules of
@@ -208,7 +232,7 @@ struct BoloMainView: View {
                 HStack(alignment: .top, spacing: GameWindowLayout.gap) {
                     ToolRail(controller: controller, model: model)
 
-                    MapFrame(controller: controller)
+                    MapFrame(controller: controller, zoomToast: model.zoomToast)
 
                     SideColumn(
                         gameState: gameState,
@@ -245,6 +269,7 @@ struct BoloMainView: View {
 /// The map in a black frame with rounded corners.
 private struct MapFrame: View {
     let controller: GSXBoloController
+    let zoomToast: ZoomToastModel
 
     /// The space between the frame and the map.
     static let inset: CGFloat = 2
@@ -257,7 +282,54 @@ private struct MapFrame: View {
             .padding(Self.inset)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.black))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(GraphiteTheme.ring, lineWidth: 1))
+            .overlay(alignment: .top) {
+                ZoomToast(model: zoomToast)
+                    .padding(.top, 14)
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// A small label over the map that shows the map zoom for a moment after
+/// the player zooms in or out. 100% is one game pixel for each point, the
+/// size of Mac Bolo's map.
+private struct ZoomToast: View {
+    @ObservedObject var model: ZoomToastModel
+    @State private var isShowing = false
+
+    /// How long the toast stays before it fades.
+    private static let showTime: Duration = .seconds(1)
+
+    var body: some View {
+        Group {
+            if let notice = model.notice {
+                Label {
+                    Text(Double(notice.zoom), format: .percent.precision(.fractionLength(0...1)))
+                        .monospacedDigit()
+                } icon: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(GraphiteTheme.primaryText)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(GraphiteTheme.panel.opacity(0.9)))
+                .overlay(Capsule().strokeBorder(GraphiteTheme.ring, lineWidth: 1))
+            }
+        }
+        .opacity(isShowing ? 1 : 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: model.notice) {
+            guard model.notice != nil else { return }
+            withAnimation(.easeOut(duration: 0.1)) { isShowing = true }
+            do {
+                try await Task.sleep(for: Self.showTime)
+            } catch {
+                return
+            }
+            withAnimation(.easeIn(duration: 0.4)) { isShowing = false }
+        }
     }
 }
 

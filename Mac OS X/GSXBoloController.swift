@@ -1288,10 +1288,12 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     @objc func zoomIn(_ sender: Any?) {
         mapZoom.zoomIn()
+        mainViewModel.zoomToast.show(zoom: mapZoom.factor)
     }
 
     @objc func zoomOut(_ sender: Any?) {
         mapZoom.zoomOut()
+        mainViewModel.zoomToast.show(zoom: mapZoom.factor)
     }
 
     // MARK: - Actions - Menu
