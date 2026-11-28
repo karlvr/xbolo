@@ -191,6 +191,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: XBolo
         CLANG_ENABLE_OBJC_ARC: YES
         CODE_SIGN_IDENTITY: "-"
+        # The entitlements turn off library validation, so that the hardened
+        # app can load robot bundles that other developers sign. This applies to
+        # every library that the app loads.
+        CODE_SIGN_ENTITLEMENTS: Mac OS X/XBolo.entitlements
         COMBINE_HIDPI_IMAGES: YES
         COPY_PHASE_STRIP: YES
         FRAMEWORK_SEARCH_PATHS:
