@@ -57,7 +57,7 @@ change normal play.
 | Builder in forest | half of its road speed | 0.46 of its road speed | replay logs |
 | Parachute of a new builder | 0.59 squares a second | 0.375 squares a second (0.12 pixels a tick) | replay logs |
 
-Two fixes came with these changes:
+Three fixes came with these changes:
 
 - After a base hit, the server limited the fire interval of the wrong
   pillbox. It now limits the pillbox that it heated.
@@ -66,6 +66,10 @@ Two fixes came with these changes:
   neutral. A pillbox or a base whose slot has no player is hostile to every
   tank until a player joins that slot, and base control does not count for
   an empty slot.
+- The server built a pillbox on a damaged wall when a client asked for it.
+  In Mac Bolo, a wall takes a pillbox only when it is rubble, and xbolo's
+  client asks only for swamp, crater, road, rubble and grass. The server now
+  refuses a damaged wall too, and gives the trees back.
 
 ## Rules where xbolo already matches Mac Bolo
 

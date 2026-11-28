@@ -2650,10 +2650,8 @@ TRY
     case kGrassTerrain1:
     case kGrassTerrain2:
     case kGrassTerrain3:
-    case kDamagedWallTerrain0:
-    case kDamagedWallTerrain1:
-    case kDamagedWallTerrain2:
-    case kDamagedWallTerrain3:
+      /* A damaged wall takes a pillbox only when it is rubble, as in Mac
+       * Bolo and as the client asks. */
       server.pills[clbuildpill->pill].x = clbuildpill->x;
       server.pills[clbuildpill->pill].y = clbuildpill->y;
       server.pills[clbuildpill->pill].owner = player;
