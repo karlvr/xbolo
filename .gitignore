@@ -4,3 +4,10 @@ xcuserdata/
 *.mode1
 *.pbxuser
 XBolo.xcodeproj/
+
+# Notarization credentials (copy .env.notarize.example). Never commit them.
+.env.notarize
+*.p8
+
+# Output of the build and release tasks
+/build/

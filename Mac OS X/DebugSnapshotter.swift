@@ -14,8 +14,8 @@ protocol DebugSnapshotProviding: NSView {
 /// recording permission.
 ///
 /// Debug builds only. Call `start()` once at launch. Then post the Darwin
-/// notification `com.gengasw.xbolo.snapshot`, for example with
-/// `notifyutil -p com.gengasw.xbolo.snapshot`. For each visible window, the
+/// notification `com.xk72.xbolo.snapshot`, for example with
+/// `notifyutil -p com.xk72.xbolo.snapshot`. For each visible window, the
 /// snapshotter writes:
 /// - `<number> <title>.png`: the window at its backing scale, including the
 ///   title bar where AppKit can draw it
@@ -33,7 +33,7 @@ final class DebugSnapshotter {
     static let shared = DebugSnapshotter()
 
     /// The name of the Darwin notification that starts a snapshot.
-    static let notificationName = "com.gengasw.xbolo.snapshot"
+    static let notificationName = "com.xk72.xbolo.snapshot"
 
     private var isStarted = false
 

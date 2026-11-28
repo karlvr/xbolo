@@ -1,2 +1,33 @@
+# Toolchain and tasks for XBolo. The Xcode project comes from project.yml
+# (xcodegen). Xcode and its command line tools come from Apple, not from mise.
+#
+# Usage:
+#   mise install                  install the tools
+#   mise tasks                    list the tasks
+#   mise run <task> [arguments]   run a task, with the arguments after its command
+#
+# A task runs in the repository root, with the tools below on its PATH.
 [tools]
-xcodegen = "2.49.0"
+xcodegen = "2.49.0"           # makes XBolo.xcodeproj from project.yml
+uv = "0.13.5"                 # scripts/package.sh: installs dmgbuild
+"pipx:dmgbuild" = "1.6.7"     # scripts/package.sh: makes the .dmg
+
+# The app
+
+[tasks."app:project"]
+description = "Make XBolo.xcodeproj from project.yml"
+run = "xcodegen generate --quiet"
+
+[tasks."app:build"]
+description = "Build the signed Release app into build/export/"
+run = "scripts/package.sh --app-only"
+
+# A release
+
+[tasks."release:package"]
+description = "Build, notarize and tag a release into build/ (--no-notarize for a local test disk image)"
+run = "scripts/package.sh"
+
+[tasks."release:dmg-background"]
+description = "Draw the background picture of the disk image into scripts/dmg/"
+run = "swift scripts/dmg/make-background.swift"

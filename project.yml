@@ -8,6 +8,7 @@ options:
   createIntermediateGroups: true
   defaultConfig: Release
   xcodeVersion: "14.0"
+  bundleIdPrefix: com.xk72
 attributes:
   ORGANIZATIONNAME: Robert Chrzanowski
 configs:
@@ -47,9 +48,16 @@ settings:
     CLANG_WARN_UNGUARDED_AVAILABILITY: YES_AGGRESSIVE
     CLANG_WARN_UNREACHABLE_CODE: YES
     CLANG_WARN__DUPLICATE_METHOD_MATCH: YES
+    # Automatic signing with XK72 Limited, for every target.
+    CODE_SIGN_IDENTITY: Apple Development
+    CODE_SIGN_STYLE: Automatic
     COMBINE_HIDPI_IMAGES: YES
-    CURRENT_PROJECT_VERSION: "1978"
+    # CURRENT_PROJECT_VERSION and MARKETING_VERSION are for development builds
+    # only. scripts/package.sh sets the build number and the version of a build
+    # from the git tags (scripts/build-tags.sh).
+    CURRENT_PROJECT_VERSION: "0"
     DEAD_CODE_STRIPPING: YES
+    DEVELOPMENT_TEAM: 9A5PCU4FSD
     ENABLE_STRICT_OBJC_MSGSEND: YES
     GCC_C_LANGUAGE_STANDARD: gnu99
     GCC_NO_COMMON_BLOCKS: YES
@@ -62,7 +70,7 @@ settings:
     GCC_WARN_UNUSED_VALUE: NO
     GCC_WARN_UNUSED_VARIABLE: YES
     MACOSX_DEPLOYMENT_TARGET: "13.0"
-    MARKETING_VERSION: "0.4.2"
+    MARKETING_VERSION: "0.0.0"
     MTL_FAST_MATH: YES
     SDKROOT: macosx
     SWIFT_VERSION: "5.0"
@@ -190,7 +198,6 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: XBolo
         CLANG_ENABLE_OBJC_ARC: YES
-        CODE_SIGN_IDENTITY: "-"
         # The entitlements turn off library validation, so that the hardened
         # app can load robot bundles that other developers sign. This applies to
         # every library that the app loads.
@@ -211,7 +218,7 @@ targets:
         LIBRARY_SEARCH_PATHS: ""
         MACOSX_DEPLOYMENT_TARGET: "13.0"
         OTHER_LDFLAGS: ""
-        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo
         PRODUCT_NAME: XBolo
         SDKROOT: macosx
         SWIFT_OBJC_BRIDGING_HEADER: Mac OS X/Mac OS X-Bridging-Header.h
@@ -255,8 +262,6 @@ targets:
         CLANG_ENABLE_MODULES: YES
         CLANG_ENABLE_OBJC_ARC: YES
         CLANG_ENABLE_OBJC_WEAK: YES
-        CODE_SIGN_IDENTITY: iPhone Developer
-        DEVELOPMENT_TEAM: "9A5PCU4FSD"
         GCC_PRECOMPILE_PREFIX_HEADER: YES
         GCC_PREFIX_HEADER: iPhone/XBolo_Prefix.pch
         GCC_PREPROCESSOR_DEFINITIONS:
@@ -268,7 +273,7 @@ targets:
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
           - "@executable_path/Frameworks"
-        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo
         PRODUCT_NAME: XBolo
         SDKROOT: iphoneos
         SWIFT_OBJC_BRIDGING_HEADER: iPhone/iPhone-Bridging-Header.h
@@ -292,10 +297,14 @@ targets:
     settings:
       base:
         CLANG_ENABLE_OBJC_WEAK: YES
-        CODE_SIGN_IDENTITY: "-"
+        # A tool has no bundle, so the binary holds its Info.plist. The code
+        # signature gets the identifier and the version from it.
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         GCC_MODEL_TUNING: G5
         GCC_VERSION: com.apple.compilers.llvm.clang.1_0
+        GENERATE_INFOPLIST_FILE: YES
         INSTALL_PATH: "$(HOME)/bin"
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.tracker
         PRODUCT_NAME: XBolo Tracker
       configs:
         Debug:
@@ -335,11 +344,15 @@ targets:
     settings:
       base:
         CLANG_ENABLE_OBJC_WEAK: YES
-        CODE_SIGN_IDENTITY: "-"
         COPY_PHASE_STRIP: YES
+        # A tool has no bundle, so the binary holds its Info.plist. The code
+        # signature gets the identifier and the version from it.
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         GCC_MODEL_TUNING: G5
         GCC_VERSION: com.apple.compilers.llvm.clang.1_0
+        GENERATE_INFOPLIST_FILE: YES
         INSTALL_PATH: "/usr/local/bin"
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.dedicated-host
         PRODUCT_NAME: Dedicated Host
       configs:
         Debug:
@@ -393,10 +406,8 @@ targets:
         CLANG_WARN_OBJC_ROOT_CLASS: YES_ERROR
         CLANG_WARN_UNREACHABLE_CODE: YES
         CLANG_WARN__DUPLICATE_METHOD_MATCH: YES
-        CODE_SIGN_IDENTITY: "-"
         COMBINE_HIDPI_IMAGES: YES
         COPY_PHASE_STRIP: NO
-        CURRENT_PROJECT_VERSION: "2"
         ENABLE_STRICT_OBJC_MSGSEND: YES
         GCC_NO_COMMON_BLOCKS: YES
         GCC_PREPROCESSOR_DEFINITIONS:
@@ -412,8 +423,7 @@ targets:
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
           - "@executable_path/../Frameworks"
-        MARKETING_VERSION: "1.0"
-        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.XBolo-Map-Editor
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo-map-editor
         PRODUCT_NAME: "$(TARGET_NAME)"
       configs:
         Debug:
@@ -438,9 +448,7 @@ targets:
       base:
         CLANG_ENABLE_MODULES: YES
         CLANG_ENABLE_OBJC_ARC: YES
-        CODE_SIGN_IDENTITY: "-"
         COPY_PHASE_STRIP: NO
-        CURRENT_PROJECT_VERSION: "1"
         ENABLE_STRICT_OBJC_MSGSEND: YES
         GCC_PREPROCESSOR_DEFINITIONS: "$(inherited)"
         GCC_WARN_UNUSED_FUNCTION: YES
@@ -450,8 +458,7 @@ targets:
           - "$(inherited)"
           - "@executable_path/../Frameworks"
           - "@loader_path/../Frameworks"
-        MARKETING_VERSION: "1.0"
-        PRODUCT_BUNDLE_IDENTIFIER: com.github.maddthesane.Standard-Autopilot
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.Standard-Autopilot
         PRODUCT_NAME: "$(TARGET_NAME)"
         SKIP_INSTALL: YES
         SWIFT_OBJC_BRIDGING_HEADER: Standard Autopilot/Standard Autopilot-Bridging-Header.h
@@ -476,11 +483,8 @@ targets:
         CLANG_ENABLE_OBJC_WEAK: YES
         CLANG_WARN_DOCUMENTATION_COMMENTS: YES
         CLANG_WARN_UNGUARDED_AVAILABILITY: YES_AGGRESSIVE
-        CODE_SIGN_IDENTITY: ""
-        CODE_SIGN_STYLE: Manual
         COMBINE_HIDPI_IMAGES: YES
         COPY_PHASE_STRIP: NO
-        CURRENT_PROJECT_VERSION: "1"
         DEFINES_MODULE: YES
         DYLIB_COMPATIBILITY_VERSION: "1"
         DYLIB_CURRENT_VERSION: "1"
@@ -494,7 +498,7 @@ targets:
           - "$(inherited)"
           - "@executable_path/../Frameworks"
           - "@loader_path/Frameworks"
-        PRODUCT_BUNDLE_IDENTIFIER: com.github.MaddTheSane.BoloKit
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.BoloKit
         PRODUCT_NAME: "$(TARGET_NAME:c99extidentifier)"
         SKIP_INSTALL: YES
         VERSIONING_SYSTEM: apple-generic
@@ -523,13 +527,7 @@ targets:
         CLANG_ENABLE_OBJC_ARC: YES
         CLANG_ENABLE_OBJC_WEAK: YES
         CODE_SIGN_ENTITLEMENTS: newQLGenerator/newQLGenerator.entitlements
-        CODE_SIGN_IDENTITY: "-"
-        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": iPhone Developer
-        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": iPhone Developer
-        CODE_SIGN_STYLE: Automatic
         COPY_PHASE_STRIP: NO
-        "DEVELOPMENT_TEAM[sdk=iphoneos*]": "9A5PCU4FSD"
-        "DEVELOPMENT_TEAM[sdk=iphonesimulator*]": "9A5PCU4FSD"
         GCC_C_LANGUAGE_STANDARD: gnu11
         GCC_WARN_UNUSED_FUNCTION: YES
         GENERATE_INFOPLIST_FILE: YES
@@ -550,7 +548,7 @@ targets:
           - "@executable_path/Frameworks"
           - "@executable_path/../../Frameworks"
         MACOSX_DEPLOYMENT_TARGET: "12.0"
-        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo.newQLGenerator
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.newQLGenerator
         PRODUCT_NAME: "$(TARGET_NAME)"
         SKIP_INSTALL: YES
         SUPPORTED_PLATFORMS: macosx iphonesimulator iphoneos
@@ -562,6 +560,7 @@ targets:
         Debug:
           GCC_DYNAMIC_NO_PIC: NO
         Release:
+          ENABLE_HARDENED_RUNTIME: YES
           ENABLE_NS_ASSERTIONS: NO
           VALIDATE_PRODUCT: YES
 
@@ -578,10 +577,7 @@ targets:
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
         CLANG_ENABLE_OBJC_ARC: YES
         CLANG_ENABLE_OBJC_WEAK: YES
-        CODE_SIGN_IDENTITY: iPhone Developer
-        CODE_SIGN_STYLE: Automatic
         COPY_PHASE_STRIP: NO
-        DEVELOPMENT_TEAM: "9A5PCU4FSD"
         GCC_C_LANGUAGE_STANDARD: gnu11
         GCC_WARN_UNUSED_FUNCTION: YES
         GENERATE_INFOPLIST_FILE: YES
@@ -593,7 +589,7 @@ targets:
           - "$(inherited)"
           - "@executable_path/Frameworks"
           - "@executable_path/../../Frameworks"
-        PRODUCT_BUNDLE_IDENTIFIER: com.gengasw.xbolo.MapThumbnails
+        PRODUCT_BUNDLE_IDENTIFIER: com.xk72.xbolo.MapThumbnails
         PRODUCT_NAME: "$(TARGET_NAME)"
         SDKROOT: iphoneos
         SKIP_INSTALL: YES
@@ -657,9 +653,10 @@ targets:
         INFOPLIST_FILE: XBolo Quick Look Plug-in/Info.plist
         INSTALL_PATH: "/Library/QuickLook"
         MACOSX_DEPLOYMENT_TARGET: "13.0"
-        PRODUCT_BUNDLE_IDENTIFIER: "com.gengasw.xbolo.qlgenerator.${PRODUCT_NAME:rfc1034identifier}"
+        PRODUCT_BUNDLE_IDENTIFIER: "com.xk72.xbolo.qlgenerator.${PRODUCT_NAME:rfc1034identifier}"
         PRODUCT_NAME: XBolo Quick Look Plug-in
         SDKROOT: macosx
+        SKIP_INSTALL: YES
         WRAPPER_EXTENSION: qlgenerator
       configs:
         Debug:

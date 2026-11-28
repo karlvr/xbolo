@@ -23,8 +23,8 @@ All the graphics and sounds are captured from the original Bolo © 1993 Stuart C
 XcodeGen (https://github.com/yonaskolb/XcodeGen) generates the Xcode project from `project.yml`. The repository does not contain `XBolo.xcodeproj`. mise (https://mise.jdx.dev) controls the XcodeGen version, which `mise.toml` pins.
 
 1. Install mise, for example with `brew install mise`.
-2. Install the pinned XcodeGen version: `mise install`.
-3. Get the TCMPortMapper submodule: `git submodule update --init`.
+2. Install the pinned tools: `mise install`.
+3. Get the TCMPortMapper submodule: `git submodule update --init --recursive`.
 4. Generate the project: `mise exec -- xcodegen generate`.
 5. Open `XBolo.xcodeproj` in Xcode.
 
@@ -33,3 +33,30 @@ If mise is active in your shell, you can use `xcodegen generate` instead of `mis
 Generate the project again after you add, move or remove a file, and after you change `project.yml`. Do not change build settings or target membership in Xcode, because the next generation deletes those changes. Change `project.yml` instead.
 
 To use a different XcodeGen version, change `mise.toml`, for example with `mise use xcodegen@<version>`.
+
+The project signs each target automatically for XK72 Limited (team 9A5PCU4FSD). A build needs a certificate of that team in the keychain.
+
+## Releasing
+
+mise runs the build and the release. `mise tasks` lists the tasks. `scripts/package.sh` does the work.
+
+- `mise run app:build` builds the Release app into `build/export/`, signed with Developer ID.
+- `mise run release:package --no-notarize` also makes the disk image, without notarization. Use it to check the disk image.
+- `mise run release:package` makes the release: a signed, notarized and stapled app and disk image.
+
+The version and the build number come from git tags, not from files in the repository:
+
+- A tag `releases/<version>`, such as `releases/1.0`, gives the version. A build uses the highest such tag that `HEAD` contains. With no such tag, the version is 0.0.0, and `release:package` stops.
+- A tag `builds/<number>` gives the build number. A build uses the number of the build tag on `HEAD`, or else the next number. `release:package` makes this tag after the notarization.
+
+A build in Xcode has the version 0.0.0 and the build number 0.
+
+To release a new version:
+
+1. Copy `.env.notarize.example` to `.env.notarize` and fill it in. Do this one time only.
+2. Commit all changes.
+3. Tag the commit with the version, for example `git tag releases/1.0`.
+4. Run `mise run release:package`.
+5. Push the two tags that the script names at the end.
+
+`scripts/dmg/settings.py` sets the layout of the disk image. After you change the background picture in `scripts/dmg/make-background.swift`, run `mise run release:dmg-background` and commit the pictures.

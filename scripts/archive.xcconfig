@@ -1,0 +1,8 @@
+// Build settings for `xcodebuild archive` (scripts/package.sh).
+//
+// An archive that Xcode can export contains the app only. The TCMPortMapper
+// submodule also installs its framework into the archive, although the app
+// embeds the framework. This file stops that install, with no change to the
+// submodule. Each other target keeps its own SKIP_INSTALL.
+SKIP_INSTALL = $(SKIP_INSTALL_IN_$(TARGET_NAME:c99extidentifier):default=$(inherited))
+SKIP_INSTALL_IN_TCMPortMapper = YES
