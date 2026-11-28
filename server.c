@@ -2715,24 +2715,20 @@ TRY
 
   if ((pill = findpill(clrepairpill->x, clrepairpill->y)) != -1 && findbase(clrepairpill->x, clrepairpill->y) == -1) {
     switch (server.terrain[clrepairpill->y][clrepairpill->x]) {
-    case kSwampTerrain0:
-    case kSwampTerrain1:
-    case kSwampTerrain2:
-    case kSwampTerrain3:
-    case kCraterTerrain:
-    case kRoadTerrain:
-    case kRubbleTerrain0:
-    case kRubbleTerrain1:
-    case kRubbleTerrain2:
-    case kRubbleTerrain3:
-    case kGrassTerrain0:
-    case kGrassTerrain1:
-    case kGrassTerrain2:
-    case kGrassTerrain3:
-    case kDamagedWallTerrain0:
-    case kDamagedWallTerrain1:
-    case kDamagedWallTerrain2:
-    case kDamagedWallTerrain3:
+    case kMinedSeaTerrain:
+    case kMinedSwampTerrain:
+    case kMinedCraterTerrain:
+    case kMinedRoadTerrain:
+    case kMinedForestTerrain:
+    case kMinedRubbleTerrain:
+    case kMinedGrassTerrain:
+      if (explosionat(player, clrepairpill->x, clrepairpill->y)) LOGFAIL(errno)
+      sendsrbuilderack(player, 0, clrepairpill->trees, NOPILL);
+      break;
+
+    default:
+      /* A pillbox fills its square, so the builder repairs it whatever the
+       * square under it, also a wall or a forest from the map. */
       {
         int armour_to_add = clrepairpill->trees*4;
         if (server.pills[pill].armour + armour_to_add > MAX_PILL_ARMOUR) {
@@ -2746,21 +2742,6 @@ TRY
       }
 
       sendsrrepairpill(pill);
-      sendsrbuilderack(player, 0, clrepairpill->trees, NOPILL);
-      break;
-
-    case kMinedSeaTerrain:
-    case kMinedSwampTerrain:
-    case kMinedCraterTerrain:
-    case kMinedRoadTerrain:
-    case kMinedForestTerrain:
-    case kMinedRubbleTerrain:
-    case kMinedGrassTerrain:
-      if (explosionat(player, clrepairpill->x, clrepairpill->y)) LOGFAIL(errno)
-      sendsrbuilderack(player, 0, clrepairpill->trees, NOPILL);
-      break;
-
-    default:
       sendsrbuilderack(player, 0, clrepairpill->trees, NOPILL);
       break;
     }

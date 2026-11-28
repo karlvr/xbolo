@@ -69,7 +69,9 @@ Three fixes came with these changes:
 - The server built a pillbox on a damaged wall when a client asked for it.
   In Mac Bolo, a wall takes a pillbox only when it is rubble, and xbolo's
   client asks only for swamp, crater, road, rubble and grass. The server now
-  refuses a damaged wall too, and gives the trees back.
+  refuses a damaged wall too, and gives the trees back. A repair, however,
+  now works on any square, because a pillbox fills its square: before, the
+  server did not repair a pillbox that a map put on a wall or in a forest.
 
 ## Rules where xbolo already matches Mac Bolo
 
