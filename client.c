@@ -4137,6 +4137,25 @@ float buildertargetspeed(int x, int y) {
   }
 }
 
+int relocatetank(Vec2f position, float dir) {
+  GSPoint old, new;
+
+TRY
+  old = GSMakePoint(client.players[client.player].tank.x, client.players[client.player].tank.y);
+  new = GSMakePoint(position.x, position.y);
+  client.players[client.player].tank = position;
+  client.players[client.player].dir = dir;
+
+  if (!GSEqualPoints(new, old)) {
+    if (increasevis(GSMakeRect(new.x - 14, new.y - 14, 29, 29))) LOGFAIL(errno)
+    if (decreasevis(GSMakeRect(old.x - 14, old.y - 14, 29, 29))) LOGFAIL(errno)
+  }
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
 int decreasevis(GSRect r) {
   int x, y;
 

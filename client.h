@@ -464,6 +464,12 @@ int sendmessage(const char *text, int to);
 /** called when the view has been updated */
 void clearchangedtiles(void);
 
+/** Moves the local tank to `position` and turns it to `dir` (radians), and
+ *  moves its view with it, as if the tank had spawned there. Use this to put a
+ *  tank at a chosen place after the join. Call it with the client locked, and
+ *  not while the tank is dead. */
+int relocatetank(Vec2f position, float dir);
+
 /** Returns the ticks for which the view of this client's dead tank has shown
  *  static, or 0 when the view does not show static. Call it with the client
  *  locked. */

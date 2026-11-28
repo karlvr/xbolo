@@ -18,8 +18,6 @@ extension BaseCollectorBrain {
     var fightDisengageDistance: Float { 9.0 }
     /// The armour that the tank needs to start a fight.
     var fightMinArmour: Int32 { 20 }
-    /// The distance that the tank keeps from the enemy in a fight.
-    var fightRange: (min: Float, max: Float) { (3.5, 5.5) }
 
     /// The enemy tank that the brain fights now.
     var fightTarget: EnemyTank? {
@@ -124,8 +122,11 @@ extension BaseCollectorBrain {
         state = .fightingTank
     }
 
-    /// Turns the gun to where a shell meets the enemy tank and fires, and
-    /// keeps the tank between 3.5 and 5.5 tiles from it.
+    /// Lets `fightController` control the tank in a fight with the enemy tank
+    /// of the fight: the controller turns the gun to where a shell meets the
+    /// enemy, fires, and keeps a distance. This method ends the fight when the
+    /// enemy is far or out of sight, or when the tank has no clear shot for
+    /// `fightBlockedTicks` ticks or too few shells.
     func handleFightingTank(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         if let enemy = fightTarget, hasClearShot(at: enemy, gameState: gameState) {
             fightClearTick = gameState.tick
@@ -139,14 +140,12 @@ extension BaseCollectorBrain {
             state = .scanning
             return
         }
-        let dist = distance(gameState.tankposition, enemy.position)
-        let diff = aimAtEnemy(enemy, cmd: cmd, gameState: gameState)
-        if dist > fightRange.max && abs(diff) < .pi / 4 {
-            cmd.accelerate = true
-        } else if dist < fightRange.min || gameState.tankspeed > 1.5 {
-            cmd.decelerate = true
-        }
-        fireAtEnemyInLine(cmd: cmd, gameState: gameState)
+        let world = self.world
+        let situation = FightSituation(
+            tank: OwnTank(gameState: gameState), target: enemy, enemies: world.enemyTanks,
+            shells: Array(UnsafeBufferPointer(start: gameState.shells, count: Int(gameState.shellscount))),
+            shellPathIsClear: { from, to in world.shellPathIsClear(from: from, to: tilePosFromVec2f(to)) })
+        fightController.act(on: situation).apply(to: cmd)
     }
 
     /// The ticks after a hit in which a tank on a base fires back: 3 seconds. A
@@ -166,55 +165,22 @@ extension BaseCollectorBrain {
             .filter { distance($0.position, gameState.tankposition) <= kMaxRange && hasClearShot(at: $0, gameState: gameState) }
             .min { distance($0.position, gameState.tankposition) < distance($1.position, gameState.tankposition) }
         guard let enemy = target else { return }
-        aimAtEnemy(enemy, cmd: cmd, gameState: gameState)
-    }
-
-    /// Turns the tank and sets the gun range to where a shell meets `enemy`.
-    /// Returns the angle in radians that is left to turn.
-    @discardableResult
-    func aimAtEnemy(_ enemy: EnemyTank, cmd: GSRobotCommandState, gameState: GSRobotGameState) -> Float {
-        let dist = distance(gameState.tankposition, enemy.position)
-        let solution = aiming.lead(from: gameState.tankposition, target: enemy.position, velocity: enemy.velocity)
-        // Keep the gun range a little past the point where the shell meets
-        // the enemy.
-        let wantedRange = min(kMaxRange, (solution?.distance ?? dist) + 0.5)
-        if gameState.gunrange < wantedRange - 0.25 {
-            cmd.gunup = true
-        } else if gameState.gunrange > wantedRange + 0.75 {
-            cmd.gundown = true
-        }
-        let aimAngle = solution?.angle ?? angleTo(from: gameState.tankposition, to: enemy.position)
-        let diff = normalizeAngle(aimAngle - gameState.tankangle)
-        let tolerance = solution.map { aiming.tankHitTolerance($0) } ?? 0.1
-        if diff > tolerance / 2 {
-            cmd.left = true
-        } else if diff < -tolerance / 2 {
-            cmd.right = true
-        }
-        return diff
+        var action = FightAction()
+        classicalFighter.aim(at: enemy, tank: OwnTank(gameState: gameState), into: &action)
+        action.apply(to: cmd)
     }
 
     /// Fires when a shell from the gun as it points now meets an enemy tank,
     /// and sets the gun range for the nearest enemy in reach.
     func fireAtEnemyInLine(cmd: GSRobotCommandState, gameState: GSRobotGameState) {
-        guard !cmd.fire, gameState.gunready, gameState.tankhasboat == 0 else { return }
-        for enemy in world.enemyTanks {
-            guard let solution = aiming.lead(from: gameState.tankposition, target: enemy.position, velocity: enemy.velocity),
-                  solution.distance <= kMaxRange else { continue }
-            let error = abs(normalizeAngle(solution.angle - gameState.tankangle))
-            guard error < aiming.tankHitTolerance(solution) else { continue }
-            let meet = Vec2f(x: gameState.tankposition.x + cosf(solution.angle) * solution.distance,
-                             y: gameState.tankposition.y - sinf(solution.angle) * solution.distance)
-            guard world.shellPathIsClear(from: gameState.tankposition, to: tilePosFromVec2f(meet)) else { continue }
-            if gameState.gunrange >= solution.distance {
-                cmd.fire = true
-                return
-            }
-            if !cmd.gundown {
-                cmd.gunup = true
-            }
-            return
-        }
+        guard !cmd.fire, gameState.gunready, gameState.tankhasboat == 0, !world.enemyTanks.isEmpty else { return }
+        var action = FightAction(gunDown: cmd.gundown)
+        let world = self.world
+        classicalFighter.fire(from: OwnTank(gameState: gameState), at: world.enemyTanks,
+                              shellPathIsClear: { from, to in world.shellPathIsClear(from: from, to: tilePosFromVec2f(to)) },
+                              into: &action)
+        action.gunDown = false
+        action.apply(to: cmd)
     }
 
 }

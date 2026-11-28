@@ -144,9 +144,9 @@ class AimingController {
 
     /// Returns the largest angle in radians between the gun and `solution`
     /// for which a shell still hits the tank. A shell hits a tank within 0.375
-    /// tiles of its centre, and this keeps a margin.
-    func tankHitTolerance(_ solution: LeadSolution) -> Float {
-        return atanf(0.3 / max(solution.distance, 0.3))
+    /// tiles of its centre, and the default `radius` keeps a margin.
+    func tankHitTolerance(_ solution: LeadSolution, radius: Float = 0.3) -> Float {
+        return atanf(radius / max(solution.distance, radius))
     }
 
     /// Aim at a moving tank with lead prediction.

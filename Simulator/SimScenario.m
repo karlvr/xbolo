@@ -58,7 +58,7 @@ NSString *SimGameTypeName(int gameType)
 // Converts a text map to the .bmap format. Returns nil with an error for an
 // unknown character or a map that does not fit. saveMap() takes terrain
 // values from terrain.h, not tiles.
-static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int originY, int startDir, NSString *path, NSError **error)
+static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int originY, int startDir, NSArray *startDirs, NSString *path, NSError **error)
 {
     static GSTile terrain[WIDTH][WIDTH];
     for (int y = 0; y < WIDTH; y++)
@@ -107,7 +107,10 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
                     break;
                 case 's':
                     if (nstarts == MAX_STARTS) { if (error) *error = SimScenarioError(path, @"too many starts"); return nil; }
-                    starts[nstarts++] = (struct BMAP_StartInfo){ x, y, startDir };
+                    // Each start can have its own direction, in the order of the starts.
+                    starts[nstarts] = (struct BMAP_StartInfo){ x, y, startDir };
+                    if (nstarts < (int)startDirs.count) starts[nstarts].dir = SimInt(startDirs[nstarts], startDir) & 15;
+                    nstarts++;
                     t = kSeaTerrain;
                     break;
                 case 'S':
@@ -164,6 +167,10 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
         return nil;
     }
 
+    s->_spawns = @[];
+    s->_fixedStarts = SimInt(d[@"fixedStarts"], 0) != 0;
+    s->_endOnDeath = SimInt(d[@"endOnDeath"], 0) != 0;
+
     NSDictionary *expect = [d[@"expect"] isKindOfClass: [NSDictionary class]] ? d[@"expect"] : @{};
     s->_expectedCaptures = SimInt(expect[@"captures"], -1);
     s->_maxCaptureTick = SimInt(expect[@"maxCaptureTick"], -1);
@@ -178,8 +185,16 @@ static NSData *SimMapFromText(NSArray<NSString *> *rows, int originX, int origin
     }
     else if ([d[@"map"] isKindOfClass: [NSArray class]]) {
         NSArray *origin = [d[@"origin"] isKindOfClass: [NSArray class]] ? d[@"origin"] : @[ @100, @100 ];
+        NSArray *startDirs = [d[@"startDirs"] isKindOfClass: [NSArray class]] ? d[@"startDirs"] : @[];
+        NSMutableArray *spawns = [NSMutableArray array];
+        for (id spawn in [d[@"spawns"] isKindOfClass: [NSArray class]] ? d[@"spawns"] : @[]) {
+            if ([spawn isKindOfClass: [NSArray class]] && [spawn count] == 2) {
+                [spawns addObject: @[ @(SimInt(origin[0], 100) + SimInt(spawn[0], 0)), @(SimInt(origin[1], 100) + SimInt(spawn[1], 0)) ]];
+            }
+        }
+        s->_spawns = spawns;
         s->_mapData = SimMapFromText(d[@"map"], SimInt(origin[0], 100), SimInt(origin[1], 100),
-                                     SimInt(d[@"startDir"], 0), path, error);
+                                     SimInt(d[@"startDir"], 0), startDirs, path, error);
         if (!s->_mapData) return nil;
     }
     else {

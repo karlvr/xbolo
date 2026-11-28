@@ -80,6 +80,16 @@ start at sea next to the land, as real maps do.
 `gameType` gives the game type: `open` (the default), `tournament` or
 `strict`. `origin` places the top left character on the map (the default is 100, 100),
 and `startDir` is the start direction, 0 to 15 (0 is east, 4 is north).
+`startDirs` gives a direction for each start, in the order of the starts on the
+map (the top row first, then from left to right).
+
+Four more keys make a fight to the death, as `arena.py` uses them:
+
+| Key | Meaning |
+|---|---|
+| `fixedStarts` | Each player spawns at the start with its own number, in the order of the starts on the map, and not at a random start. The robot is player 0, and opponent N is player N. |
+| `spawns` | A list of (column, row) tiles of the text map, one for each player. A player with a spawn tile starts there on foot, without a boat, and not on its start. The map still needs a start for each player, and the starts can lie outside the playing area. |
+| `endOnDeath` | The run ends on the tick at which a tank dies. `summary.json` gives the dead players in `deadPlayers`, and the trace also gives the position, the angle and the speed of the nearest other tank. |
 `expect` can give:
 
 | Key | The run passes when |
@@ -180,6 +190,69 @@ Simulator/ffa.py --a "path/to/new.xbolorobot" --b "path/to/old.xbolorobot" --see
 The duels are tournament games, from the scenario. `--game-type` plays
 another game type. The tool deletes the trace of each duel, because 256
 traces take about 1.6 GB. `--keep-traces` keeps them.
+
+## Arena
+
+`arena.py` plays many short fights between two robots and prints the wins of
+robot A with the standard error. A fight is a pair of games on the same map and
+the same starts, one with A as the first player and one with B as the first
+player. In each game, the two robots spawn on foot in a walled square of 30 by
+30 tiles, 4 to 6.4 tiles apart (a robot starts a fight within 6.5 tiles), at
+random headings, with full stocks (an open game). The game ends at the first
+death, or after 2500 ticks (50 seconds). The three layouts are `grass` (open
+grass), `cover` (lines of forest and walls) and `road` (a cross of road over
+grass). A seed gives the same layout, positions and headings.
+
+```bash
+Simulator/arena.py --sim path/to/xbolo-sim --a "path/to/new.xbolorobot" --b "path/to/old.xbolorobot" --fights 300
+```
+
+The score of A is 1 for a win, 0.5 for a draw (both tanks die on the same tick)
+or a timeout, and 0 for a loss, averaged over the two games of a fight. The
+standard error counts fights. The tool also prints the shells, the hits and the
+time of the fights. `--report` keeps the traces and prints how the first robot
+of each game fights: the time to the first shot, the distance, the speed, and
+how many of the hits on it land while it turns. `--min-distance`,
+`--max-distance` and `--magnet` change the distance of the start. With
+`--magnet` a neutral base stands between the robots, so they drive towards
+each other from farther away. A robot that sits on the base cannot be shot,
+so such fights often end without a fight.
+
+Two copies of the same robot give exactly 0.5 with 0 error: the game is
+deterministic and the two games of a fight are mirror images.
+
+A robot that was built with `Simulator/build-tuning.sh` (the compilation
+condition `FIGHT_TUNING`) reads the constants of its fight controller from the
+JSON file that the variable `XBFIGHTPARAMS` names. `arena.py --a-params` and
+`--b-params` set it for A and for B (the simulator gives the opponent the
+file that `XBOPPONENTFIGHTPARAMS` names). `tune-fight.py` searches for the
+constants with a separable CMA-ES: each candidate plays 240 fights against a
+fixed robot, and a new generation plays new fights.
+
+```bash
+Simulator/build-tuning.sh /tmp/xbolo-tuning
+Simulator/tune-fight.py --sim /tmp/xbolo-tuning/Build/Products/Release/xbolo-sim \
+    --robot "/tmp/xbolo-tuning/Build/Products/Release/Standard Autopilot.xbolorobot" \
+    --opponent "path/to/old.xbolorobot" --out /tmp/tune
+```
+
+A tuning robot fights with a learned network instead when the variable
+`XBFIGHTNET` names the JSON file of the network (`XBOPPONENTFIGHTNET` for the
+opponent, and `arena.py --a-net` and `--b-net`). The network adds its outputs
+to the choice of the classical controller, so a network whose output layer is
+all 0 fights exactly like the classical controller. `train-fighter.py` trains
+the network with an evolution strategy: each generation plays mirrored pairs
+of random changes to the network in arena fights against a pool of opponents,
+and steps towards the better changes. Give several opponents. A network that
+always brakes wins every fight against the tuned classical controller, so one
+opponent teaches one trick.
+
+```bash
+R="/tmp/xbolo-tuning/Build/Products/Release/Standard Autopilot.xbolorobot"
+Simulator/train-fighter.py --sim /tmp/xbolo-tuning/Build/Products/Release/xbolo-sim --robot "$R" \
+    --params tuned.json --opponent "$R" --opponent "$R::tuned.json" \
+    --opponent "$R::tuned.json::brake.json" --out /tmp/train
+```
 
 ## Output
 

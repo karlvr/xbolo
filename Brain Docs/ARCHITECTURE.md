@@ -31,7 +31,7 @@ The brain has two layers:
 | `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
 | `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. It can add a cost for the tiles within 9 tiles of enemy tanks, for a retreat. |
 | `Steering.swift` | Turns a target or a path into accelerate, brake and turn keys. It follows a path by pure pursuit and brakes for corners and arrivals. |
-| `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. |
+| `ShellDodger.swift` | Changes the speed of the tank so that approaching shells miss. It reads the tank and the shells as plain values, and its hit distance and look-ahead are settings. |
 | `WallTake.swift` | Plans a wall or a pillbox that stops a pillbox's shells while the tank shoots it, and finds the directions in which the tank's shells pass it. |
 | `Aiming.swift` | Chooses the gun range and the fire key for a target. |
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
@@ -41,6 +41,10 @@ The brain has two layers:
 | `RespawnModel.swift` | Learns from the stocks at each spawn whether a death refuels the tank (a new tank has 20 shells or more), keeps the starts where the tank spawned, and gives the cost of a death: 300 ticks and the drive from the likely start. The likely start follows the weights of the game: no weight within 8.5 tiles of a pillbox of another player, and more weight near a neutral or friendly base. |
 | `EnemyWatch.swift` | Estimates the armour of each enemy tank from the hits of the tank's shells: a new tank has 40 armour, each hit takes 5, and a tank that was out of sight for 6 seconds counts as new. |
 | `ChaseWatch.swift` | Measures how often each enemy tank hits the tank while it chases. It finds the source of each hit on the tank from the shell that ends its flight at the tank and the fall of the armour by 5: an enemy tank in gun range on the line of the shell, a hostile pillbox in its range, or no visible source. For each enemy tank it keeps the hits for each second of chase, from a prior rate with a small weight. A chase is the time in which an enemy tank hunts the tank and the tank does not fight back. |
+| `FightController.swift` | The interface between the decision to fight and the control of the tank in the fight: the visible state of one tick (`FightSituation`, with `OwnTank`), the keys to press (`FightAction`) and the protocol `FightController`. |
+| `ClassicalFightController.swift` | The fight controller of rules: it aims where a shell meets the enemy tank, keeps the distance, sets the gun range, fires and dodges shells. It also gives the rules for aim and fire to states outside a fight. |
+| `FightParameters.swift` | The constants of the classical fight controller as one value, with a name for each constant. A robot built with the compilation condition `FIGHT_TUNING` can read changes to them from a JSON file. The normal build does not read the file. |
+| `NeuralFightController.swift` | A fight controller that a small network drives (`FightNetwork`: one hidden layer of `tanh` units). The network reads what the player sees of the fight and the keys that the classical controller chooses (`FightFeatures`), and adds a score to each option of the turn, the drive, the gun range and the shot (`FightChoice`). The choice of the classical controller adds 1 to the score of its options, so a network whose outputs are all 0 fights like the classical controller. Only a tuning build loads a network, from the JSON file that `XBFIGHTNET` names. |
 | `FightOrFlight.swift` | Weighs a retreat against a fight for a tank with an enemy tank near: the armour at which the tank retreats now, and the advice to carry on, retreat or fight. |
 | `HostileBaseArmour.swift` | Estimates the armour of each hostile base from its owner changes, the refill, the shells that the tank fires at it and the shells that fly on past it (a base with less than 5 armour does not stop a shell). |
 | `BaseStocks.swift` | Remembers the armour, shells and mines of each friendly base with the tick of the sighting, and estimates the stocks now from the refill. |
@@ -57,7 +61,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. After a round on foot and a round with a boat that find nothing more, it stops. In a game with opponents, it then visits a place that the tank has not seen for 5 minutes, as its lowest priority. |
 | `BaseCollectorBrain+Respawn.swift` | Decides when a death costs less than a trip to a base (`refuelsByDeath`), and puts carried pillboxes down on the map when it has no friendly base. |
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. It chooses the pillbox that covers a friendly base first, and picks the cheapest pillbox for which the tank has a way to a firing spot. |
-| `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
+| `BaseCollectorBrain+Fights.swift` | Decides when a fight starts and ends, and gives the tank to the fight controller (`FightController`) while it lasts. It also fires back from a base. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
 | `BaseCollectorBrain+Trees.swift` | Goes to forest for the trees that a goal needs, and works out the tree budget. |
 | `BaseCollectorBrain+Forts.swift` | Chooses the fort, takes pillboxes to it, and makes friendly pillboxes fire fast when an enemy tank comes near. |
@@ -78,7 +82,7 @@ Its states are:
 | `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain has no target. When the reachable map has been seen, go to the place that the tank saw longest ago (at least 5 minutes), and choose the goal again each second. |
 | `escaping` | Leave the range of hostile pillboxes, or the fire line of a friendly pillbox. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
-| `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
+| `fightingTank` | Shoot an enemy tank within 6.5 tiles. The brain ends the fight, and the fight controller controls the tank: it aims where the shell meets the tank, keeps a distance, fires and dodges shells. `FightParameters` holds the distances of the classical controller. |
 | `buildingBoat` | Drive next to a river that reaches the sea, and build a boat on it. |
 | `angeringPill` | Shoot a friendly pillbox about 3 times when an enemy tank is in its range, so that it fires fast at the enemy. |
 | `fetchingBuilder` | Drive to the builder when it has been out of the tank for 30 seconds, because a river or a wall can stop its way back. |

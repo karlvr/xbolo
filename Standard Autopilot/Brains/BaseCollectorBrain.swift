@@ -83,6 +83,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     let steering = SteeringController()
     let aiming = AimingController()
     let dodger = ShellDodger()
+    /// The classical fight controller. It also aims and fires outside a fight.
+    let classicalFighter = ClassicalFightController()
+    /// The controller of the tank in the state `fightingTank`. It also dodges
+    /// shells in that state.
+    var fightController: FightController = NeuralFightController.fromEnvironment() ?? ClassicalFightController()
 
     // State
     var state: BrainState = .scanning {
@@ -429,8 +434,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             handleGettingTrees(cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
-        // Fire at an enemy tank in the line of fire, in any state.
-        fireAtEnemyInLine(cmd: cmd, gameState: gameState)
+        // Fire at an enemy tank in the line of fire, in any state. The fight
+        // controller fires in a fight.
+        if state != .fightingTank {
+            fireAtEnemyInLine(cmd: cmd, gameState: gameState)
+        }
 
         useBuilder(cmd: cmd, gameState: gameState, tankTile: tankTile)
 
@@ -441,8 +449,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         // Change speed when a shell will hit the tank. Under a pillbox's fire
-        // the tank faces the pillbox, and a change of speed does not help.
-        if !(state == .attackingPill && (pillAttack?.underFire ?? false)) {
+        // the tank faces the pillbox, and a change of speed does not help. The
+        // fight controller dodges in a fight.
+        if state != .fightingTank && !(state == .attackingPill && (pillAttack?.underFire ?? false)) {
             applyShellDodging(cmd: cmd, gameState: gameState)
         }
 

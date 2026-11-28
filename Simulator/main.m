@@ -57,6 +57,12 @@ typedef struct {
     const char *opponentRobotPath;
     // The domination type of the game, or -1 for the scenario's type.
     int gameType;
+    // The number of the start at which the player spawns, or -1 for a random
+    // start. The first process takes it from the scenario, and gives each
+    // opponent its own.
+    int startIndex;
+    // The tile at which the player spawns on foot, or -1 for the start.
+    int spawnX, spawnY;
     // In client mode, the process runs one opponent on the file
     // descriptors of its control socket, datagram socket, tick pipe and done
     // pipe, and logs to logPath.
@@ -92,7 +98,7 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
 {
     SimOptions o = {
         .playerName = "Robot", .seed = 1, .traceEvery = 1, .dumpRadius = -1,
-        .opponents = -1, .gameType = -1, .clientFds = { -1, -1, -1, -1 },
+        .opponents = -1, .gameType = -1, .startIndex = -1, .spawnX = -1, .spawnY = -1, .clientFds = { -1, -1, -1, -1 },
     };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -115,6 +121,8 @@ static SimOptions SimParseOptions(int argc, const char *argv[])
             o.clientMode = YES; i++;
         }
         else if (strcmp(a, "--log") == 0 && v) { o.logPath = v; i++; }
+        else if (strcmp(a, "--start") == 0 && v) { o.startIndex = atoi(v); i++; }
+        else if (strcmp(a, "--spawn") == 0 && v && sscanf(v, "%d,%d", &o.spawnX, &o.spawnY) == 2) { i++; }
         else { SimUsage(); exit(2); }
     }
     if (o.clientMode) return o;
@@ -138,6 +146,13 @@ static FILE *gTrace;
 static FILE *gEvents;
 static int gTick;
 static BOOL gJoined;
+// True when the run ends at the first death (`endOnDeath`). The trace then
+// also gives the nearest other tank.
+static BOOL gEndOnDeath;
+// The players whose tank died while the run ended, as a bit for each player,
+// and the players whose tank the client has seen alive.
+static unsigned gDeadMask;
+static BOOL gSeenAlive[MAX_PLAYERS];
 
 // Writes `text` as a JSON string, with quotes.
 static void SimWriteJSONString(FILE *f, const char *text)
@@ -229,6 +244,24 @@ static void SimRecordPill(int pill, BOOL initial)
 }
 
 // MARK: - Engine callbacks
+
+// Places the tank of this process at start `index` of the map, facing the
+// direction of that start. A tank with a spawn tile (`spawnX` and `spawnY` of
+// 0 or more) stands on that tile without a boat. Call it after the join and
+// before the first tick: the join has already spawned the tank at a random
+// start.
+static void SimPlaceAtStart(int index, int spawnX, int spawnY)
+{
+    lockclient();
+    if (index >= 0 && index < client.nstarts) {
+        BOOL onFoot = spawnX >= 0 && spawnY >= 0;
+        Vec2f position = onFoot ? make2f(spawnX + 0.5f, spawnY + 0.5f)
+                                : make2f(client.starts[index].x + 0.5f, client.starts[index].y + 0.5f);
+        if (relocatetank(position, client.starts[index].dir * (kPif / 8.0f))) SimFail("relocatetank");
+        if (onFoot) client.players[client.player].boat = 0;
+    }
+    unlockclient();
+}
 
 static GSRobot *gRobot;
 static GSRobotCommandState *gPendingCommand;
@@ -323,6 +356,8 @@ static SimOpponent gOpponents[MAX_PLAYERS];
 static int gOpponentCount;
 // The domination type of the game.
 static int gGameType;
+// The player number of the first robot.
+static int gPlayerNumber;
 
 // Relays the datagrams that client `from` sent since the last call.
 static void SimRelay(int from)
@@ -390,7 +425,7 @@ static void SimSetBuffers(int fd)
 
 // Starts opponent number `index` in its own process, adds it to the game
 // and waits until it has joined. The game clock does not move meanwhile.
-static void SimStartOpponent(int index, const SimOptions *o, const char *robotPath)
+static void SimStartOpponent(int index, const SimOptions *o, const char *robotPath, int spawnX, int spawnY)
 {
     int cntl[2], dgram[2], tickPipe[2], donePipe[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, cntl)) SimFail("socketpair");
@@ -408,18 +443,48 @@ static void SimStartOpponent(int index, const SimOptions *o, const char *robotPa
     char executable[PATH_MAX];
     uint32_t size = sizeof(executable);
     if (_NSGetExecutablePath(executable, &size)) SimFail("_NSGetExecutablePath");
-    char fds[64], seed[32], name[MAXNAME], log[PATH_MAX];
+    char fds[64], seed[32], name[MAXNAME], log[PATH_MAX], start[16], spawn[32];
     snprintf(fds, sizeof(fds), "%d,%d,%d,%d", cntl[1], dgram[1], tickPipe[0], donePipe[1]);
     snprintf(seed, sizeof(seed), "%u", o->seed * 7919u + (uint32_t)index);
     snprintf(name, sizeof(name), "Robot %d", index + 1);
+    snprintf(start, sizeof(start), "%d", o->startIndex >= 0 ? index : -1);
+    snprintf(spawn, sizeof(spawn), "%d,%d", spawnX, spawnY);
     const char *argv[] = { executable, "--client-mode", fds, "--robot", robotPath, "--name", name, "--seed", seed,
-                           o->outDir ? "--log" : NULL, log, NULL };
+                           "--start", start, "--spawn", spawn, o->outDir ? "--log" : NULL, log, NULL };
     // The opponent writes its log, and its summary next to it with the
     // extension .json.
     if (o->outDir) snprintf(log, sizeof(log), "%s/opponent-%d.log", o->outDir, index);
     extern char **environ;
+    // The opponent gets the environment of this process. For each variable
+    // of a tuning robot, a second variable replaces it for the opponent when
+    // it is set: XBOPPONENTFIGHTPARAMS replaces XBFIGHTPARAMS, and
+    // XBOPPONENTFIGHTNET replaces XBFIGHTNET. An empty value removes it.
+    static const char *const replacements[][2] = {
+        { "XBFIGHTPARAMS", "XBOPPONENTFIGHTPARAMS" }, { "XBFIGHTNET", "XBOPPONENTFIGHTNET" },
+    };
+    const int replacementCount = sizeof(replacements) / sizeof(replacements[0]);
+    NSMutableArray<NSString *> *opponentEnvironment = [NSMutableArray array];
+    for (char **e = environ; *e; e++) {
+        BOOL replaced = NO;
+        for (int r = 0; r < replacementCount && !replaced; r++) {
+            if (!getenv(replacements[r][1])) continue;
+            for (int k = 0; k < 2 && !replaced; k++) {
+                size_t length = strlen(replacements[r][k]);
+                replaced = strncmp(*e, replacements[r][k], length) == 0 && (*e)[length] == '=';
+            }
+        }
+        if (!replaced) [opponentEnvironment addObject: @(*e)];
+    }
+    for (int r = 0; r < replacementCount; r++) {
+        const char *value = getenv(replacements[r][1]);
+        if (value && *value) [opponentEnvironment addObject: [NSString stringWithFormat: @"%s=%s", replacements[r][0], value]];
+    }
+    char **envp = calloc(opponentEnvironment.count + 1, sizeof(char *));
+    for (NSUInteger i = 0; i < opponentEnvironment.count; i++) envp[i] = (char *)opponentEnvironment[i].UTF8String;
     pid_t pid;
-    if (posix_spawn(&pid, executable, NULL, NULL, (char *const *)argv, environ)) SimFail("posix_spawn");
+    int spawnError = posix_spawn(&pid, executable, NULL, NULL, (char *const *)argv, envp);
+    free(envp);
+    if (spawnError) SimFail("posix_spawn");
     close(cntl[1]); close(dgram[1]); close(tickPipe[0]); close(donePipe[1]);
 
     // The join waits for the server, so pump the server until the opponent
@@ -471,11 +536,13 @@ static int SimRunOpponent(const SimOptions *o)
     if (startclientlocal(o->clientFds[0], o->clientFds[1], o->playerName, NULL)) SimFail("startclientlocal");
     if (joinclientlocal()) SimFail("join");
     if (clientrecvpending()) SimFail("clientrecvpending");
+    SimPlaceAtStart(o->startIndex, o->spawnX, o->spawnY);
     gRobot = [GSRobot robotWithURL: [NSURL fileURLWithPath: @(o->robotPath)]];
     NSError *error = nil;
     if (!gRobot || ![gRobot loadSynchronousWithError: &error]) SimFail("opponent robot");
     SimSignal(o->clientFds[3], 'J');
-    int armourLost = 0, lastArmour = client.armour, deathsAtStart = client.deaths;
+    int armourLost = 0, hits = 0, shellsFired = 0, lastArmour = client.armour, lastShells = client.shells;
+    int deathsAtStart = client.deaths;
     while (SimAwait(o->clientFds[2]) == 'T') {
         @autoreleasepool {
             SimPollClient();
@@ -484,8 +551,11 @@ static int SimRunOpponent(const SimOptions *o)
             if (gPendingCommand) [gRobot applyCommand: gPendingCommand];
             SimPollClient();
         }
-        if (client.armour < lastArmour) armourLost += lastArmour - client.armour;
+        BOOL alive = !client.players[client.player].dead;
+        if (alive && client.armour < lastArmour) { armourLost += lastArmour - client.armour; hits++; }
+        if (alive && client.shells < lastShells) shellsFired += lastShells - client.shells;
         lastArmour = client.armour;
+        lastShells = client.shells;
         SimSignal(o->clientFds[3], 'D');
     }
     if (o->logPath) {
@@ -493,8 +563,8 @@ static int SimRunOpponent(const SimOptions *o)
         snprintf(path, sizeof(path), "%.*s.json", (int)(strlen(o->logPath) - 4), o->logPath);
         FILE *f = fopen(path, "w");
         if (f) {
-            fprintf(f, "{\"player\": %d, \"deaths\": %d, \"kills\": %d, \"armourLost\": %d}\n",
-                    client.player, client.deaths - deathsAtStart, client.kills, armourLost);
+            fprintf(f, "{\"player\": %d, \"deaths\": %d, \"kills\": %d, \"armourLost\": %d, \"hits\": %d, \"shellsFired\": %d}\n",
+                    client.player, client.deaths - deathsAtStart, client.kills, armourLost, hits, shellsFired);
             fclose(f);
         }
     }
@@ -519,6 +589,10 @@ typedef struct {
     int deathCount;
     int lastPathVersion;
     int lastArmour;         // the armour of the tank on the last tick
+    int lastShells;         // the shells of the tank on the last tick, or -1 before the first
+    int armourLost;         // the armour that the tank lost to hits while alive
+    int hits;               // the falls of the armour while alive
+    int shellsFired;        // the shells that left the tank while alive
     int movingTicks[4];     // the ticks of movement on each SimSpeedClass
     // The ticks of movement on each tile of forest or slow terrain, by y
     // and x, and the class of the tile at the last of them.
@@ -561,6 +635,20 @@ static SimSpeedClass SimSpeedClassAt(Vec2f p)
     default:
         return SimSpeedFast;
     }
+}
+
+// Returns true when a tank that the client saw alive is dead, and records the
+// dead players in gDeadMask. Call it after each tick.
+static BOOL SimFindDeaths(void)
+{
+    lockclient();
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (i != client.player && !client.players[i].connected) continue;
+        if (!client.players[i].dead) gSeenAlive[i] = YES;
+        else if (gSeenAlive[i]) gDeadMask |= 1u << i;
+    }
+    unlockclient();
+    return gDeadMask != 0;
 }
 
 static void SimHash(SimMetrics *m, const char *text)
@@ -642,6 +730,22 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
              client.armour, client.shells, client.mines, client.trees,
              client.players[me].boat ? 1 : 0, client.obstructed ? 1 : 0, alive ? 1 : 0, keys,
              state.UTF8String, targetX, targetY);
+    if (gEndOnDeath) {
+        // The nearest other tank that lives: its position, angle and speed.
+        int nearest = -1;
+        float nearestDistance = 0;
+        for (int i = 0; i < MAX_PLAYERS; i++) {
+            if (i == me || !client.players[i].connected || client.players[i].dead) continue;
+            float d = mag2f(sub2f(client.players[i].tank, p));
+            if (nearest < 0 || d < nearestDistance) { nearest = i; nearestDistance = d; }
+        }
+        if (nearest >= 0) {
+            size_t n = strlen(line);
+            snprintf(line + n - 1, sizeof(line) - n + 1, ",\"ex\":%.4f,\"ey\":%.4f,\"ea\":%.4f,\"ev\":%.4f}",
+                     client.players[nearest].tank.x, client.players[nearest].tank.y, client.players[nearest].dir,
+                     client.players[nearest].speed);
+        }
+    }
     int deaths = client.deaths;
     BOOL obstructed = client.obstructed;
     // A fall of the armour is a hit. The distances to the nearest enemy tank
@@ -663,6 +767,9 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
         fprintf(gEvents, "{\"tick\":%d,\"event\":\"hit\",\"armour\":%d,\"lost\":%d,\"tank\":%.2f,\"pill\":%.2f}\n",
                 gTick, client.armour, m->lastArmour - client.armour, tankDistance, pillDistance);
     }
+    if (alive && client.armour < m->lastArmour) { m->armourLost += m->lastArmour - client.armour; m->hits++; }
+    if (alive && m->lastShells >= 0 && client.shells < m->lastShells) m->shellsFired += m->lastShells - client.shells;
+    m->lastShells = client.shells;
     m->lastArmour = alive ? client.armour : 0;
     SimSpeedClass speedClass = SimSpeedClassAt(p);
     unlockclient();
@@ -758,6 +865,12 @@ static void SimWriteSummary(FILE *f, const SimOptions *o, const SimMetrics *m, d
     }
     fprintf(f, "],\n");
     fprintf(f, "  \"deaths\": %d,\n  \"kills\": %d,\n  \"opponents\": %d,\n", deaths, kills, gOpponentCount);
+    fprintf(f, "  \"player\": %d,\n  \"armourLost\": %d,\n  \"hits\": %d,\n  \"shellsFired\": %d,\n  \"deadPlayers\": [",
+            gPlayerNumber, m->armourLost, m->hits, m->shellsFired);
+    for (int i = 0, n = 0; i < MAX_PLAYERS; i++) {
+        if (gDeadMask & (1u << i)) fprintf(f, "%s%d", n++ ? ", " : "", i);
+    }
+    fprintf(f, "],\n");
     fprintf(f, "  \"gameType\": \"%s\",\n", SimGameTypeName(gGameType).UTF8String);
     fprintf(f, "  \"distance\": %.2f,\n  \"aliveTicks\": %d,\n  \"obstructedTicks\": %d,\n  \"stalledTicks\": %d,\n",
             m->distance, m->aliveTicks, m->obstructedTicks, m->stalledTicks);
@@ -998,13 +1111,24 @@ int main(int argc, const char *argv[])
         }
 
         int opponents = o.opponents >= 0 ? o.opponents : (scenario ? scenario.opponents : 0);
+        gEndOnDeath = scenario.endOnDeath;
+        gPlayerNumber = client.player;
+        // The spawn tile of player i, or -1.
+        int (^spawnTile)(int, int) = ^int(int i, int axis) {
+            return i < (int)scenario.spawns.count ? scenario.spawns[i][axis].intValue : -1;
+        };
+        if (scenario.fixedStarts) {
+            o.startIndex = 0;
+            SimPlaceAtStart(0, spawnTile(0, 0), spawnTile(0, 1));
+        }
         for (int i = 1; i <= opponents; i++) {
-            SimStartOpponent(i, &o, o.opponentRobotPath ?: robotURL.path.fileSystemRepresentation);
+            SimStartOpponent(i, &o, o.opponentRobotPath ?: robotURL.path.fileSystemRepresentation, spawnTile(i, 0), spawnTile(i, 1));
         }
 
         gTrace = SimOpen(&o, "trace.jsonl");
         gEvents = SimOpen(&o, "events.jsonl");
         SimMetrics metrics = { 0 };
+        metrics.lastShells = -1;
         metrics.traceHash = 14695981039346656037ull;
         metrics.trail = malloc(sizeof(Vec2f) * (size_t)MAX(1, o.ticks));
         metrics.lastPathVersion = -1;
@@ -1039,6 +1163,7 @@ int main(int argc, const char *argv[])
                 NSDictionary<NSString *, id> *debug = [gRobot debugInfo];
                 SimRecordTick(&metrics, command, debug, &o);
                 if (o.outDir && o.framesEvery > 0 && gTick % o.framesEvery == 0) SimWriteFrame(&o, &metrics, debug);
+                if (gEndOnDeath && SimFindDeaths()) break;
             }
         }
         double wallSeconds = -start.timeIntervalSinceNow;

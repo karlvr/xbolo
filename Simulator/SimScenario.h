@@ -28,7 +28,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// of a `.bmap` file (`mapFile`, relative to the scenario file). It also gives
 /// the number of ticks to run (`ticks`), the seeds to run (`seeds`) and the
 /// results to expect (`expect`: `captures`, `maxCaptureTick`, `pillCaptures`,
-/// `placedPills`, `maxDeaths`). Use `failuresForResult:` after a run to find the
+/// `placedPills`, `maxDeaths`). A text map can give the direction of each start
+/// in `startDirs`, in the order of the starts on the map. Use `failuresForResult:` after a run to find the
 /// expectations that the run did not meet.
 ///
 /// In a text map, each character is one tile:
@@ -57,6 +58,20 @@ NS_ASSUME_NONNULL_BEGIN
 /// The domination type of the game (`gameType`: `open`, `tournament` or
 /// `strict`), as an engine number. The default is an open game.
 @property (readonly) int gameType;
+/// True when each player spawns at the start with its own number, in the order
+/// of the starts on the map (top row first, then left to right), instead of
+/// at a random start (`fixedStarts`). The first player is the robot, and
+/// opponent N is player N. The default is false.
+@property (readonly) BOOL fixedStarts;
+/// The tiles where the players spawn, as (x, y) in map tiles, in the order of the
+/// starts, or an empty array (`spawns`, in a text map, as columns and rows of
+/// the text). A player with a spawn tile starts there on foot, not in a boat on
+/// its start. Use this with `fixedStarts`. The map still needs a start for
+/// each player, which a spawn tile replaces.
+@property (readonly) NSArray<NSArray<NSNumber *> *> *spawns;
+/// True when the run ends at the tick on which a tank dies (`endOnDeath`), as
+/// in a fight to the death. The default is false.
+@property (readonly) BOOL endOnDeath;
 
 /// Returns the expectations that a run did not meet, as text. An empty array
 /// means that the run passed.

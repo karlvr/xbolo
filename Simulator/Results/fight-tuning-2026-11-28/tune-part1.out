@@ -1,0 +1,31 @@
+generation 1: the mean before the update scored 0.498, the best candidate 0.641, the candidates 0.403 on average; sigma 0.249; 44 s
+generation 2: the mean before the update scored 0.584, the best candidate 0.626, the candidates 0.549 on average; sigma 0.258; 44 s
+generation 3: the mean before the update scored 0.616, the best candidate 0.716, the candidates 0.579 on average; sigma 0.269; 51 s
+generation 4: the mean before the update scored 0.623, the best candidate 0.853, the candidates 0.586 on average; sigma 0.284; 44 s
+generation 5: the mean before the update scored 0.626, the best candidate 0.897, the candidates 0.645 on average; sigma 0.317; 55 s
+generation 6: the mean before the update scored 0.842, the best candidate 0.899, the candidates 0.635 on average; sigma 0.357; 55 s
+generation 7: the mean before the update scored 0.899, the best candidate 0.878, the candidates 0.659 on average; sigma 0.405; 51 s
+Traceback (most recent call last):
+  File "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/tune-fight.py", line 214, in <module>
+    main()
+  File "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/tune-fight.py", line 193, in main
+    fit, score = evaluate(args, to_values(point), first_seed, work)
+  File "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/tune-fight.py", line 91, in evaluate
+    results = arena.play_fights(args.sim, args.robot, args.opponent, args.fights, first_seed, arena.LAYOUTS, runs,
+  File "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/arena.py", line 210, in play_fights
+    return list(pool.map(play, plan))
+  File "/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/concurrent/futures/_base.py", line 621, in result_iterator
+    yield _result_or_cancel(fs.pop())
+  File "/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/concurrent/futures/_base.py", line 319, in _result_or_cancel
+    return fut.result(timeout)
+  File "/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/concurrent/futures/_base.py", line 451, in result
+    return self.__get_result()
+  File "/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/concurrent/futures/_base.py", line 403, in __get_result
+    raise self._exception
+  File "/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/arena.py", line 205, in play
+    ab = play_game(sim, a, b, fight, seed, base + "-ab", ticks, a_params, b_params, keep_traces)
+  File "/Users/karlvr/Development/xbolo/.claude/worktrees/brain-branch-ann-review-15c23c/Simulator/arena.py", line 181, in play_game
+    with open(os.path.join(run_dir, "summary.json")) as f:
+FileNotFoundError: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-karlvr-Development-xbolo--claude-worktrees-brain-branch-ann-review-15c23c/88455cfd-5a47-489a-b562-c53eedf738a9/scratchpad/tune-a/work/runs/grass-101803-ab/summary.json'

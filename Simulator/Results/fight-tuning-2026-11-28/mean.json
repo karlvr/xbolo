@@ -1,0 +1,15 @@
+{
+ "minRange": 4.452031798861437,
+ "maxRange": 7.0,
+ "maxSpeed": 0.7630435618132996,
+ "approachAngle": 0.2,
+ "gunRangeMargin": 1.6927047036103027,
+ "gunRaiseSlack": 1.5,
+ "gunLowerSlack": 1.180061032017519,
+ "hitRadius": 0.3761149370730712,
+ "turnDeadband": 0.1,
+ "fireRangeSlack": 0.2995268432646064,
+ "leadScale": 0.3424385273932073,
+ "dodgeHitDistance": 0.0,
+ "dodgeHorizonMargin": 0.8
+}

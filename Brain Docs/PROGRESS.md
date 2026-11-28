@@ -213,6 +213,12 @@ it.
   terrain, and lists the slow tiles with the most movement.
 - `duel.py` deletes the trace of each duel, because 256 traces take about
   1.6 GB.
+- `arena.py` plays short fights to the first death between two robots in a
+  walled square, in pairs of mirrored games. `tune-fight.py` searches for
+  the constants of the classical fight controller there with a separable
+  CMA-ES, and `train-fighter.py` trains the network of the network fight
+  controller with an evolution strategy against a pool of opponents. Both
+  need a robot built with `build-tuning.sh`.
 
 ### Robot players
 
@@ -763,6 +769,20 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   `guarded-base`, where a friendly base was under the fire of one pillbox. Not
   tested: a game against a person, and a tournament game on Training Barrage
   (the tank spawns there without shells, and no base gives any).
+- **Fight controllers.** A fight controller (`FightController`) now
+  controls the tank in a fight. The classical controller has the rules from
+  before, with its constants in one value (`FightParameters`). With these
+  values it plays exactly as before: 128 tournament duels gave the same
+  deaths and bases to both robots (341 and 693), and the 43 scenarios gave
+  the same captures and deaths. The network controller
+  (`NeuralFightController`) adds the outputs of a small network to the choice
+  of the classical controller, so a network with zero outputs plays like the
+  classical controller: 24 arena fights gave the same wins, shells and hits.
+  Only a tuning build loads a network. A search for the classical constants
+  found values that won about 90% of arena fights, but they did not hold
+  more bases in full games (see the rejected changes). In the arena, a
+  network that always brakes in a fight won 48 of 48 games against those
+  tuned values, so one opponent in the arena rewards one trick.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.
@@ -904,6 +924,17 @@ attacks on pillboxes that guard bases, the danger of enemy tanks in paths,
 fighting on to 5 armour, other sizes of exploration chunks, and a stricter
 rule for explored chunks.
 
+The fight constants that `tune-fight.py` found in 60 generations
+(`Simulator/Results/fight-tuning-2026-11-28`) keep a longer distance (4.5 to
+7 tiles), brake above 0.76 tiles per second, lead the enemy by 0.34 of its
+velocity, and do not dodge shells in a fight. They scored about 0.90 in the
+arena against the old values. In full games against the old values, bases
+held over the game, difference per game ± the standard error, and the deaths
+of the tuned robot against the old one: tournament duels +0.00 ± 0.14 (636
+against 729), open duels -0.15 ± 0.12 (739 against 957), four-player
+tournament games +0.02 ± 0.16 (246 against 261). The tuned robot dies less,
+but it does not hold more bases, so the old values stay.
+
 ## Open problems
 
 - **Retreats.** A robot spends about 36% of a duel on the way to a base and
@@ -911,7 +942,7 @@ rule for explored chunks.
 - **Tank fights.** In duels between equal robots, most deaths come from
   the enemy tank during a retreat. A tank cannot see the armour of the
   enemy, so it cannot tell when to fight on. The fight settings make no
-  clear difference.
+  clear difference in full games, also when they win most arena fights.
 - **Open sea.** The brain ranks open sea low when it explores. An island
   far out of view takes minutes to find.
 - **Builder.** The builder does not lay mines, build walls or build forts.

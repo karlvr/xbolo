@@ -40,17 +40,19 @@
 The brain work paused on 2026-11-29. Do these steps before the list under
 Next.
 
-1. **Fight arena and a tuned classical fighter.** The branch
-   `claude/fight-arena-wip` holds work that nobody has checked: an arena for
-   short one-on-one fights, a CMA-ES tuner in plain Python, and the fight
-   code split into a controller. The tuned values scored about 0.90 against
-   the current fighter in the arena. Review and build the work, check the
-   gain in full-game duels, and then move it to the brain branch. The commit
-   message on that branch has the details.
-2. **A learned fighter.** Train a small network for tank fights in the
-   arena with evolution strategies in plain Python, and run its forward
-   pass in Swift. Install PyTorch only for gradient methods, such as a
-   network that copies recorded moves.
+1. **Fight arena and a tuned classical fighter.** Done: the fight
+   controllers, the arena and the tuner are on the brain branch. The tuned
+   values won about 90% of arena fights but did not hold more bases in full
+   games, so the robot keeps the old values (see PROGRESS.md).
+2. **A learned fighter.** `train-fighter.py` trains the network of
+   `NeuralFightController` in the arena with an evolution strategy in plain
+   Python, against a pool of opponents. Check each trained network in full
+   games, because an arena gain did not carry over to bases for the tuned
+   values. If the gain does not carry over, make the arena closer to the
+   game: starts with less armour and fewer shells, a base or a pillbox
+   nearby, and fights that the brain starts and ends. Ship a network as a
+   resource of the robot only after it holds more bases. Install PyTorch
+   only for gradient methods, such as a network that copies recorded moves.
 3. **Straighter steering.** In games against a person, the tank does not
    drive quite straight. Measure the wobble before a change.
 4. **Shots at enemy builders.** See item 6 under Next.
