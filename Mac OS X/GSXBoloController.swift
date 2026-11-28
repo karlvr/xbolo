@@ -1710,6 +1710,21 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         }
     }
 
+    /// Releases every game key and stops any scroll, so that no key stays
+    /// down after the map view loses the keyboard and misses its key-up. The
+    /// brake stays on when auto slowdown is on. Use this when the map view
+    /// stops getting key events. It does nothing outside a game or while the
+    /// robot drives.
+    @objc func releaseGameKeys() {
+        guard client_running != 0, client.player != -1, !robotActive else { return }
+
+        for mask in [ACCELMASK, TURNLMASK, TURNRMASK, LMINEMASK, SHOOTMASK, INCREMASK, DECREMASK] {
+            keyevent(mask, 0)
+        }
+        keyevent(BRAKEMASK, autoSlowdownBool ? 1 : 0)
+        boloView?.scroll(by: .zero)
+    }
+
     // MARK: - Mouse Event
 
     @objc func mouseEvent(_ point: GSPoint) {
@@ -1941,6 +1956,13 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             self.showAllegiance = true
         } else if aNotification.object as AnyObject === messagesPanel {
             self.showMessages = true
+        }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        // The key-up of a key that is down now goes to another window.
+        if notification.object as AnyObject === boloWindow {
+            releaseGameKeys()
         }
     }
 

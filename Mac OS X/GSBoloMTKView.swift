@@ -4,7 +4,6 @@ import SpriteKit
 @available(macOS 10.13, *)
 @objc class GSBoloMTKView: MTKView, GSBoloViewProtocol {
     @IBOutlet @objc var boloController: GSXBoloController!
-    private var modifiers: NSEvent.ModifierFlags = []
     private var renderer: GSBoloMetalRenderer?
     private var deviceObserver: NSObjectProtocol?
     /// The zoom to apply to each new scene.
@@ -105,10 +104,11 @@ import SpriteKit
 
     override var acceptsFirstResponder: Bool { true }
 
-    override func becomeFirstResponder() -> Bool {
-        let ok = super.becomeFirstResponder()
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
         if ok {
-            modifiers = NSEvent.modifierFlags.intersection([.capsLock, .shift, .control, .option, .command, .numericPad])
+            // The key-up of a key that is down now goes to another view.
+            boloController.releaseGameKeys()
         }
         return ok
     }
@@ -126,12 +126,8 @@ import SpriteKit
     }
 
     override func flagsChanged(with event: NSEvent) {
-        let oldModifiers = modifiers
-        modifiers = event.modifierFlags.intersection([.capsLock, .shift, .control, .option, .command, .numericPad, .help, .function])
-        if !modifiers.intersection(oldModifiers.symmetricDifference(modifiers)).isEmpty {
-            boloController.keyEvent(true, forKey: event.keyCode)
-        } else {
-            boloController.keyEvent(false, forKey: event.keyCode)
+        if let isDown = event.modifierKeyIsDown {
+            boloController.keyEvent(isDown, forKey: event.keyCode)
         }
     }
 
