@@ -135,6 +135,11 @@
 #define MINEDAMAGENEAR      (10)
 #define FLOODTICKS          (12)
 #define RESPAWN_TICKS       (300)
+/* The view of a dead tank fills with static from this value of the respawn
+ * counter until the new tank comes, as in Mac Bolo: a recording shows the
+ * static start 60 ticks after a drowning, which sets the counter to
+ * EXPLODETICKS + 1. */
+#define DEATHSTATICTICKS    (110)
 /* A dead tank with more than this many shells and mines together leaves a
  * superboom, else craters, as in Mac Bolo. A superboom takes
  * SUPERBOOMPILLDAMAGE armour from each pillbox in its four squares. */

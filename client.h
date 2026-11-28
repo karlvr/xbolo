@@ -366,6 +366,11 @@ int sendmessage(const char *text, int to);
 /** called when the view has been updated */
 void clearchangedtiles(void);
 
+/** Returns the ticks for which the view of this client's dead tank has shown
+ *  static, or 0 when the view does not show static. Call it with the client
+ *  locked. */
+int deathstaticticks(void);
+
 /** set when client is running */
 extern int client_running;
 

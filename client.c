@@ -6518,6 +6518,14 @@ void clearchangedtiles() {
   clearlist(&client.changedtiles, free);
 }
 
+int deathstaticticks() {
+  if (client.player == -1 || !client.players[client.player].dead || client.respawncounter < DEATHSTATICTICKS) {
+    return 0;
+  }
+
+  return client.respawncounter - DEATHSTATICTICKS + 1;
+}
+
 int requestalliance(uint16_t withplayers) {
   struct CLSetAlliance clsetalliance;
   int i;

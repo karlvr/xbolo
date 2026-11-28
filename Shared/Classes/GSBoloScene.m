@@ -11,6 +11,7 @@
 #import "bolo.h"
 #import "images.h"
 #import "client.h"
+#import "GSStaticNoise.h"
 
 static SKTextureAtlas *_tilesAtlas;
 static SKTextureAtlas *_spritesAtlas;
@@ -25,6 +26,7 @@ typedef enum {
   ZPositionParachute,
   ZPositionSelector,
   ZPositionCrosshair,
+  ZPositionStatic,
   ZPositionGlobalLabel,
 } ZPosition;
 
@@ -44,6 +46,8 @@ typedef enum {
   SKSpriteNode *_crosshair;
   NSMutableArray<SKLabelNode *> *_otherPlayerLabels;
   SKLabelNode *_gameStateLabel;
+  GSStaticNoise *_deathStatic;
+  SKSpriteNode *_deathStaticNode;
   SKCameraNode *_camera;
   BOOL _autoScroll;
   BOOL _scrolling;
@@ -581,6 +585,8 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
     _crosshair.hidden = YES;
   }
 
+  [self refreshDeathStatic];
+
   if (client.pause) {
     if (!_gameStateLabel) {
       _gameStateLabel = [[SKLabelNode alloc] initWithFontNamed:@"Helvetica"];
@@ -600,6 +606,43 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
     _gameStateLabel.hidden = NO;
   } else {
     _gameStateLabel.hidden = YES;
+  }
+}
+
+/** Shows static over the map while the player's tank is dead, as Mac Bolo
+ * does, and takes it away when the new tank comes. */
+- (void)refreshDeathStatic {
+  const int ticks = deathstaticticks();
+  if (ticks <= 0) {
+    _deathStatic = nil;
+    _deathStaticNode.texture = nil;
+    _deathStaticNode.hidden = YES;
+    return;
+  }
+
+  /* One pixel of static is one pixel of the game, so the static has the size
+   * of the view in game pixels. A change of size or zoom starts a new field
+   * with the static of all the ticks so far. */
+  const CGFloat scale = _camera.xScale;
+  const NSUInteger width = MAX((NSUInteger)1, (NSUInteger)ceil(self.size.width * scale));
+  const NSUInteger height = MAX((NSUInteger)1, (NSUInteger)ceil(self.size.height * scale));
+  if (!_deathStatic || _deathStatic.width != width || _deathStatic.height != height) {
+    _deathStatic = [[GSStaticNoise alloc] initWithWidth:width height:height];
+  }
+
+  if (!_deathStaticNode) {
+    _deathStaticNode = [SKSpriteNode node];
+    _deathStaticNode.zPosition = ZPositionStatic;
+    [_camera addChild:_deathStaticNode];
+  }
+
+  if ([_deathStatic advanceToTick:ticks] || _deathStaticNode.hidden) {
+    SKTexture *texture = [SKTexture textureWithData:[_deathStatic.pixelData copy] size:CGSizeMake(width, height)];
+    texture.filteringMode = SKTextureFilteringNearest;
+    _deathStaticNode.texture = texture;
+    /* The children of the camera do not scale with the zoom. */
+    _deathStaticNode.size = CGSizeMake(width / scale, height / scale);
+    _deathStaticNode.hidden = NO;
   }
 }
 
