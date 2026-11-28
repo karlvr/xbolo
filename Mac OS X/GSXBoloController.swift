@@ -218,7 +218,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
 // MARK: - GSXBoloController
 
-@objc class GSXBoloController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+@objc class GSXBoloController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, NSMenuItemValidation {
 
     // MARK: - Window Manager and Models
 
@@ -1761,92 +1761,86 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
             menuItem.state = menuItem.tag == builderToolInt ? .on : .off
             return true
         } else if action == #selector(gamePauseResumeMenu(_:)) {
-            boloGuard(lockserver(), "lockserver")
-            if server.setup != 0 {
-                menuItem.state = server.pause != 0 ? .on : .off
-                boloGuard(unlockserver(), "unlockserver")
-                return true
-            } else {
-                boloGuard(unlockserver(), "unlockserver")
-                return false
-            }
+            let game = hostedGameState()
+            menuItem.state = game?.isPaused == true ? .on : .off
+            return game != nil
         } else if action == #selector(toggleJoin(_:)) {
-            boloGuard(lockserver(), "lockserver")
-            if server.setup != 0 {
-                menuItem.state = server.allowjoin != 0 ? .on : .off
-                boloGuard(unlockserver(), "unlockserver")
-                return true
-            } else {
-                boloGuard(unlockserver(), "unlockserver")
-                return false
-            }
+            let game = hostedGameState()
+            menuItem.state = game?.allowsJoining == true ? .on : .off
+            return game != nil
         } else if action == #selector(toggleMute(_:)) {
             menuItem.state = muteBool ? .on : .off
             return true
-        } else if action == #selector(kickPlayer(_:)) {
-            boloGuard(lockserver(), "lockserver")
-            if server.setup != 0 {
-                let player = Int32(menuItem.tag)
-                if server_player_cntlsock(player) != -1 {
-                    let name = String(cString: server_player_name(player))
-                    let addr = String(cString: inet_ntoa(server_player_addr(player).sin_addr))
-                    menuItem.title = "\(name)@\(addr)"
-                    lockclient()
-                    let ret = Int(player) != Int(client.player)
-                    boloGuard(unlockclient(), "unlockclient")
-                    boloGuard(unlockserver(), "unlockserver")
-                    menuItem.isHidden = !ret
-                    return ret
-                } else {
-                    boloGuard(unlockserver(), "unlockserver")
-                    menuItem.isHidden = true
-                    return false
-                }
-            } else {
-                boloGuard(unlockserver(), "unlockserver")
-                menuItem.isHidden = true
-                return false
-            }
-        } else if action == #selector(banPlayer(_:)) {
-            boloGuard(lockserver(), "lockserver")
-            if server.setup != 0 {
-                let player = Int32(menuItem.tag)
-                if server_player_cntlsock(player) != -1 {
-                    let name = String(cString: server_player_name(player))
-                    let addr = String(cString: inet_ntoa(server_player_addr(player).sin_addr))
-                    menuItem.title = "\(name)@\(addr)"
-                    lockclient()
-                    let ret = Int(player) != Int(client.player)
-                    boloGuard(unlockclient(), "unlockclient")
-                    boloGuard(unlockserver(), "unlockserver")
-                    menuItem.isHidden = !ret
-                    return ret
-                } else {
-                    boloGuard(unlockserver(), "unlockserver")
-                    menuItem.isHidden = true
-                    return false
-                }
-            } else {
-                boloGuard(unlockserver(), "unlockserver")
-                menuItem.isHidden = true
-                return false
-            }
+        } else if action == #selector(kickPlayer(_:)) || action == #selector(banPlayer(_:)) {
+            return validatePlayerMenuItem(menuItem)
         } else if action == #selector(choseRobotMenuItem(_:)) {
             return _validateRobotMenuItem(menuItem)
         } else if action == #selector(hostToggleBonjourBroadcast(_:)) {
-            boloGuard(lockserver(), "lockserver")
-            if server.setup != 0 {
-                menuItem.state = broadcastBonjour ? .on : .off
-                boloGuard(unlockserver(), "unlockserver")
-                return true
-            } else {
-                menuItem.state = .off
-                boloGuard(unlockserver(), "unlockserver")
-                return false
-            }
+            let isHosting = hostedGameState() != nil
+            menuItem.state = isHosting && broadcastBonjour ? .on : .off
+            return isHosting
         } else {
             return true
         }
+    }
+
+    /// The settings of a hosted game that the player can change during the game.
+    private struct HostedGameState {
+        /// True when the game is paused, or counts down to resume.
+        let isPaused: Bool
+        /// True when other players can join the game.
+        let allowsJoining: Bool
+    }
+
+    /// True when it is safe to wait for the server lock on the main thread.
+    ///
+    /// The server thread holds that lock for the whole of the registration of a
+    /// game with the tracker, which can take a long time. The local client
+    /// starts after the registration, so a running client shows that the
+    /// registration is over.
+    private var canLockServer: Bool {
+        client_running != 0
+    }
+
+    /// Returns the state of the hosted game, or nil when this app does not host
+    /// a game that runs.
+    private func hostedGameState() -> HostedGameState? {
+        guard canLockServer else { return nil }
+        boloGuard(lockserver(), "lockserver")
+        defer { boloGuard(unlockserver(), "unlockserver") }
+        guard server.setup != 0 else { return nil }
+        return HostedGameState(isPaused: server.pause != 0, allowsJoining: server.allowjoin != 0)
+    }
+
+    /// Returns true when the tag of the item is the number of another player of
+    /// the hosted game. In that case the item shows, with the name and address
+    /// of the player as its title. In all other cases the item is hidden.
+    private func validatePlayerMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let title = remotePlayerTitle(Int32(menuItem.tag))
+        if let title = title {
+            menuItem.title = title
+        }
+        menuItem.isHidden = title == nil
+        return title != nil
+    }
+
+    /// Returns "name@address" for a player who is connected to the hosted game
+    /// from another client. Returns nil for the player of this app and for a
+    /// player number that is not in use.
+    private func remotePlayerTitle(_ player: Int32) -> String? {
+        guard canLockServer else { return nil }
+        boloGuard(lockserver(), "lockserver")
+        defer { boloGuard(unlockserver(), "unlockserver") }
+        guard server.setup != 0, server_player_cntlsock(player) != -1 else { return nil }
+
+        boloGuard(lockclient(), "lockclient")
+        let isLocalPlayer = Int(player) == Int(client.player)
+        boloGuard(unlockclient(), "unlockclient")
+        guard !isLocalPlayer else { return nil }
+
+        let name = String(cString: server_player_name(player))
+        let address = String(cString: inet_ntoa(server_player_addr(player).sin_addr))
+        return "\(name)@\(address)"
     }
 
     // MARK: - Action for boloWindow menu item
@@ -1924,6 +1918,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
         while menu.numberOfItems > 0 {
             menu.removeItem(at: menu.numberOfItems - 1)
         }
+
+        // AppKit may also call this method while it looks for a key equivalent,
+        // so it must not wait for the server lock during a tracker registration.
+        guard canLockServer else { return }
 
         boloGuard(lockserver(), "lockserver")
 
@@ -2616,7 +2614,10 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
 
     private func _validateRobotMenuItem(_ item: NSMenuItem) -> Bool {
         robotLock?.lock()
-        item.state = item.representedObject as AnyObject === robot ? .on : .off
+        // The item for manual control has no represented object, and matches
+        // when there is no robot. Do not cast with `as AnyObject`, because
+        // that changes nil into NSNull.
+        item.state = (item.representedObject as? GSRobot) === robot ? .on : .off
         robotLock?.unlock()
         return true
     }
@@ -2624,6 +2625,7 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     @objc func choseRobotMenuItem(_ sender: Any?) {
         guard let menuItem = sender as? NSMenuItem else { return }
         let newRobot = menuItem.representedObject as? GSRobot
+        var loadError: Error?
         robotLock?.lock()
         if newRobot !== robot {
             if newRobot == nil {
@@ -2635,11 +2637,16 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
                     robot?.unload()
                     robot = newRobot
                 } catch {
-                    NSApp.presentError(error)
+                    loadError = error
                 }
             }
         }
         robotLock?.unlock()
+        // Show the error after the unlock. The alert runs the main run loop, and
+        // code on the main thread can take this lock again while the alert shows.
+        if let loadError = loadError {
+            NSApp.presentError(loadError)
+        }
         boloView.window?.invalidateCursorRects(for: boloView)
     }
 
