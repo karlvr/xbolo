@@ -26,6 +26,7 @@ The brain has two layers:
 |---|---|
 | `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
 | `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder, with the work that each place needs (`PillSpot`). |
+| `FiringSpots.swift` | Finds a tile from which the tank shoots a pillbox through forest or walls that the shells clear, counts the shells of that cover, and gives the reason why each tile of the shooting ring of a pillbox is not a plain firing spot. |
 | `FireLines.swift` | The lines along which friendly pillboxes fire at the enemy tank that they target, and the queries that test a position or a walk against them. |
 | `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
 | `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. |
@@ -49,7 +50,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | File | Purpose |
 |---|---|
 | `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. |
-| `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. |
+| `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. It chooses the pillbox that covers a friendly base first, and picks the cheapest pillbox for which the tank has a way to a firing spot. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
 | `BaseCollectorBrain+Trees.swift` | Goes to forest for the trees that a goal needs, and works out the tree budget. |
@@ -130,20 +131,30 @@ The order of goals is:
 7. Pick up dead pillboxes, and build a boat for a base on another island.
    A boat needs 20 trees, so the tank gets them first.
 8. Attack a pillbox of an enemy player that guards a hostile base, so that
-   the base opens.
+   the base opens. This goal waits while a neutral pillbox is ready to
+   attack, because that pillbox is an easier target.
 9. With 5 shells or fewer, refuel before anything else: every target but a
    neutral base needs shells.
 10. Explore while there are bases or pillboxes that the player has not seen.
-11. Attack live pillboxes, and park. A pillbox attack that needs walls or
-    a blocker pillbox gets the trees first.
+11. Take a live pillbox, neutral or hostile, that covers a friendly base
+    (`guardPillTarget`). The tank needs 35 armour and 20 shells, and no enemy
+    tank may have come within 30 tiles for 2 minutes. When no way leads to
+    a firing spot for that pillbox, the pillbox that covers its firing
+    tiles comes first. The tank needs no safe base for this: the covered
+    base is not safe until the pillbox falls.
+12. Attack the other live pillboxes, and park. A pillbox attack that needs
+    walls or a blocker pillbox gets the trees first.
 
 A retreat and an escape come before all of these.
 
 When the brain parks, it first gets trees if it has fewer than its tree
 budget (only in a game without opponents). Then it refuels on a safe base, or it leaves the range of
-hostile pillboxes, or it brakes. Without a safe base and without shells, it
-refuels on a friendly base that only one calm pillbox covers: the pillbox
-takes 5 armour each 100 ticks, and the base gives 5 armour each 50 ticks.
+hostile pillboxes, or it brakes. Without a safe base, and without shells or
+without the armour and shells for an attack on the pillbox that covers a
+friendly base, it refuels on a friendly base that only one calm pillbox
+covers: the pillbox takes 5 armour each 100 ticks, and the base gives 5
+armour each 50 ticks. The tank leaves such a base as soon as it can fight,
+to take the pillbox, and does not wait for a full stock under its fire.
 
 ### Pillbox attacks
 
@@ -151,15 +162,56 @@ A pillbox halves its fire interval with each hit, so a lone tank cannot kill
 a full pillbox in one fight. And a turn away under fire costs more armour
 than the fight. So the brain attacks in sorties:
 
-1. It waits until the pillbox is cool enough: an estimated fire interval of
-   30 ticks with 2 or more bases to refuel on, else 60.
-2. It drives to a land tile 6.3 to 7 tiles from the pillbox, at the edge of
-   the reach of the tank's gun, on the side
-   that faces the tank, with a clear line of fire, out of the range of other
-   pillboxes, and with room behind it.
+1. It picks the cheapest pillbox for which it has a way to a firing spot
+   (see below), and waits until the pillbox is cool enough: an estimated
+   fire interval of 30 ticks with 2 or more bases to refuel on, else 60.
+2. It drives to a firing spot: a land tile 6.3 to 7 tiles from the pillbox,
+   at the edge of the reach of the tank's gun, on the side that faces the
+   tank, with a clear line of fire, out of the range of other pillboxes, and
+   with room behind it. The tile must be known: a tile that the tank has
+   not seen does not count.
 3. It fires until its armour only just covers the hits that push it out of
-   the pillbox's reach. Then it stands still, and the hits push it out.
+   the pillbox's reach. A hit pushes the tank 0.5 to 1 tile from the
+   pillbox, and the spot is at the edge of the reach of the gun, so one hit
+   can put the tank out of reach. While the tank has more armour than it
+   needs for the way out, it drives back in and fires on. Then it stands
+   still, and the hits push it out.
 4. It refuels and attacks again.
+
+The tank ends most sorties with the message "Out of range of pillbox N".
+The message marks the end of a sortie, not a fault. But in 69 sorties of
+the earlier brain (24 games of 30 minutes with 3 robots), 40 ended because a
+hit pushed the tank out of the reach of its gun, with 26.6 armour left on
+average, and 10 ended with 39.5 armour left because the tank lost the clear
+line of fire for a moment while it braked. The tank now drives back in and
+fires on while it has more armour than it needs for the way out, and it
+drives back to the firing spot for up to half a second when it loses the
+line. Sorties now end at 20.4 armour on average, with 6.5 armour left on the
+pillbox (before: 7.7).
+
+The ways to a firing spot, in the order of their cost:
+
+1. **A plain spot** (`WorldModel.firingSpot`): a clear line of fire, and no
+   other live pillbox fires at the tile.
+2. **A spot behind cover** (`WorldModel.coveredFiringSpot`): forest or walls
+   stand on the line of fire, at most 6 shells of the tank in all (1 for a
+   forest tile, 5 for a wall). The pillbox fires at a tank on the tile too,
+   and its shells clear the same cover, so the cover falls from both
+   sides. The tank fires at the cover until the line is clear, and drives
+   back in when a hit pushes it out of reach. The brain uses this way only
+   when no enemy tank came within sight for 2 minutes.
+3. **Walls** that the builder builds against the other pillboxes that fire
+   at the spot, and against the pillbox itself (the wall take, below). The
+   brain gets the trees for the walls first. It plans this way only when no
+   enemy tank came within sight for 2 minutes.
+
+A pillbox with none of these ways is not a target. The brain does not pick
+it and then give it up: it picks the cheapest other pillbox. A way costs
+more than a plain spot, in tiles: 4 and 2 for each shell for cover, 30 for
+walls. Another pillbox that fires at the firing tiles of the target counts
+40 tiles, so the brain takes the covering pillbox first, when it has a
+firing spot of its own. For a pillbox that covers a friendly base, the
+brain does the same explicitly (`guardPillTarget`).
 
 When one sortie cannot kill the pillbox, the brain first puts a block on
 the pillbox's line of fire, next to the pillbox, on the side that faces the

@@ -423,6 +423,70 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   not show in the bases. The forest cut did not happen in these games. Two
   small maps tested it (a base in forest, and a base in river): both place
   a pillbox.
+- **Pillboxes that cover a friendly base, and the firing spot.** In a
+  tournament game of 47 minutes against a person, two robots took 1
+  pillbox each, and the person took 11 of 16. In 24 games of 30 minutes with
+  3 robots, the earlier brain started 340 attacks on pillboxes, and gave
+  185 up with "no firing spot" (54%). Of its 69 sorties, 40 ended because a
+  hit pushed the tank out of the reach of its gun, with 26.6 armour left and
+  7.7 on the pillbox, and 10 ended at once with 39.5 armour left because the
+  tank lost its clear line for a moment. "Out of range of pillbox N" is only
+  the message at the end of a sortie. The firing spots lie at 6.3 to 7 tiles,
+  at the edge of the 7 tiles of the gun, so one hit (0.5 to 1 tile) is
+  enough. The brain now: (1) takes a live pillbox that covers a friendly
+  base before the other live pillboxes, after the bases and the
+  exploration (`guardPillTarget`); (2)
+  drives back in after a hit and fires on, down to 20 armour, and drives
+  back to the spot for half a second when it loses the line; (3) looks for
+  a way to a firing spot before it picks a pillbox (`attackWay`): a plain
+  spot, a spot behind forest or walls that cost at most 6 shells
+  (`FiringSpots.swift`), or the wall take, and it picks the cheapest
+  pillbox with a way, so that a pillbox without a way is not a target; (4)
+  does not use a tile that the player has not seen as a firing spot or as
+  room behind it; (5) lets a siege of an enemy's pillbox wait while a
+  neutral pillbox is ready; (6) refuels under a calm pillbox that covers a
+  base while the tank lacks 35 armour or 20 shells, and leaves as soon as it
+  has them; (7) plans a path to the other base at once when a retreat finds
+  no path (before, two blocked bases cost two full searches in each step,
+  and one game of 30000 steps took more than 8 minutes). In a game with
+  opponents, (1) and the ways behind cover and walls need 2 minutes
+  without an enemy tank within 30 tiles. Measured against the earlier brain
+  (HEAD 3aa3248) on the same seeds, both directions: tournament duels, 128
+  seeds, -0.09 ± 0.15 bases held (579 deaths against 608); open duels
+  -0.12 ± 0.12 (672 against 679); four-player games, 64 seeds, -0.07 ± 0.04
+  (270 against 269); 30-minute tournament duels in `everard-pills`, 64
+  seeds, +0.14 ± 0.29 (816 against 1048), with 1.28 against 1.09 pillboxes
+  captured by the first player and 0.92 against 0.67 friendly pillboxes at
+  the end; 16 games of 30 minutes with 3 players and the same brain in each
+  seat, bases held 3.79 against 4.14 (-0.34 ± 0.36), at the end 4.12 against
+  4.56, deaths 11.9 against 11.0, friendly pillboxes at the end 9 against 6
+  in the 16 games. Alone on Everard Island for 60 minutes in 24 games each:
+  all bases after 4.7 minutes in tournament games and 4.5 in open games (as
+  before), pillboxes held at 30 and 60 minutes 9 and 15 (before 8 and 10),
+  deaths 101 and 112 (79 and 79), and the take times of the 4 takes are the
+  same. 43 of 43 scenarios pass, with the two new ones `pill-covers-base`
+  and `pill-behind-forest`; the earlier brain passes 41 of 41 and fails
+  these two. In the 30-minute duels, A (B) gave up 6 (437) attacks and made 523
+  plain spots, 32 through cover and 213 wall plans (184); deaths while
+  attacking pillboxes were 29 (14). In the 10-minute tournament duels A (B)
+  gave up 1 (292) attacks. A sortie now ends at 20.4 armour on average, and
+  the pillbox keeps 6.5 armour (before: 7.7).
+  What failed on the way, as bases held over 64 to 128 tournament duels of
+  10 minutes: the pillbox that covers a base as the first goal, before every
+  base, with no wait for enemy tanks: -2.27 ± 0.20, and 13.5 minutes alone to
+  hold all bases (4.7 before); with a wait of 30 seconds for enemy tanks
+  -1.22 ± 0.20, of 1 minute -0.40 ± 0.21, of 2 minutes -0.03 ± 0.20 (the
+  deaths came from tanks that came back from a sortie with 10 to 20 armour).
+  After the neutral bases but before the exploration: 7.2 minutes alone to
+  hold all bases. After the exploration, with no wait: -0.25 ± 0.15 and, in
+  30 minutes, -0.59 ± 0.29 with 1.62 against 1.19 captures. The gate is a trade: with it, the brain starts the new pillbox
+  work rarely against a robot that hunts (guard picks: 17 in 256 tournament
+  duels, 166 in 128 duels of 30 minutes, 4 in 48 robot games with 3 players),
+  and it costs no bases. The ways through cover took 9 of 127 spots in the
+  tournament duels and 32 of 555 in the long duels. Not done: the builder
+  that cuts forest on a firing spot (the ring of the pillboxes of Everard
+  Island has none), a boat or a bridge for a pillbox in water, and the angry
+  pillbox that clears a wall fast.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.
@@ -580,6 +644,12 @@ rule for explored chunks.
 - **Sieges.** A sortie against a pillbox costs much armour. A block next to
   the pillbox helps, but an angry pillbox fires about twice as fast as a
   tank, so even two walls do not give a one-pass take of a full pillbox.
+- **Pillbox work against a hunting tank.** A sortie leaves the tank with 10
+  to 20 armour on its way to a base. An enemy tank that hunts kills it, so
+  the pillbox that covers a friendly base waits for 2 minutes without an
+  enemy tank. Against a robot that hunts all the time, that rarely
+  happens, and the robots then take no more pillboxes than before. A sortie
+  from a base that the pillbox covers would need no long way back.
 - **A tank without bases.** In a tournament game such a tank spawns without
   shells and has nowhere to refuel.
 - **Tournament scenarios.** `boat-building` and `pill-open` have no forest,

@@ -461,6 +461,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The tiles of pillboxes that the brain could not attack, and the step
     /// count before which it does not try again.
     var pillRetryAfter: [TilePos: Int] = [:]
+    /// The way to get a firing spot for each pillbox, and the step count at
+    /// which the brain found it. Nil means that the brain found no way.
+    var attackWays: [Int: (tick: Int, way: PillAttackWay?)] = [:]
 
     /// The tiles where the tank spawned. The game spawns the tank at the
     /// starts of the map, in a boat.
@@ -601,6 +604,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             } else {
                 transitionToExploring(tankTile: tankTile)
             }
+        } else if let pill = guardPillTarget(tankTile: tankTile, gameState: gameState) {
+            // A pillbox that covers a friendly base comes before any other
+            // live pillbox.
+            NSLog("[Brain] Pillbox %d covers a friendly base — taking it first", pill.number)
+            startPillAttack(pill)
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) {
             startPillAttack(pill)
         } else {
@@ -640,9 +648,12 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 state = .retreatingToRefuel
                 replanCounter = replanInterval
             }
-        } else if stocks.shells <= Int32(kLowShellsThreshold), let base = baseUnderCalmFire(near: tankTile) {
+        } else if stocks.shells <= Int32(kLowShellsThreshold) || coveredBaseNeedsStock,
+                  let base = baseUnderCalmFire(near: tankTile) {
             // Without shells the tank can do little, so it refuels under the
-            // fire of one calm pillbox.
+            // fire of one calm pillbox. The same holds when a pillbox covers
+            // a friendly base and the tank lacks what it needs to take it: the
+            // tank refuels there, and then takes the pillbox.
             refuelBase = base
             if tankTile == base.pos {
                 cmd.decelerate = true
@@ -664,11 +675,17 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// to attack, or nil when the tank has no hostile base to take or no such
     /// pillbox is ready to attack. The brain attacks a hostile base only when
     /// no live hostile pillbox covers it, so without this a player whose
-    /// pillboxes cover all of their bases keeps them. A neutral pillbox does
-    /// not count: an attack on it costs time that a race for bases needs.
+    /// pillboxes cover all of their bases keeps them. A neutral pillbox that
+    /// is ready to attack comes first, and then this returns nil: it has no
+    /// pillbox of its own side next to it and no tank of an owner near, so it
+    /// is an easier target. The last goal takes it (`pickTargetPill`).
     func siegePillTarget(tankTile: TilePos, gameState: GSRobotGameState) -> PillInfo? {
         let guarded = world.hostileBases.filter { !world.pillsInRange($0.pos).isEmpty }
         guard !guarded.isEmpty else { return nil }
+        if pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true,
+                          where: { $0.owner < 0 && $0.armorLevel > 0 }) != nil {
+            return nil
+        }
         return pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) { pill in
             pill.armorLevel > 0 && pill.owner >= 0
                 && guarded.contains { $0.pos.floatDistance(to: pill.pos) <= WorldModel.pillRange }
@@ -974,7 +991,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             NSLog("[Brain] No path to the base at (%d, %d) — refuelling at (%d, %d)",
                   base.pos.x, base.pos.y, other.pos.x, other.pos.y)
             refuelBase = other
-            replanCounter = replanInterval
+            // Plan to the other base now. When no path leads there either, the
+            // next try waits for the replan interval, so that two blocked
+            // bases do not cost a full search in each step.
+            planPathToTarget(from: tankTile, to: other.pos)
             return
         }
 
@@ -1006,6 +1026,16 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // Check if base is still friendly
             if world.base(at: base.pos)?.ownership != .friendly {
                 // Base was captured from us!
+                state = .scanning
+                return
+            }
+
+            // A live pillbox that covers this base fires at the tank each time
+            // that it comes. As soon as the tank can fight, it goes to take
+            // that pillbox, and does not wait for a full stock under its fire.
+            if !world.pillsInRange(base.pos).isEmpty,
+               let pill = guardPillTarget(tankTile: tankTile, gameState: gameState) {
+                NSLog("[Brain] The base at (%d, %d) is under the pillbox %d — going to take it", base.pos.x, base.pos.y, pill.number)
                 state = .scanning
                 return
             }

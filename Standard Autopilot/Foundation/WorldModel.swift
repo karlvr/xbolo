@@ -687,7 +687,8 @@ class WorldModel {
                 guard d >= minDistance && d <= maxDistance else { continue }
                 let score = distance(spot.vec2f, ideal)
                 guard score < bestScore else { continue }
-                guard !isWaterTile(at: spot), !isForestTile(at: spot), movementCost(at: spot) != nil else { continue }
+                guard tile(at: spot) != .unknownTile, !isWaterTile(at: spot), !isForestTile(at: spot),
+                      movementCost(at: spot) != nil else { continue }
                 guard hasRoomBehind(spot, awayFrom: pill.pos) else { continue }
                 guard pillsThreatening(spot).allSatisfy({ $0.number == pill.number }) else { continue }
                 guard shellPathIsClear(from: spot.vec2f, to: pill.pos) else { continue }
@@ -1016,7 +1017,7 @@ class WorldModel {
         let uy = Float(spot.y - source.y) / length
         for step in [Float(1), 2] {
             let behind = tilePosFromVec2f(Vec2f(x: spot.vec2f.x + ux * step, y: spot.vec2f.y + uy * step))
-            if isWaterTile(at: behind) || movementCost(at: behind) == nil {
+            if tile(at: behind) == .unknownTile || isWaterTile(at: behind) || movementCost(at: behind) == nil {
                 return false
             }
         }

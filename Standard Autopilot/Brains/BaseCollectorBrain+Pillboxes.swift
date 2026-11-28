@@ -50,11 +50,38 @@ struct PillAttack {
     /// True after the brain planned walls for this attack, with or without
     /// a plan. A plan costs time, so it is made once.
     var wallsPlanned = false
+    /// The tank shells that the cover on the line of fire from `spot` may
+    /// take. It is 0 for a spot with a clear line.
+    var coverLimit = 0
+    /// The steps for which the tank has had no clear line of fire while it
+    /// fires, in a row.
+    var blockedSteps = 0
     /// True while the tank stands in the pillbox's fire.
     var underFire: Bool {
         switch phase {
         case .approaching, .buildingWalls: return false
         case .firing, .ceasing: return true
+        }
+    }
+}
+
+/// How the tank gets a tile from which it shoots a pillbox.
+enum PillAttackWay: Equatable {
+    /// A tile with a clear line of fire, out of the range of other pillboxes.
+    case plain
+    /// A tile with forest or walls on the line of fire. The shells of the tank
+    /// and of the pillbox clear the cover, in `shells` shells.
+    case throughCover(shells: Int)
+    /// A tile that the builder covers with walls against the pillboxes that
+    /// fire at it, and against the pillbox itself.
+    case behindWalls
+
+    /// The cost in tiles that the way adds to the cost of the attack.
+    var extraCost: Float {
+        switch self {
+        case .plain: return 0
+        case .throughCover(let shells): return 4 + 2 * Float(shells)
+        case .behindWalls: return 30
         }
     }
 }
@@ -82,6 +109,20 @@ extension BaseCollectorBrain {
     /// at 16 pixels to a tile: 0.5 to 1.0 tiles. The value is for a tank at
     /// the armour where a sortie ends.
     var pillHitPush: Float { 0.7 }
+    /// The steps without a clear line of fire after which a tank that fires
+    /// ends the sortie: half a second.
+    var pillBlockedStepsLimit: Int { 25 }
+    /// The farthest distance beyond the reach of the gun from which a tank
+    /// that hits pushed out of reach drives back in, in tiles.
+    var pillStepBackDistance: Float { 1.4 }
+    /// Returns the armour at which the tank stops firing at a pillbox
+    /// `distance` tiles away: the armour that covers the hits that push it out
+    /// of the reach of the pillbox's shells, at least `pillCeaseArmour` and at
+    /// most `pillCeaseMaxArmour`.
+    func pillCeaseArmourLevel(atDistance distance: Float) -> Int32 {
+        let exitHits = Int32(max(0, ((pillShellReach - distance) / pillHitPush).rounded(.up)))
+        return min(Int32(pillCeaseMaxArmour), max(Int32(pillCeaseArmour), 5 * exitHits + 5))
+    }
     /// The distance from a pillbox that its shells reach, with a margin.
     var pillShellReach: Float { WorldModel.pillRange + 0.1 }
     /// The longest flight of a pillbox shell, in ticks, with a margin of 3
@@ -113,6 +154,18 @@ extension BaseCollectorBrain {
     /// pillbox. With less, the brain refuels first.
     var pillAttackMinArmour: Int { 35 }
     var pillAttackMinShells: Int { 20 }
+
+    /// True when the tank has the armour and the shells to start an attack on
+    /// a live pillbox.
+    var readyToAttackPills: Bool {
+        return stocks.armour >= Int32(pillAttackMinArmour) && stocks.shells >= Int32(pillAttackMinShells)
+    }
+
+    /// True when a live hostile pillbox covers a friendly base and the tank
+    /// lacks the armour or the shells to attack it.
+    var coveredBaseNeedsStock: Bool {
+        return !readyToAttackPills && world.friendlyBases.contains { !world.pillsInRange($0.pos).isEmpty }
+    }
 
     /// Shoots the target pillbox from a firing spot until its armour is 0,
     /// and then drives over it to pick it up. The retreat rule takes the tank
@@ -196,9 +249,10 @@ extension BaseCollectorBrain {
         // Behind walls, the tank aims past them at a part of the pillbox
         // tile, not at its centre.
         let window = attack.take == nil ? nil : world.aimWindow(at: pill.pos, from: gameState.tankposition)
-        let canFire = onLand && !otherPillFires
-            && (window != nil || (aiming.canReach(tile: pill.pos, from: gameState.tankposition)
-                                  && world.shellPathIsClear(from: gameState.tankposition, to: pill.pos)))
+        let reaches = window != nil || aiming.canReach(tile: pill.pos, from: gameState.tankposition)
+        let lineIsOpen = window != nil
+            || (world.coverShells(from: gameState.tankposition, to: pill.pos).map { $0 <= attack.coverLimit } ?? false)
+        let canFire = onLand && !otherPillFires && reaches && lineIsOpen
         let firing: Bool
         if case .firing = attack.phase { firing = true } else { firing = false }
         if !firing && gameState.tankarmor <= Int32(pillAttackMinArmour) - 10 {
@@ -214,6 +268,7 @@ extension BaseCollectorBrain {
         if canFire && (firing || dist - stopping <= pillFiringDistance) {
             // Stand, turn the gun to the pillbox and fire.
             attack.phase = .firing
+            attack.blockedSteps = 0
             cmd.decelerate = true
             if let window = window {
                 if !firing {
@@ -238,17 +293,36 @@ extension BaseCollectorBrain {
             // the tank out of the reach of the pillbox's shells.
             // Deeper in the range, the tank drives out (see endPillSortie), so
             // it never keeps more than pillCeaseMaxArmour for the way out.
-            let exitHits = Int32(max(0, ((pillShellReach - dist) / pillHitPush).rounded(.up)))
-            let ceaseArmour = min(Int32(pillCeaseMaxArmour), max(Int32(pillCeaseArmour), 5 * exitHits + 5))
+            let ceaseArmour = pillCeaseArmourLevel(atDistance: dist)
             if gameState.tankarmor <= ceaseArmour || gameState.tankshells <= Int32(kLowShellsThreshold) {
-                endPillSortie(&attack, pill: pill, dist: dist, gameState: gameState, tankTile: tankTile)
+                endPillSortie(&attack, pill: pill, dist: dist,
+                              reason: gameState.tankarmor <= ceaseArmour ? "armour" : "shells",
+                              gameState: gameState, tankTile: tankTile)
             }
             return
         }
         if firing && inPillRange && onLand {
-            // Hits pushed the tank out of its gun's reach. Driving back in
-            // costs more armour than the hits are worth.
-            endPillSortie(&attack, pill: pill, dist: dist, gameState: gameState, tankTile: tankTile)
+            // The tank can lose the clear line for a moment while it brakes
+            // and drifts from the firing spot. It drives back to the spot,
+            // and does not end the sortie with its armour whole.
+            if !otherPillFires && reaches && !lineIsOpen && attack.blockedSteps < pillBlockedStepsLimit,
+               let spot = attack.spot {
+                attack.blockedSteps += 1
+                applySteeringToCmd(steering.steerToward(target: spot.vec2f, gameState: gameState, stopAtTarget: true), cmd: cmd)
+                return
+            }
+            // A hit pushes the tank 0.5 to 1 tile from the pillbox, and a firing
+            // spot lies at the edge of the reach of the gun, so one hit can
+            // put the tank out of reach with armour to spare. While the tank
+            // has that armour, it drives the short way back in and fires on.
+            if !otherPillFires && lineIsOpen && !reaches && dist <= pillFiringDistance + pillStepBackDistance
+                && gameState.tankarmor > pillCeaseArmourLevel(atDistance: pillFiringDistance) {
+                applySteeringToCmd(steering.steerToward(target: pill.pos.vec2f, gameState: gameState), cmd: cmd)
+                return
+            }
+            endPillSortie(&attack, pill: pill, dist: dist,
+                          reason: otherPillFires ? "another pillbox fires" : (aiming.canReach(tile: pill.pos, from: gameState.tankposition) ? "no clear shot" : "pushed out of the reach of the gun"),
+                          gameState: gameState, tankTile: tankTile)
             cmd.decelerate = true
             return
         }
@@ -259,8 +333,7 @@ extension BaseCollectorBrain {
         // When the tank has too few trees for the walls, it gets them first.
         let needsWalls = !attack.wallsPlanned && attack.spot == nil && gameState.builderstate != 0
             && (wantsWallTake(pill: pill, gameState: gameState, ignoringTrees: true)
-                || world.firingSpot(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
-                                    maxDistance: pillSpotMaxDistance) == nil)
+                || attackSpot(for: pill, near: tankTile) == nil)
         if needsWalls, startTreeTripForTake(gameState: gameState, tankTile: tankTile) {
             return
         }
@@ -282,16 +355,25 @@ extension BaseCollectorBrain {
         // Drive to a firing spot.
         attack.phase = .approaching
         if attack.spot == nil || replanCounter >= replanInterval || currentPath == nil {
-            guard let spot = attack.take?.spot ?? world.firingSpot(at: pill, near: tankTile,
-                                              minDistance: pillSpotMinDistance, maxDistance: pillSpotMaxDistance) else {
+            let found = attack.take.map { CoveredSpot(tile: $0.spot, coverShells: 0) } ?? attackSpot(for: pill, near: tankTile)
+            guard let spot = found?.tile else {
+                NSLog("[Brain] Pillbox %d: %@", pill.number,
+                      world.spotRingReport(at: pill, minDistance: pillSpotMinDistance, maxDistance: pillSpotMaxDistance).description)
                 abandonPillAttack(pill, reason: gameState.tanktrees < 2 ? "no firing spot, and no trees for walls" : "no firing spot")
                 return
             }
             guard planPathToTarget(from: tankTile, to: spot, breakWalls: true) else {
-                abandonPillAttack(pill, reason: "no path to the firing spot")
+                abandonPillAttack(pill, reason: "no path to the firing spot at (\(spot.x), \(spot.y))")
                 return
             }
+            if attack.spot == nil, let found = found {
+                NSLog("[Brain] Spot for pillbox %d at (%d, %d): %@", pill.number, spot.x, spot.y,
+                      attack.take != nil ? "behind walls" : (found.coverShells == 0 ? "plain" : "through cover of \(found.coverShells) shells"))
+            }
             attack.spot = spot
+            // One more shell than the plan gives, for the difference between
+            // the tile centre and the place where the tank stands.
+            attack.coverLimit = (found?.coverShells ?? 0) > 0 ? found!.coverShells + 1 : 0
         }
         if let path = currentPath, !path.isEmpty {
             followPathBreakingWalls(path, cmd: cmd, gameState: gameState)
@@ -300,11 +382,100 @@ extension BaseCollectorBrain {
         }
     }
 
+    /// The steps without an enemy tank within sight after which the brain
+    /// starts the pillbox work that takes a long time away from the bases:
+    /// 2 minutes. A tank that comes back from such a sortie with 10 to 20
+    /// armour is easy prey for an enemy tank, and in duels the sorties lost
+    /// bases when an enemy tank was near.
+    var pillWorkQuietSteps: Int { 6000 }
+
+    /// True when no enemy tank came within sight for the last
+    /// `pillWorkQuietSteps` steps, or when the game has no opponents.
+    var enemiesAreFar: Bool {
+        guard let since = threatWatch.stepsSinceEnemy(at: tickCount) else { return true }
+        return since >= pillWorkQuietSteps
+    }
+
+    /// The steps for which the brain keeps the way to attack a pillbox.
+    var attackWayCacheSteps: Int { 150 }
+
+    /// Returns the cheapest way to get a firing spot for `pill`, or nil when
+    /// there is none: a plain spot, a spot behind cover that the shells clear,
+    /// or a spot behind walls that the builder builds. The brain keeps the
+    /// answer for `attackWayCacheSteps` steps.
+    func attackWay(for pill: PillInfo, near tankTile: TilePos, gameState: GSRobotGameState) -> PillAttackWay? {
+        if let cached = attackWays[pill.number], tickCount - cached.tick < attackWayCacheSteps {
+            return cached.way
+        }
+        let way: PillAttackWay?
+        if let spot = attackSpot(for: pill, near: tankTile) {
+            way = spot.coverShells == 0 ? .plain : .throughCover(shells: spot.coverShells)
+        } else if enemiesAreFar, gameState.builderstate != 0,
+                  world.wallTake(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
+                                 maxDistance: pillSpotMaxDistance, wallCount: wallTakeWalls) != nil {
+            way = .behindWalls
+        } else {
+            way = nil
+        }
+        attackWays[pill.number] = (tickCount, way)
+        return way
+    }
+
+    /// Returns the live hostile pillbox to attack first for the safety of the
+    /// friendly bases, or nil when none covers a friendly base or the tank is
+    /// not ready to fight it. A pillbox of any owner, neutral included, covers
+    /// a base when it is within its range. A pillbox that covers a base fires
+    /// at the tank each time that it refuels there, and at each tank of the
+    /// player that drives to the base. When no way gets a firing spot for it,
+    /// the pillboxes that cover its firing tiles come first.
+    func guardPillTarget(tankTile: TilePos, gameState: GSRobotGameState) -> PillInfo? {
+        var guards: [PillInfo] = []
+        for base in world.friendlyBases {
+            for pill in world.pillsInRange(base.pos) where !guards.contains(where: { $0.number == pill.number }) {
+                guards.append(pill)
+            }
+        }
+        guard !guards.isEmpty else { return nil }
+        guard enemiesAreFar else { return nil }
+        var wanted = Set(guards.map(\.number))
+        for pill in guards {
+            if attackWay(for: pill, near: tankTile, gameState: gameState) == nil {
+                for other in world.pillsCoveringRing(of: pill, minDistance: pillSpotMinDistance,
+                                                     maxDistance: pillSpotMaxDistance) {
+                    wanted.insert(other.number)
+                }
+            }
+        }
+        return pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true, relaxed: true) {
+            wanted.contains($0.number)
+        }
+    }
+
+    /// The most tank shells of cover on the line of fire that the brain
+    /// accepts at a firing spot.
+    var pillCoverShellsLimit: Int { 6 }
+
+    /// Returns the tile from which the tank shoots `pill`: a plain firing
+    /// spot, or when there is none, a tile where the forest and the walls on
+    /// the line of fire take at most `pillCoverShellsLimit` shells. The shells
+    /// of the tank and of the pillbox clear that cover.
+    func attackSpot(for pill: PillInfo, near tankTile: TilePos) -> CoveredSpot? {
+        if let plain = world.firingSpot(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
+                                        maxDistance: pillSpotMaxDistance) {
+            return CoveredSpot(tile: plain, coverShells: 0)
+        }
+        guard enemiesAreFar else { return nil }
+        return world.coveredFiringSpot(at: pill, near: tankTile, minDistance: pillSpotMinDistance,
+                                       maxDistance: pillSpotMaxDistance, maxCoverShells: pillCoverShellsLimit)
+    }
+
     /// Ends the fire on `pill`. Near the edge of the pillbox's range, the tank
     /// stands still and a few hits push it out of range. Farther in, the hits
     /// cost too much, so the tank drives out of range.
-    func endPillSortie(_ attack: inout PillAttack, pill: PillInfo, dist: Float,
-                               gameState: GSRobotGameState, tankTile: TilePos) {
+    func endPillSortie(_ attack: inout PillAttack, pill: PillInfo, dist: Float, reason: String,
+                       gameState: GSRobotGameState, tankTile: TilePos) {
+        NSLog("[Brain] Sortie on pillbox %d ends (%@): the tank has %d armour and %d shells, the pillbox %d armour at %.1f tiles",
+              pill.number, reason, gameState.tankarmor, gameState.tankshells, pill.armorLevel, dist)
         if WorldModel.pillRange - dist <= pillCeaseMaxDepth {
             attack.phase = .ceasing(PillAttack.Cease(tick: gameState.tick, distance: dist, armour: gameState.tankarmor))
         } else if let safe = world.nearestSafeTile(from: tankTile) {
@@ -456,14 +627,17 @@ extension BaseCollectorBrain {
     /// has to drive over it. A live pillbox needs a safe friendly base, where
     /// the tank refuels between attacks, and it must be cool enough. Each
     /// other pillbox that covers a pillbox makes it much harder, so it counts
-    /// as 40 more tiles. Only the pillboxes for which `isWanted` returns true
-    /// count.
-    func pickTargetPill(tankTile: TilePos, gameState: GSRobotGameState, includeLive: Bool,
+    /// as 40 more tiles. A pillbox that the tank can shoot only through cover
+    /// or from behind walls costs more, and a pillbox with no way to shoot it
+    /// (`attackWay`) does not count. Only the pillboxes for which `isWanted`
+    /// returns true count. With `relaxed` true, a pillbox needs no safe
+    /// friendly base: the tank takes pillboxes that endanger its own bases,
+    /// and those bases are not safe until it does.
+    func pickTargetPill(tankTile: TilePos, gameState: GSRobotGameState, includeLive: Bool, relaxed: Bool = false,
                         where isWanted: (PillInfo) -> Bool = { _ in true }) -> PillInfo? {
         unreachableTargets = unreachableTargets.filter { tickCount - $0.value < unreachableCooldown }
         let hasRefuelBase = world.nearestSafeFriendlyBase(to: tankTile) != nil
-        let readyToFight = gameState.tankarmor >= Int32(pillAttackMinArmour)
-            && gameState.tankshells >= Int32(pillAttackMinShells)
+        let readyToFight = readyToAttackPills
         let refuelBases = world.friendlyBases.filter {
             !emptyBases.contains($0.number) && world.pillsThreatening($0.pos).isEmpty
         }.count
@@ -472,9 +646,11 @@ extension BaseCollectorBrain {
             guard pill.ownership == .hostile, unreachableTargets[pill.pos] == nil,
                   (pillRetryAfter[pill.pos] ?? 0) <= tickCount, isWanted(pill) else { return false }
             if pill.armorLevel == 0 { return true }
-            guard includeLive && hasRefuelBase && readyToFight,
-                  !spawnPoints.contains(where: { $0.floatDistance(to: pill.pos) <= spawnSafetyDistance }) else { return false }
             let interval = pillHeat.fireInterval(of: pill.number)
+            // A tank that spawns in a boat in the range of a hot pillbox dies.
+            let spawnsNear = interval < PillHeatTracker.calmInterval
+                && spawnPoints.contains(where: { $0.floatDistance(to: pill.pos) <= spawnSafetyDistance })
+            guard includeLive && (hasRefuelBase || relaxed) && readyToFight, !spawnsNear else { return false }
             return interval >= minInterval
                 || (interval >= pillFinishMinInterval && pill.armorLevel <= expectedSortieHits(interval: interval))
         }
@@ -488,7 +664,24 @@ extension BaseCollectorBrain {
             }.count
             return pill.pos.floatDistance(to: tankTile) + 2.0 * Float(pill.armorLevel) + 40.0 * Float(covering)
         }
-        return candidates.min(by: { cost($0) < cost($1) })
+        // The cheapest pillbox that the tank has a way to shoot. A way costs
+        // more than a plain spot, and the search for it is slow, so the brain
+        // looks for it on the pillboxes in order of their cost, and stops when
+        // the next pillbox costs more than the best total so far.
+        var best: (pill: PillInfo, total: Float)?
+        for pill in candidates.sorted(by: { cost($0) < cost($1) }) {
+            let base = cost(pill)
+            if let best = best, base >= best.total { break }
+            var total = base
+            if pill.armorLevel > 0 {
+                guard let way = attackWay(for: pill, near: tankTile, gameState: gameState) else { continue }
+                total += way.extraCost
+            }
+            if best == nil || total < best!.total {
+                best = (pill, total)
+            }
+        }
+        return best?.pill
     }
 
     /// The distance within which the brain picks up a dead pillbox before

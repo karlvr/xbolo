@@ -1,0 +1,17 @@
+{
+  "description": "Take a neutral pillbox at the end of a strip of land, with forest on the line of fire from every firing spot: the pillbox and the tank clear the forest.",
+  "startDir": 0,
+  "ticks": 30000,
+  "expect": {
+    "captures": 1,
+    "pillCaptures": 1,
+    "maxDeaths": 3
+  },
+  "map": [
+    "----------------------------------------",
+    "-.........................TT....--------",
+    "s...B.....................TT..P.--------",
+    "-.........................TT....--------",
+    "----------------------------------------"
+  ]
+}
