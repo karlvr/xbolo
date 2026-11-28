@@ -357,16 +357,36 @@ int unlockclient(void);
  */
 int keyevent(int mask, int set);
 
-/** builder commands */
+/** builder commands
+ *
+ * Does nothing when this client does not have a player in a game. Call it with
+ * the client locked.
+ */
 void buildercommand(int type, GSPoint p);
 
-/* alliance requests */
+/** alliance requests
+ *
+ * Asks the players in the withplayers mask for an alliance, or leaves the
+ * alliance with them. Both return 0, and do nothing, when this client does not
+ * have a player in a game. Call them with the client locked.
+ */
 int requestalliance(uint16_t withplayers);
 int leavealliance(uint16_t withplayers);
+
+/** alliance tests
+ *
+ * testalliance returns true when p1 and p2 are allies. requestedalliance returns
+ * true when p1 has asked p2 for an alliance. Both return false when p1 or p2 is
+ * not a player number, for example NEUTRAL.
+ */
 int testalliance(int p1, int p2);
 int requestedalliance(int p1, int p2);
 
-/** chat messages */
+/** chat messages
+ *
+ * Returns 0, and sends nothing, when this client does not have a player in a
+ * game. Locks the client, so do not call it while you have the client lock.
+ */
 int sendmessage(const char *text, int to);
 
 /** called when the view has been updated */

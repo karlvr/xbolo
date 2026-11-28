@@ -285,9 +285,6 @@ TRY
     }
   }
 
-  /* initialize the player variables */
-  client.players[client.player].inputflags = 0;
-
   /* copy name and password */
   utf8cpy(client.name, playername, sizeof(client.name));
 
@@ -663,16 +660,16 @@ TRY
   }
 
   if (readbuf(&client.recvbuf, &bolopreamble, sizeof(bolopreamble)) == -1) LOGFAIL(errno)
+  if (bolopreamble.player >= MAX_PLAYERS) LOGFAIL(ESERVERERROR)
 
   /* convert byte order */
   bolopreamble.maplen = ntohl(bolopreamble.maplen);
 
   /* recv map data */
-  ssize_t r;
-  if ((r = cntlrecv(client.mainpipe[0], client.cntlsock, &client.recvbuf, bolopreamble.maplen)) == -1) {
+  if ((ret = cntlrecv(client.mainpipe[0], client.cntlsock, &client.recvbuf, bolopreamble.maplen)) == -1) {
     LOGFAIL(errno)
   }
-  else if (r == 1) {
+  else if (ret == 1) {
     SUCCESS
   }
   if (client.joinprogress) {
@@ -2342,7 +2339,8 @@ TRY
   if (srcapturepill->pill >= MAX_PILLS) LOGFAIL(EINVAL)
   if (srcapturepill->owner >= MAX_PLAYERS && srcapturepill->owner != NEUTRAL) LOGFAIL(EINVAL)
 
-  if (client.printmessage && client.pills[srcapturepill->pill].owner != srcapturepill->owner) {
+  /* the messages name the new owner, so they need a player */
+  if (client.printmessage && srcapturepill->owner != NEUTRAL && client.pills[srcapturepill->pill].owner != srcapturepill->owner) {
     if (client.pills[srcapturepill->pill].owner == NEUTRAL) {
       if (asprintf(&text, "%s captured neutral pill %d", client.players[srcapturepill->owner].name, srcapturepill->pill) == -1) LOGFAIL(errno)
       client.printmessage(MSGGAME, text);
@@ -2557,8 +2555,9 @@ TRY
   if (srcapturebase->base >= MAX_BASES) LOGFAIL(EINVAL)
   if (srcapturebase->owner >= MAX_PLAYERS && srcapturebase->owner != NEUTRAL) LOGFAIL(EINVAL)
 
+  /* the messages name the new owner, so they need a player */
   if (client.bases[srcapturebase->base].owner == NEUTRAL) {
-    if (client.printmessage) {
+    if (client.printmessage && srcapturebase->owner != NEUTRAL) {
       if (asprintf(&text, "%s captured neutral base %d", client.players[srcapturebase->owner].name, srcapturebase->base) == -1) LOGFAIL(errno)
       client.printmessage(MSGGAME, text);
       free(text);
@@ -2570,7 +2569,7 @@ TRY
     client.bases[srcapturebase->base].mines = MAX_BASE_MINES;
   }
   else {
-    if (client.printmessage) {
+    if (client.printmessage && srcapturebase->owner != NEUTRAL) {
       if (asprintf(&text, "%s captured base %d from %s", client.players[srcapturebase->owner].name, srcapturebase->base, client.players[client.bases[srcapturebase->base].owner].name) == -1) LOGFAIL(errno)
       client.printmessage(MSGGAME, text);
       free(text);
@@ -6540,6 +6539,9 @@ int requestalliance(uint16_t withplayers) {
   uint16_t xor;
 
 TRY
+  /* client.player is -1 when there is no player to make allies */
+  if (client.player == -1) SUCCESS
+
   xor = client.players[client.player].alliance ^ (client.players[client.player].alliance | withplayers);
   client.players[client.player].alliance |= withplayers;
   clsetalliance.type = CLSETALLIANCE;
@@ -6590,6 +6592,9 @@ int leavealliance(uint16_t withplayers) {
   uint16_t xor;
 
 TRY
+  /* client.player is -1 when there is no player with allies */
+  if (client.player == -1) SUCCESS
+
   xor = client.players[client.player].alliance ^ (client.players[client.player].alliance & (~withplayers | (1 << client.player)));
   client.players[client.player].alliance &= ~withplayers | (1 << client.player);
   clsetalliance.type = CLSETALLIANCE;
@@ -6701,6 +6706,11 @@ END
 }
 
 void buildercommand(int command, GSPoint p) {
+  /* client.player is -1 when there is no builder to command */
+  if (client.player == -1) {
+    return;
+  }
+
   if (client.players[client.player].builderstatus != kBuilderParachute && client.nextbuildercommand == BUILDERNILL && !client.players[client.player].dead) {
     client.nextbuildercommand = command;
     client.nextbuildertarget = p;
@@ -6881,6 +6891,9 @@ TRY
   /* client lock */
   if (lockclient()) LOGFAIL(errno)
   gotlock = 1;
+
+  /* client.player is -1 when there is no player to send from */
+  if (client.player == -1) SUCCESS
 
   clsendmesg.type = CLSENDMESG;
   clsendmesg.to = to;
@@ -7290,10 +7303,15 @@ int findbase(int x, int y) {
   return -1;
 }
 
+/* returns true when player is a player number, and not NEUTRAL or -1 */
+static int isplayernumber(int player) {
+  return player >= 0 && player < MAX_PLAYERS;
+}
+
 int testalliance(int p1, int p2) {
-  return client.players[p1].used && client.players[p2].used && (client.players[p1].alliance & (1 << p2)) && (client.players[p2].alliance & (1 << p1));
+  return isplayernumber(p1) && isplayernumber(p2) && client.players[p1].used && client.players[p2].used && (client.players[p1].alliance & (1 << p2)) && (client.players[p2].alliance & (1 << p1));
 }
 
 int requestedalliance(int p1, int p2) {
-  return client.players[p1].used && client.players[p2].used && (client.players[p1].alliance & (1 << p2));
+  return isplayernumber(p1) && isplayernumber(p2) && client.players[p1].used && client.players[p2].used && (client.players[p1].alliance & (1 << p2));
 }

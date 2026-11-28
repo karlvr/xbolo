@@ -467,7 +467,9 @@ static NSString *RobotNameForBundlePath(NSString *path)
         if(commandState.buildercommand != BUILDERNILL)
         {
             GSPoint p = { commandState.builderx, commandState.buildery };
+            lockclient();
             buildercommand(commandState.buildercommand, p);
+            unlockclient();
         }
         
         if((commandState.playersToAllyWith).count)
