@@ -377,6 +377,52 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   637), and -0.02 ± 0.02 as the first of four players in 128 tournament
   games (260 deaths against 272). The 40 scenarios pass 40 of 40, and the
   brain before passes 39 of 40.
+- **A pillbox tile at every base.** The game lets the builder put a pillbox
+  on swamp, crater, road, rubble and grass, and on forest or river after one
+  step. The step is a cut of the forest (the builder gets 4 trees), a bridge
+  on the river (2 trees), or shots at a wall. The client does not let the
+  builder put a pillbox on a damaged wall (`getbuildertaskforcommand` in
+  `client.c`), although the server accepts it, so the tank shoots a wall 5
+  times to rubble. A new
+  `PillSpot` (a tile and its preparation) replaces the bare tile of
+  `pillPlacementSpot`. The best tile is a plain land tile, then a road, then
+  forest, river and wall, and within one kind the tile farthest from the other
+  pillboxes. A tile does not count when its pillbox would close the way
+  between the base and the rest of the map (`pillKeepsWayOpen`: a walk on
+  foot from the base to a tile 6 tiles away, with the new pillbox and the
+  live pillboxes as walls). The tiles that the tank crosses often are now a
+  cost of 1 tile of spread for each crossing (6 at most) and not an
+  exclusion. A base with no tile 2 to 3 tiles away takes a tile next to it.
+  In `refueling` the tank shoots the wall of the chosen tile, and it gives
+  the tile up after 8 seconds. `canPlacePill` also takes road, and
+  `nearEnemyPillSpot` also needs the way out from the tank to stay open.
+  Spots on Everard Island with the whole map known and no neutral pillbox
+  (before: none for bases 0, 2, 4, 5 and 6): base 0 (129, 104) a bridge on
+  the river at (129, 102); base 2 (86, 110) the road at (88, 110); base 4
+  (121, 123) the wall at (124, 123), which the tank shoots, then 3 more
+  walls next to the base; base 5 (108, 124) a bridge at (108, 122); base 6
+  (139, 125) the wall at (139, 122), then 3 more next to the base. Bases 1,
+  3, 7, 8, 9 and 10 keep their plain tiles. Measured against the earlier
+  robot (HEAD 74ae80b, same logs), the same seeds in both directions:
+  tournament duels, 128 seeds, +0.02 ± 0.14 bases held over the game (597
+  deaths against 606), open duels +0.00 ± 0.13 (684 against 671), four-player
+  games, 64 seeds, +0.01 ± 0.01; 41 of 41 scenarios (the earlier robot
+  passes 40: `everard-duel` seed 4 had 7 deaths). Pillboxes are rare in these
+  games: A put down 30 and B 27 in 256 tournament duels. The test
+  `everard-pills` as a tournament duel (30 minutes, 64 seeds in both
+  directions) gives more: +0.14 ± 0.31 bases held, 902 deaths against 941. A
+  (B) made 131 (105) tries to put a pillbox down, 2 (0) failed, 13 (0) were
+  bridges, 8 (0) were shots at walls, 0 (0) were cuts of forest, and 3 (23)
+  went to another base because the fort base had no tile. Of the first
+  player, the friendly pillboxes within 4 tiles of a friendly base at the end
+  were 0.161 (0.119) for each base. In 16 games of 30 minutes with 3
+  players and the same robot in every seat (first player, new and earlier):
+  bases held 4.14 and 4.05, bases at the end 4.56 and 4.00, deaths 11.0 and
+  11.4, friendly pillboxes at the end 6 and 6 in the 16 games. The change
+  needs pillboxes to matter: with 7 pillboxes in 16 long games, it does
+  not show in the bases. The forest cut did not happen in these games. Two
+  small maps tested it (a base in forest, and a base in river): both place
+  a pillbox.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.

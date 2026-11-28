@@ -112,14 +112,11 @@ extension WorldModel {
             .contains { isShellBlock(at: $0) }
     }
 
-    /// Returns true when the builder can put a pillbox down on `pos`.
+    /// Returns true when the builder can put a pillbox down on `pos` as it
+    /// is: swamp, crater, rubble, grass or road, and no base.
     func canPlacePill(at pos: TilePos) -> Bool {
-        switch tile(at: pos) {
-        case .grassTile, .swampTile, .craterTile, .rubbleTile:
-            return base(at: pos) == nil
-        default:
-            return false
-        }
+        guard let preparation = pillPreparation(at: pos) else { return false }
+        return preparation == .ready || preparation == .road
     }
 
     /// Returns the widest window of directions in which a tank shell from

@@ -25,7 +25,7 @@ The brain has two layers:
 | File | Purpose |
 |---|---|
 | `GameConstants.swift` | Values from the engine, such as speeds, acceleration and stopping distance, and the conversions of angles and headings. |
-| `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder. |
+| `WorldModel.swift` | The map as the player knows it: terrain classes, bases and pillboxes from the lists of the game state, the danger from hostile pillboxes, lines of fire, firing spots, the nearest safe tiles and bases, and places for the builder, with the work that each place needs (`PillSpot`). |
 | `FireLines.swift` | The lines along which friendly pillboxes fire at the enemy tank that they target, and the queries that test a position or a walk against them. |
 | `PillHeat.swift` | Estimates how often each pillbox fires, from the armour changes that the player sees. |
 | `Navigation.swift` | A* path search over the map, with costs for terrain and danger, on foot and in a boat. It can plan through walls that the tank shoots on the way, and back to a boat and across the sea. |
@@ -198,8 +198,18 @@ The brain counts how often the tank drives onto each tile on foot. While the
 tank waits on a safe friendly base, the builder does the first of these
 jobs that it can:
 
-1. It puts a carried pillbox down 2 to 3 tiles from the base, off roads and
-   off the tiles that the tank drives over, because a pillbox stops tanks.
+1. It puts a carried pillbox down 2 to 3 tiles from the base
+   (`PillSpot`). A pillbox goes on any land tile but a base, and the game
+   needs at most one step first, so the brain ranks the tiles by that step:
+   a tile that takes a pillbox as it is (swamp, crater, rubble, grass), a
+   road, forest (the builder cuts it first, and gets 4 trees), river (the
+   builder builds a bridge first, for 2 trees on top of the 4 of the
+   pillbox), and a wall (the tank shoots it to rubble from the base: the
+   game does not let the builder put a pillbox on a damaged wall). A
+   pillbox stops tanks, so a tile does not count when the pillbox on it
+   would close the way between the base and the rest of the map, and tiles
+   that the tank drives over often count less. A base with no tile 2 to 3
+   tiles away takes a tile next to it.
 2. It repairs a damaged friendly pillbox near the base.
 3. It gets trees from forest within 8 tiles when the tank has fewer than its
    tree budget, from the forest that the tank crosses most first.
@@ -228,8 +238,9 @@ pillbox down at once (`nearEnemyPillSpot`). The builder stays in the tank when
 the enemy tank is nearer, because the enemy shoots the builder: in tests, half
 of the builders that went out for a pillbox with an enemy tank within 7 tiles
 died. The tile is 1 to 2 tiles from the tank, the enemy tank
-is in the range of a pillbox there with no wall in between, and the tank is
-not on the fire line of the new pillbox. A pillbox on the map has 15 armour
+is in the range of a pillbox there with no wall in between, the tank is
+not on the fire line of the new pillbox, and the pillbox does not close the
+way out from the tile of the tank. A pillbox on the map has 15 armour
 and stays ours when the tank dies. A pillbox that the tank carries when it
 dies has 0 armour and goes to the enemy. The brain puts at most 4 pillboxes
 down in this way within 4 tiles of the tank.
@@ -265,10 +276,12 @@ up to 4 pillboxes around each base of the fort, and 2 around other bases.
 Each pillbox is 2 to 3 tiles from its base, so the pillboxes of one base
 cover each other. The tank takes its carried pillboxes to the fort when that
 is at most 25 tiles farther than the nearest safe base, and stays on the
-base until the builder has put them down. A base can have no free tile:
-walls, roads and river around it leave no grass, swamp, crater or rubble 2 to
-3 tiles away (bases 4 and 6 on Everard Island). Then the tank takes the
-pillboxes to the nearest other safe base that has a free tile. It attacks
+base until the builder has put them down. While it waits, it shoots the wall
+that the next pillbox needs, in the state `refueling`. A base can still
+have no tile, for example when only sea and walls that the tank cannot hit
+surround it, or when each tile would close the way to the base. Then the
+tank takes the pillboxes to the nearest other safe base that has a free
+tile. On Everard Island each base has a tile. It attacks
 pillboxes within 12 tiles of the fort that no other pillbox covers, to get
 more.
 

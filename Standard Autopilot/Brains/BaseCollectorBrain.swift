@@ -48,6 +48,13 @@ struct TankStocks {
     var mines: Int32 = 0
 }
 
+/// A wall that the tank shoots to rubble, as the place of a pillbox.
+struct PillWallWork {
+    let tile: TilePos
+    /// The step at which the tank started to shoot.
+    let startTick: Int
+}
+
 /// An attempt to drive onto a hostile base. A base with 10 armour or more
 /// stops the tank, so the attempt ends when the base obstructs the tank for
 /// `captureObstructedLimit` ticks or the time limit passes.
@@ -432,6 +439,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var builderJob: BuilderJob?
     /// The tiles where the builder could not put a pillbox down.
     var failedPlacements: Set<TilePos> = []
+    /// The wall that the tank shoots to rubble so that the builder can put a
+    /// pillbox there, or nil.
+    var pillWallWork: PillWallWork?
     /// The trip for trees in progress, if any.
     var treeTrip: TreeTrip?
     /// The step count before which the brain does not start a trip for trees.
@@ -545,6 +555,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             startPillAttack(pill)
         } else if target?.ownership != .neutral, let delivery = pillDeliveryBase(tankTile: tankTile) {
             NSLog("[Brain] Taking %d pillboxes to the fort base at (%d, %d)", stocks.pills, delivery.pos.x, delivery.pos.y)
+            if let fort = fortBase(near: tankTile), !baseGroup(of: fort).contains(where: { $0.number == delivery.number }) {
+                NSLog("[Brain] The fort base at (%d, %d) has no free tile — pillboxes go to another base", fort.pos.x, fort.pos.y)
+            }
             refuelBase = delivery
             replanCounter = replanInterval
             state = tankTile == delivery.pos ? .refueling : .retreatingToRefuel
@@ -1018,6 +1031,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                     return
                 }
             }
+        }
+
+        // Shoot the wall that the builder needs for the next pillbox.
+        if let base = refuelBase {
+            shootPillWall(on: base, cmd: cmd, gameState: gameState, tankTile: tankTile)
         }
 
         // Wait until fully restocked — especially armor, since we

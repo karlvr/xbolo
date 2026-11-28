@@ -119,10 +119,9 @@ extension BaseCollectorBrain {
         let keepsBlocker = posture.keepsBlocker
             && world.pills.contains { $0.ownership == .hostile && $0.armorLevel > 0 }
         if gameState.tankpillcount > (keepsBlocker ? 1 : 0) && gameState.tanktrees >= pillTrees,
-           let spot = pillSpot(around: base, fort: fortBase(near: tankTile)) {
-            NSLog("[Brain] Builder: pillbox at (%d, %d)", spot.x, spot.y)
-            builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)
-            send(.BUILDERPILL, to: spot, cmd: cmd)
+           let spot = pillSpot(around: base, fort: fortBase(near: tankTile)),
+           startPillWork(on: spot, cmd: cmd, gameState: gameState) {
+            // The builder is out for the pillbox or for the work before it.
         } else if gameState.tanktrees > 0, let damaged = world.pills.first(where: { pill in
             pill.ownership == .friendly && pill.armorLevel < pillRepairBelow
                 && pill.pos.floatDistance(to: base.pos) <= pillRepairDistance
@@ -144,6 +143,32 @@ extension BaseCollectorBrain {
             builderJob = .road(tile: tile, before: world.tile(at: tile))
             send(.BUILDERROAD, to: tile, cmd: cmd)
         }
+    }
+
+    /// Sends the builder out for the pillbox on `spot`, or for the work that
+    /// comes before it: cutting forest or building a bridge. Returns true
+    /// when the builder goes out. Returns false when the tank must do the
+    /// work, as with a wall, or lacks the trees for it.
+    private func startPillWork(on spot: PillSpot, cmd: GSRobotCommandState, gameState: GSRobotGameState) -> Bool {
+        let tile = spot.tile
+        switch spot.preparation {
+        case .ready, .road:
+            NSLog("[Brain] Builder: pillbox at (%d, %d)", tile.x, tile.y)
+            builderJob = .pill(spot: tile, pillCount: gameState.tankpillcount)
+            send(.BUILDERPILL, to: tile, cmd: cmd)
+        case .cutForest:
+            NSLog("[Brain] Builder: cutting the forest at (%d, %d) for a pillbox", tile.x, tile.y)
+            builderJob = .road(tile: tile, before: world.tile(at: tile))
+            send(.BUILDERTREE, to: tile, cmd: cmd)
+        case .buildBridge:
+            guard gameState.tanktrees >= roadMinTrees else { return false }
+            NSLog("[Brain] Builder: bridge at (%d, %d) for a pillbox", tile.x, tile.y)
+            builderJob = .road(tile: tile, before: world.tile(at: tile))
+            send(.BUILDERROAD, to: tile, cmd: cmd)
+        case .shootWall:
+            return false
+        }
+        return true
     }
 
     /// The steps after which the brain fetches a builder that is out of the
@@ -234,6 +259,7 @@ extension BaseCollectorBrain {
             // When the builder took a pillbox out and still carries it, the
             // placement failed.
             if gameState.tankpillcount >= pillCount {
+                NSLog("[Brain] Builder: pillbox at (%d, %d) was not placed", spot.x, spot.y)
                 failedPlacements.insert(spot)
             }
         case .road(let tile, let before):
@@ -334,7 +360,8 @@ extension BaseCollectorBrain {
                       FireLine(pill: -1, start: spot.vec2f, end: enemy.position).distance(to: tank)
                         >= WorldModel.fireLineHalfWidth + WorldModel.fireLineClearance,
                       !world.routeCrossesFireLine(from: tank, to: spot.vec2f),
-                      world.builderCanWalk(from: tank, to: spot) else { continue }
+                      world.builderCanWalk(from: tank, to: spot),
+                      world.pillKeepsWayOpen(at: spot, around: tankTile) else { continue }
                 let busy: Float = traffic.count(at: spot) >= busyTileCrossings ? 1 : 0
                 let score = distance(enemy.position, spot.vec2f) - enemyDistance - 0.3 * walk - busy
                 if score > bestScore {

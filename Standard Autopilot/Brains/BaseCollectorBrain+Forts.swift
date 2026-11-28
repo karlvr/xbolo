@@ -27,8 +27,9 @@ extension BaseCollectorBrain {
     /// The extra distance that the tank drives to put its pillboxes down at
     /// the fort, instead of at the nearest safe friendly base.
     var fortDetour: Float { 25 }
-    /// The crossings after which the builder keeps pillboxes off a tile. A
-    /// friendly pillbox stops the tank too.
+    /// The crossings after which a tile counts as busy for a pillbox that
+    /// the builder puts down near an enemy tank. A friendly pillbox stops the
+    /// tank too.
     var busyTileCrossings: Int { 3 }
 
     /// Returns the friendly bases within `fortGroupDistance` of `base`,
@@ -56,15 +57,43 @@ extension BaseCollectorBrain {
         return fortPillsPerBase
     }
 
+    /// The shells that the tank needs to shoot a wall to rubble (5), and some
+    /// more for shots that miss.
+    var pillWallMinShells: Int32 { 8 }
+    /// The steps after which the brain gives up shooting a wall for a
+    /// pillbox: 8 seconds.
+    var pillWallTimeout: Int { 400 }
+
+    /// Returns the kinds of work for a pillbox tile that the tank can do now.
+    /// A bridge takes 2 trees on top of the 4 of the pillbox, and the wall
+    /// needs shells and a tank that stays on the base while it shoots.
+    var possiblePillWork: Set<PillSpot.Preparation> {
+        var work: Set<PillSpot.Preparation> = [.ready, .road, .cutForest]
+        if stocks.trees >= roadMinTrees { work.insert(.buildBridge) }
+        if buildsForts && stocks.shells >= pillWallMinShells { work.insert(.shootWall) }
+        return work
+    }
+
+    /// The cost of each crossing of the tank over a tile, in tiles of
+    /// distance to the nearest friendly pillbox, when the builder chooses a
+    /// tile for a pillbox. A pillbox stops the tank, so it goes best where
+    /// the tank does not drive. The cost counts at most `busyTileMaxCrossings`
+    /// crossings.
+    var busyTileCost: Float { 1.0 }
+    var busyTileMaxCrossings: Int { 6 }
+
     /// Returns the tile around `base` where the builder puts a carried
-    /// pillbox down, or nil when `base` has its pillboxes or no tile is free.
-    /// Tiles that the tank crosses often, tiles where a placement failed and
-    /// tiles that the builder cannot reach safely from `base` do not count.
-    func pillSpot(around base: BaseInfo, fort: BaseInfo?) -> TilePos? {
-        let busy = traffic.counts.filter { $0.value >= (buildsForts ? busyTileCrossings : 1) }.keys
+    /// pillbox down, with the work that the tile needs first, or nil when
+    /// `base` has its pillboxes or no tile is free. Tiles where a placement
+    /// failed and tiles that the builder cannot reach safely from `base` do
+    /// not count. Tiles that the tank crosses often count less, because a
+    /// pillbox stops the tank.
+    func pillSpot(around base: BaseInfo, fort: BaseInfo?) -> PillSpot? {
         return world.pillPlacementSpot(around: base, maxPills: pillTarget(for: base, fort: fort),
-                                       excluding: failedPlacements.union(busy),
-                                       isAllowed: { self.builderIsSafe(at: $0, from: base.pos.vec2f) })
+                                       excluding: failedPlacements.union(failedRoads),
+                                       allowing: possiblePillWork,
+                                       isAllowed: { self.builderIsSafe(at: $0, from: base.pos.vec2f) },
+                                       cost: { Float(min(self.traffic.count(at: $0), self.busyTileMaxCrossings)) * self.busyTileCost })
     }
 
     /// True when the tank carries a pillbox and the trees to put it down.
@@ -76,6 +105,31 @@ extension BaseCollectorBrain {
     /// `base`: it has a pillbox and the trees, and a tile is free.
     func isPlacingPill(on base: BaseInfo, tankTile: TilePos) -> Bool {
         return buildsForts && canPlacePill && pillSpot(around: base, fort: fortBase(near: tankTile)) != nil
+    }
+
+    /// Shoots the wall that is the next tile for a pillbox around `base`,
+    /// while the tank stands on `base` with the builder in it. When the wall
+    /// does not fall within `pillWallTimeout` steps, the brain gives up the
+    /// tile. Call this on each step while the tank waits on `base`.
+    func shootPillWall(on base: BaseInfo, cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        guard buildsForts, canPlacePill, tankTile == base.pos, gameState.builderstate == 1,
+              let spot = pillSpot(around: base, fort: fortBase(near: tankTile)), spot.preparation == .shootWall else {
+            pillWallWork = nil
+            return
+        }
+        if let work = pillWallWork, work.tile == spot.tile {
+            if tickCount - work.startTick > pillWallTimeout {
+                NSLog("[Brain] The wall at (%d, %d) did not fall — giving up the tile", spot.tile.x, spot.tile.y)
+                failedPlacements.insert(spot.tile)
+                pillWallWork = nil
+                return
+            }
+        } else {
+            NSLog("[Brain] Shooting the wall at (%d, %d) for a pillbox at the base at (%d, %d)", spot.tile.x, spot.tile.y,
+                  base.pos.x, base.pos.y)
+            pillWallWork = PillWallWork(tile: spot.tile, startTick: tickCount)
+        }
+        shoot(wall: spot.tile, cmd: cmd, gameState: gameState)
     }
 
     /// Returns the friendly base where the tank puts its carried pillboxes

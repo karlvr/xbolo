@@ -27,22 +27,30 @@ extension BaseCollectorBrain {
             let dist = distance(gameState.tankposition, wall.vec2f)
             if dist <= wallShootDistance && gameState.tankhasboat == 0
                 && world.shellPathIsClear(from: gameState.tankposition, to: wall) {
-                cmd.decelerate = true
-                let diff = normalizeAngle(angleTo(from: gameState.tankposition, to: wall.vec2f) - gameState.tankangle)
-                let turnThreshold = aiming.hitTolerance(distance: dist) / 2
-                if diff > turnThreshold {
-                    cmd.left = true
-                } else if diff < -turnThreshold {
-                    cmd.right = true
-                }
-                let aim = aiming.aimAtSolid(tile: wall, gameState: gameState)
-                cmd.gunup = aim.gunup
-                cmd.gundown = aim.gundown
-                cmd.fire = aim.fire
+                shoot(wall: wall, cmd: cmd, gameState: gameState)
                 return
             }
         }
         applySteeringToCmd(steering.followPath(path, gameState: gameState), cmd: cmd)
+    }
+
+    /// Stops the tank, turns it toward `wall`, sets the gun range and fires
+    /// when the gun points at the wall. Call this when a clear line of fire
+    /// leads to `wall` and the tank is in range.
+    func shoot(wall: TilePos, cmd: GSRobotCommandState, gameState: GSRobotGameState) {
+        let dist = distance(gameState.tankposition, wall.vec2f)
+        cmd.decelerate = true
+        let diff = normalizeAngle(angleTo(from: gameState.tankposition, to: wall.vec2f) - gameState.tankangle)
+        let turnThreshold = aiming.hitTolerance(distance: dist) / 2
+        if diff > turnThreshold {
+            cmd.left = true
+        } else if diff < -turnThreshold {
+            cmd.right = true
+        }
+        let aim = aiming.aimAtSolid(tile: wall, gameState: gameState)
+        cmd.gunup = aim.gunup
+        cmd.gundown = aim.gundown
+        cmd.fire = aim.fire
     }
 
     /// Returns the first wall on `path` that is within `wallLookAhead` tiles
