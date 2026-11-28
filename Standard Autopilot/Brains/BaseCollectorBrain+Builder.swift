@@ -53,7 +53,7 @@ extension BaseCollectorBrain {
     /// The distance from a spawn point within which the brain does not
     /// attack a live pillbox. A tank that spawns in a boat in the range of a
     /// hot pillbox dies before it can leave the range.
-    var spawnSafetyDistance: Float { 9.0 }
+    var spawnSafetyDistance: Float { WorldModel.pillRange + 1 }
 
     /// Uses the builder. While the tank waits on a friendly base out of the
     /// range of hostile pillboxes, the builder puts carried pillboxes down

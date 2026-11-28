@@ -43,11 +43,19 @@ func stoppingDistance(speed: Float) -> Float {
 
 // MARK: - Shells
 
-let kShellVelocity: Float = 7.0
+/// The speed of tank shells and pillbox shells, in tiles per second.
+let kShellVelocity: Float = 6.25
+/// The distance in tiles from the centre of a pillbox to the start of its
+/// shell, in the direction of the flight. The shell passes through the tile of
+/// its own pillbox.
+let kPillShellStart: Float = 0.5
 /// The highest turn rate of the tank on road, grass and in a boat, in
-/// radians per second. It is a quarter of this on river, swamp, crater and
-/// rubble, and half of this in forest.
+/// radians per second. It is half of this in forest, and
+/// `kRoughTurnRateFactor` of this on river, swamp, crater and rubble.
 let kRoadTurnRate: Float = 2.5
+/// The part of `kRoadTurnRate` that the tank turns at on river, swamp, crater
+/// and rubble: 0.75 radians per second.
+let kRoughTurnRateFactor: Float = 0.3
 
 let kMinRange: Float = 1.0
 let kMaxRange: Float = 7.0
@@ -68,7 +76,7 @@ struct RiskProfile {
     /// A calm pillbox hits about every 2 seconds for 5 armour, so a retreat
     /// at 15 armour leaves a few seconds to get away.
     static let alone = RiskProfile(retreatArmour: 15, maxArmourFactor: 8)
-    /// A respawn gives full stocks after 3 seconds, so in a race for bases a
+    /// A respawn gives full stocks after 6 seconds, so in a race for bases a
     /// long trip to a base or a long detour costs more than the risk of a
     /// death. 10 armour still takes two hits, about 4 seconds of a calm
     /// pillbox's fire.

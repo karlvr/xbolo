@@ -12,7 +12,7 @@ import Foundation
 /// can take the place of a wall: it stops 15 shells before it is dead, a wall
 /// only 5.
 ///
-/// A pillbox aims at the centre of a tank, and its shell starts 0.7 tiles
+/// A pillbox aims at the centre of a tank, and its shell starts 0.5 tiles
 /// from the centre of the pillbox. A wall on that line stops the shell, five
 /// times before the wall is rubble. The tank does not aim at the centre of the
 /// pillbox, but at a point of the pillbox tile where its own shells pass the
@@ -53,6 +53,10 @@ extension WorldModel {
     /// shell every 0.14 tiles, so a smaller step is on the safe side.
     private static let shotStep: Float = 0.05
 
+    /// The distance in tiles from a pillbox to the tile where the tank waits
+    /// out of its range while the builder builds walls.
+    private static let wallStagingDistance: Float = pillRange + 1.0
+
     /// Returns the first tile that stops a land shell from `start` in the
     /// direction `angle`, within `range` tiles, with the tiles in `walls`
     /// counted as walls. Returns nil when nothing stops the shell.
@@ -75,15 +79,16 @@ extension WorldModel {
 
     /// Returns the tiles that a shell of `pill` crosses on its way to a tank
     /// at `target`, up to `maxDistance` tiles from the centre of the pillbox,
-    /// in order. This follows pilllogic() in client.c for a tank that stands
-    /// still.
+    /// in order. The tile of the pillbox itself is not in the list, because the
+    /// shell passes through it. This follows pilllogic() in client.c for a tank
+    /// that stands still.
     func pillShotTiles(from pill: TilePos, to target: Vec2f, maxDistance: Float) -> [TilePos] {
         let centre = pill.vec2f
         let length = distance(centre, target)
         guard length > 0.8 else { return [] }
         let dx = (target.x - centre.x) / length, dy = (target.y - centre.y) / length
         var tiles: [TilePos] = []
-        var t: Float = 0.70711
+        var t: Float = kPillShellStart
         while t <= min(maxDistance, length) {
             let pos = tilePosFromVec2f(Vec2f(x: centre.x + dx * t, y: centre.y + dy * t))
             if tiles.last != pos && pos != pill {
@@ -222,7 +227,7 @@ extension WorldModel {
                 let centre = spot.vec2f
                 let candidates = pillShotTiles(from: pill.pos, to: centre, maxDistance: 3.6)
                     .filter { isWall(at: $0) || canBuildWall(at: $0) }
-                guard let staging = stagingTile(for: pill.pos, through: spot, distance: 9.0) else { continue }
+                guard let staging = stagingTile(for: pill.pos, through: spot, distance: Self.wallStagingDistance) else { continue }
                 // Wall off each covering pillbox on its line of fire, on a
                 // tile that the tank's own shells do not cross.
                 var coverWalls: [TilePos] = []

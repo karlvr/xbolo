@@ -82,7 +82,7 @@ state. Copy the values that you keep.
 | `tankspeed` | The speed along `tankheading`, in tiles per second. |
 | `tankturnspeed` | The turn rate, in radians per second. Positive turns left (counterclockwise). |
 | `tankobstructed` | True when a solid tile or the shore stopped the tank on the last tick. |
-| `tankhidden` | True when forest hides the tank from pillboxes more than 2 tiles away. |
+| `tankhidden` | True when forest hides the tank from pillboxes: every tile within 9/16 of a tile of its centre, on each axis, is forest. Pillbox and base tiles do not count. Pillboxes never fire at a hidden tank. |
 | `tankalive` | False while the tank explodes and waits to respawn. |
 | `tankarmor`, `tankshells`, `tankmines`, `tanktrees` | The stocks, 0 to 40. Armour 0 is alive: the next hit kills the tank. |
 | `tankhasboat` | 1 when the tank is in a boat. |
@@ -188,7 +188,7 @@ The game engine (`bolo.h`, `client.c`, `server.c`) is the reference. These
 facts affect most robots:
 
 - **Turns.** The turn rate is 2.5 rad/s on road, grass and in a boat, 1.25 in
-  forest, and 0.625 on swamp and rubble. The rate is 0 when the robot does not
+  forest, and 0.75 on crater, rubble, swamp and river. The rate is 0 when the robot does not
   turn, so a turn does not continue after the robot stops turning.
 - **Speed.** The tank keeps its speed until it brakes: there is no friction.
   It accelerates and brakes at about 2.44 tiles/s². The top speed is 3.125
@@ -197,11 +197,13 @@ facts affect most robots:
 - **Movement and aim.** The tank moves along `tankheading`, one of 16 steps.
   Shells fire along the exact `tankangle`. So a tank can drive along one step
   and aim between steps.
-- **Shells.** Shells move at 7 tiles/s and land at the gun range. The gun
+- **Shells.** Shells move at 6.25 tiles/s and land at the gun range. A tank shell starts 0.5 tiles ahead of the tank. The gun
   reloads in about 13 ticks, so it fires 4 shells a second at most.
-- **Pillboxes.** A live pillbox fires at the nearest tank within 8 tiles
-  that is not an ally, unless forest hides the tank (`tankhidden`) and the
-  tank is more than 2 tiles away. It does not check walls: walls stop its
+- **Pillboxes.** A live pillbox fires at the nearest tank within 8.5 tiles
+  that is not an ally, unless forest hides the tank (`tankhidden`). It does
+  not fire while 12 of its shells fly at the tank. Its shell starts 0.5 tiles
+  from the pillbox centre, passes through the tile of its own pillbox and lands
+  8.5 tiles from the centre. It does not check walls: walls stop its
   shells, but each shell wears a wall down, so walls give cover only for a
   while. It aims ahead of the tank for the tank's speed on the last tick, so
   a change of speed across the line of fire makes a shell miss, but a change
@@ -211,15 +213,22 @@ facts affect most robots:
   make a pillbox dangerous for up to a minute. A pillbox does not repair
   itself. A tank drives over a dead pillbox (armour 0) to pick it up.
 - **Damage.** A hit costs the tank 5 armour and its boat, and pushes the tank
-  about 0.35 tiles in the direction of the shell. The tank dies when its
-  armour goes below 0. Deep sea drowns a tank without a boat.
+  in the direction of the shell by 8 pixels plus 1 pixel for each 5 armour that
+  the tank has lost, at 16 pixels to a tile: about 0.5 to 1.0 tiles, sliding
+  over about 44 ticks. A mine takes 15 armour, or 10 when 15 would kill the
+  tank. The new tank comes 300 ticks (6 seconds) after a death. The tank dies
+  when its armour goes below 0. Deep sea drowns a tank without a boat.
 - **Solid tiles.** Walls, live pillboxes (friendly ones too) and hostile bases
-  with armour stop a tank. A land shell turns a wall into rubble in 5 hits,
+  with 10 armour or more stop a tank, and a tank drives onto a hostile base
+  with 9 armour or less to capture it. A land shell turns a wall into rubble in 5 hits,
   and forest into grass in 1 hit. More hits turn rubble into river and grass
   into swamp. Shells pass over grass, road, rubble and other low terrain, but
   forest stops them. A shell from a boat explodes on land.
-- **Bases.** A base refuels a tank on its tile only. It has up to 90 armour,
-  shells and mines, and it refills slowly, about 1 armour each 550 ticks.
+- **Bases.** A base refuels a tank on its tile only: 5 armour each 50 ticks,
+  then 1 shell and then 1 mine each 8 ticks. The base keeps at least 5 armour.
+  It has up to 90 armour, shells and mines. Each 1000/n ticks it gains 1
+  armour, 1 shell and 1 mine, for n connected players. A shell hits a hostile
+  base while the base has 5 armour or more, and a hit takes 5 armour.
 - **Shore.** The shore pushes a boat back at 1.5625 tiles/s. A boat lands only
   when the tank is faster than that.
 - **Starts.** Every start is at sea, in a boat.

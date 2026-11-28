@@ -28,9 +28,9 @@ struct ShellDodger {
     /// margin for the rounding of the heading.
     let hitDistance: Float = 0.6
 
-    /// How far ahead the dodger looks, in seconds. A pillbox shell flies about
-    /// 8 tiles at 7 tiles per second.
-    let horizon: Float = 1.3
+    /// How far ahead the dodger looks, in seconds: the flight time of a
+    /// pillbox shell over its whole range, with a margin of 0.15 seconds.
+    let horizon: Float = (WorldModel.pillRange - kPillShellStart) / kShellVelocity + 0.15
 
     /// Returns the speed change that makes the shells miss by the most, or nil
     /// when `current`, the speed change of the steering, already misses.

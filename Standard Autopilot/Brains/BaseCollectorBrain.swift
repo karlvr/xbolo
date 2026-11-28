@@ -149,7 +149,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// empty base when there is no other.
     let emptyBaseLeaveMargin: Int32 = 5
     /// The armour below which a base counts as empty. A base refills slowly,
-    /// about 1 armour in 300 ticks, so a base with less than this gives a
+    /// 1 armour each 1000/n ticks for n connected players, so 1 each 500
+    /// ticks with 2 players. A base with less than this gives a
     /// damaged tank its armour too slowly.
     let emptyBaseArmour: Int32 = 20
 
@@ -242,9 +243,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         if stuck && state != .scanning {
             NSLog("[Brain] Stuck at (%d, %d)%@ — abandoning current goal",
                   tankTile.x, tankTile.y, gameState.tankobstructed ? " against terrain" : "")
-            // A hostile base with armour stops the tank. Paths go through
-            // hostile bases, because a tank captures one with little armour
-            // on its way, so close this one to paths for a while.
+            // A hostile base with 10 armour or more stops the tank. Paths go
+            // through hostile bases, because a tank captures one with 9 armour
+            // or less on its way, so close this one to paths for a while.
             if let next = currentPath?.nextWaypoint(from: tankTile), world.tile(at: next) == .hostileBaseTile {
                 NSLog("[Brain] A hostile base at (%d, %d) blocks the way", next.x, next.y)
                 world.block(next, until: tickCount + blockedBaseDuration)
@@ -612,7 +613,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Returns the nearest friendly base, not empty, that only one calm
     /// hostile pillbox can fire at, or nil when there is none. A calm
     /// pillbox takes 5 armour each 100 ticks, and a base gives 5 armour each
-    /// 46 ticks, so the tank can refuel there.
+    /// 50 ticks, so the tank can refuel there.
     func baseUnderCalmFire(near tankTile: TilePos) -> BaseInfo? {
         let candidates = world.friendlyBases.filter { base in
             let threats = world.pillsThreatening(base.pos)
@@ -760,7 +761,8 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             cmd.decelerate = true
         }
 
-        // Aim and fire at the base. A hostile base with armour stops shells.
+        // Aim and fire at the base. A hostile base with 5 armour or more
+        // stops shells.
         let aimResult = aiming.aimAtSolid(tile: target.pos, gameState: gameState)
         cmd.gunup = aimResult.gunup
         cmd.gundown = aimResult.gundown

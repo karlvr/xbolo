@@ -126,10 +126,10 @@ class AimingController {
 
     /// Returns the shot from `from` that meets a tank at `target` that keeps
     /// its `velocity`, or nil when no shell can catch it. A shell starts half
-    /// a tile ahead of the tank and flies at 7 tiles per second.
+    /// a tile ahead of the tank and flies at `kShellVelocity`.
     func lead(from: Vec2f, target: Vec2f, velocity: Vec2f) -> LeadSolution? {
         let dx = target.x - from.x, dy = target.y - from.y
-        let shellSpeed: Float = 7.0, start: Float = 0.5
+        let shellSpeed = kShellVelocity, start: Float = 0.5
         // |d + v t| = start + shellSpeed t, squared.
         let a = velocity.x * velocity.x + velocity.y * velocity.y - shellSpeed * shellSpeed
         let b = 2 * (dx * velocity.x + dy * velocity.y) - 2 * start * shellSpeed

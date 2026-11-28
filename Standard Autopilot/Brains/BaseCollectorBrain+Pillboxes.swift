@@ -64,31 +64,38 @@ extension BaseCollectorBrain {
     // MARK: - Pillbox Attack
 
     /// The distances from a pillbox of the tiles that the tank drives to, to
-    /// shoot it. Near the edge of the pillbox's range of 8 tiles, a few hits
-    /// push the tank out of range when the tank stops firing.
-    var pillSpotMinDistance: Float { 6.3 }
-    var pillSpotMaxDistance: Float { 7.0 }
+    /// shoot it. The tank's gun reaches `kMaxRange` tiles, so the spots lie at
+    /// the edge of the gun's reach. There, a few hits push the tank out of the
+    /// pillbox's range when the tank stops firing.
+    var pillSpotMinDistance: Float { kMaxRange - 0.7 }
+    var pillSpotMaxDistance: Float { kMaxRange }
     /// The distance from a pillbox within which the tank stops and fires,
     /// when its shells reach the pillbox.
-    var pillFiringDistance: Float { 7.0 }
+    var pillFiringDistance: Float { kMaxRange }
     /// The least armour at which the tank stops firing. It stops earlier
     /// when it needs more hits to be pushed out of range, but not earlier
     /// than at `pillCeaseMaxArmour`.
     var pillCeaseArmour: Int { 15 }
     var pillCeaseMaxArmour: Int { 30 }
-    /// The distance that one hit pushes the tank, about.
-    var pillHitPush: Float { 0.35 }
+    /// The distance that one hit pushes the tank, about. A hit pushes the tank
+    /// 8 pixels and one pixel more for each 5 armour that the tank has lost,
+    /// at 16 pixels to a tile: 0.5 to 1.0 tiles. The value is for a tank at
+    /// the armour where a sortie ends.
+    var pillHitPush: Float { 0.7 }
     /// The distance from a pillbox that its shells reach, with a margin.
-    var pillShellReach: Float { 8.6 }
-    /// The longest flight of a pillbox shell, in ticks.
-    var pillShellFlightTicks: Int32 { 60 }
+    var pillShellReach: Float { WorldModel.pillRange + 0.1 }
+    /// The longest flight of a pillbox shell, in ticks, with a margin of 3
+    /// ticks.
+    var pillShellFlightTicks: Int32 {
+        Int32(((WorldModel.pillRange - kPillShellStart) / kShellVelocity * Float(kTicksPerSec)).rounded(.up)) + 3
+    }
     /// The ticks after the tank stops firing within which hits must push the
     /// tank back. After that, the tank drives out of range.
     var pillCeaseStuckTicks: Int32 { 30 }
     /// The deepest distance inside a pillbox's range from which the tank
-    /// waits for hits to push it out. Each hit pushes the tank about 0.4
-    /// tiles.
-    var pillCeaseMaxDepth: Float { 1.5 }
+    /// waits for hits to push it out. The hits push the tank
+    /// `pillHitPush` tiles each, so this is about 3 hits.
+    var pillCeaseMaxDepth: Float { 2.5 }
     /// The shortest estimated fire interval, in ticks, at which the brain
     /// starts an attack on a live pillbox. A hot pillbox hits the tank many
     /// times before the tank can fire, so the brain waits for it to cool. A
@@ -150,7 +157,7 @@ extension BaseCollectorBrain {
 
         if case .ceasing(var cease) = attack.phase {
             // Stand still and let the hits push the tank out of range. The
-            // shells in flight reach 8.5 tiles, so wait until the tank is out
+            // shells in flight reach `pillShellReach` tiles, so wait until the tank is out
             // of their reach too, or until they had time to land. Then the
             // brain refuels, and attacks again when the pillbox is cool.
             if gameState.tankarmor < cease.armour {

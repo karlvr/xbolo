@@ -232,10 +232,9 @@ class WorldModel {
 
     private var tiles: UnsafeMutablePointer<GSTileType>?
 
-    /// The distance in tiles at which a pillbox fires at a tank.
-    static let pillRange: Float = 8.0
-    /// The distance in tiles within which a pillbox fires at a tank in forest.
-    static let pillForestRange: Float = 2.0
+    /// The distance in tiles at which a pillbox fires at a tank. It is also
+    /// the distance that a pillbox shell flies from the pillbox.
+    static let pillRange: Float = 8.5
 
     /// The danger of each tile that the pathfinder asked for. It stays valid
     /// while the pills and the boat do not change.
@@ -552,15 +551,14 @@ class WorldModel {
 
     /// Returns the live hostile pillboxes that can fire at a tank on `pos`:
     /// within `pillRange`, with no wall in between (walls stop shells), and
-    /// with the tank not hidden in deep forest more than `pillForestRange`
-    /// away. This follows pilllogic() in client.c.
+    /// with the tank not hidden in deep forest. A hidden tank is never a
+    /// target, at any distance. This follows pilllogic() in client.c.
     func pillsThreatening(_ pos: TilePos) -> [PillInfo] {
-        let hidden = isDeepForest(at: pos)
+        guard !isDeepForest(at: pos) else { return [] }
         return pills.filter { pill in
             guard pill.ownership == .hostile, pill.armorLevel > 0 else { return false }
             let dist = pill.pos.floatDistance(to: pos)
             guard dist <= Self.pillRange else { return false }
-            if hidden && dist > Self.pillForestRange { return false }
             return pillboxCanSee(pill: pill, target: pos)
         }
     }
@@ -882,7 +880,7 @@ class WorldModel {
         }
         switch t {
         case .riverTile, .swampTile, .minedSwampTile, .craterTile, .minedCraterTile, .rubbleTile, .minedRubbleTile:
-            return kRoadTurnRate / 4
+            return kRoadTurnRate * kRoughTurnRateFactor
         case .forestTile, .minedForestTile:
             return kRoadTurnRate / 2
         default:
@@ -909,9 +907,11 @@ class WorldModel {
         return t == .forestTile || t == .minedForestTile
     }
 
-    /// Returns true when forest hides a tank anywhere on `pos`: the tile and
-    /// all 8 neighbours are forest. The game engine's forestvis() makes a tank
-    /// visible near a neighbour that is not forest.
+    /// Returns true when forest hides a tank anywhere on `pos` from
+    /// pillboxes: the tile and all 8 neighbours are forest. The engine hides
+    /// a tank when every tile within 9/16 of a tile of its centre, on each
+    /// axis, is forest. Pillbox and base tiles do not count as forest. This is
+    /// the version of that rule that holds for each place on the tile.
     func isDeepForest(at pos: TilePos) -> Bool {
         guard isForestTile(at: pos) else { return false }
         for dy in -1...1 {

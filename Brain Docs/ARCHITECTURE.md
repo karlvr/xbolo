@@ -94,7 +94,7 @@ Attrition builds forts (4 pillboxes at each base of the fort group, delivery
 of carried pillboxes to the fort, angry pillboxes) and puts 2 pillboxes at
 the other bases.
 
-The care sets the risk profile. A respawn gives full stocks after 3 seconds,
+The care sets the risk profile. A respawn gives full stocks after 6 seconds,
 so in a race for bases a long trip to a base or a long detour costs more than
 the risk of a death. With fast care, the brain retreats at 10 armour, which
 still takes two hits, and a damaged tank fears pillboxes at most twice as much
@@ -131,7 +131,7 @@ When the brain parks, it first gets trees if it has fewer than 12 (only in
 a game without opponents). Then it refuels on a safe base, or it leaves the range of
 hostile pillboxes, or it brakes. Without a safe base and without shells, it
 refuels on a friendly base that only one calm pillbox covers: the pillbox
-takes 5 armour each 100 ticks, and the base gives 5 armour each 46 ticks.
+takes 5 armour each 100 ticks, and the base gives 5 armour each 50 ticks.
 
 ### Pillbox attacks
 
@@ -141,7 +141,8 @@ than the fight. So the brain attacks in sorties:
 
 1. It waits until the pillbox is cool enough: an estimated fire interval of
    30 ticks with 2 or more bases to refuel on, else 60.
-2. It drives to a land tile 6.3 to 7 tiles from the pillbox, on the side
+2. It drives to a land tile 6.3 to 7 tiles from the pillbox, at the edge of
+   the reach of the tank's gun, on the side
    that faces the tank, with a clear line of fire, out of the range of other
    pillboxes, and with room behind it.
 3. It fires until its armour only just covers the hits that push it out of
