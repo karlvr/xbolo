@@ -57,7 +57,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (BOOL)loadWithError:(NSError*__nullable*__nullable)error;
 
-/// just cleans up memory, does not actually unload code (which is enormously dangerous)
+/// Stops the robot, releases the game keys and applies the brake. The code of the
+/// bundle stays loaded, because it is dangerous to unload code.
+///
+/// Use this only on a loaded robot, and make sure that no thread calls `step`
+/// during or after the call. The method waits for the robot thread, and that
+/// thread locks the client. So do not call it while you have the client lock, or
+/// a lock that a thread can wait for while it has the client lock.
 - (void)unload;
 
 /// call with client locked

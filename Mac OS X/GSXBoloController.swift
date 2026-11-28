@@ -306,6 +306,9 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     private var portMapper: TCMPortMapper!
 
     private var robotLock: NSLock?
+    /// The robot that controls the tank, or nil for manual control. Only the main
+    /// thread changes it, with `setRobot(_:)`. Other threads must have
+    /// `robotLock` while they use it.
     private var robot: GSRobot?
 
     private var muteBool: Bool = false
@@ -2625,33 +2628,40 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     @objc func choseRobotMenuItem(_ sender: Any?) {
         guard let menuItem = sender as? NSMenuItem else { return }
         let newRobot = menuItem.representedObject as? GSRobot
-        var loadError: Error?
-        robotLock?.lock()
         if newRobot !== robot {
-            if newRobot == nil {
-                robot?.unload()
-                robot = nil
-            } else {
-                do {
-                    try newRobot!.load()
-                    robot?.unload()
-                    robot = newRobot
-                } catch {
-                    loadError = error
-                }
+            do {
+                // Load first. When the load fails, the old robot stays in control.
+                try newRobot?.load()
+                replaceRobot(with: newRobot)
+            } catch {
+                NSApp.presentError(error)
             }
-        }
-        robotLock?.unlock()
-        // Show the error after the unlock. The alert runs the main run loop, and
-        // code on the main thread can take this lock again while the alert shows.
-        if let loadError = loadError {
-            NSApp.presentError(loadError)
         }
         // The map view does not exist yet when GSAutomaticallyLoadRobot selects
         // a robot during setup.
         if let boloView = boloView {
             boloView.window?.invalidateCursorRects(for: boloView)
         }
+    }
+
+    /// Gives control of the tank to a loaded robot, or to the player when
+    /// `newRobot` is nil, and unloads the robot that had control. Call this on
+    /// the main thread, without `robotLock` and without the client lock.
+    private func replaceRobot(with newRobot: GSRobot?) {
+        let oldRobot = robot
+        // Take the old robot out of use first, so that no thread steps it during
+        // the unload.
+        setRobot(nil)
+        // Do not have `robotLock` here. The unload waits for the client lock, and
+        // the thread that has the client lock can wait for `robotLock`.
+        oldRobot?.unload()
+        setRobot(newRobot)
+    }
+
+    private func setRobot(_ newRobot: GSRobot?) {
+        robotLock?.lock()
+        robot = newRobot
+        robotLock?.unlock()
     }
 
     private func setupRobotsMenu() {

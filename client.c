@@ -6628,6 +6628,9 @@ TRY
   if (lockclient()) LOGFAIL(errno)
   gotlock = 1;
 
+  /* client.player is -1 when there is no tank to control */
+  if (client.player == -1) SUCCESS
+
   if (set) {
     client.players[client.player].inputflags |= mask;
   }

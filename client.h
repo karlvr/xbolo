@@ -348,7 +348,13 @@ int stopclient(void);
 int lockclient(void);
 int unlockclient(void);
 
-/** keyboard events */
+/** keyboard events
+ *
+ * Presses the keys in mask when set is not 0, and releases them when set is 0.
+ * Does nothing when this client does not have a player in a game.
+ *
+ * Locks the client, so do not call it while you have the client lock.
+ */
 int keyevent(int mask, int set);
 
 /** builder commands */
