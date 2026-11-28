@@ -56,6 +56,9 @@ struct PillAttack {
     /// The steps for which the tank has had no clear line of fire while it
     /// fires, in a row.
     var blockedSteps = 0
+    /// The game tick at which the tank, in the fire of the pillbox with no
+    /// shells left, started to wait for a death that refuels it, or nil.
+    var deathWaitSince: Int32?
     /// True while the tank stands in the pillbox's fire.
     var underFire: Bool {
         switch phase {
@@ -99,6 +102,10 @@ extension BaseCollectorBrain {
     /// The distance from a pillbox within which the tank stops and fires,
     /// when its shells reach the pillbox.
     var pillFiringDistance: Float { kMaxRange }
+    /// The game ticks for which a tank without shells waits in the fire of a
+    /// pillbox that does not hit it, before it tries another pillbox: 5
+    /// seconds.
+    var deathWaitTicks: Int32 { 250 }
     /// The least armour at which the tank stops firing. It stops earlier
     /// when it needs more hits to be pushed out of range, but not earlier
     /// than at `pillCeaseMaxArmour`.
@@ -196,9 +203,11 @@ extension BaseCollectorBrain {
     var pillAttackMinShells: Int { 20 }
 
     /// True when the tank has the armour and the shells to start an attack on
-    /// a live pillbox.
+    /// a live pillbox, or when a death refuels it for less than a trip to a
+    /// base (`refuelsByDeath`).
     var readyToAttackPills: Bool {
-        return stocks.armour >= Int32(pillAttackMinArmour) && stocks.shells >= Int32(pillAttackMinShells)
+        return refuelsByDeath
+            || (stocks.armour >= Int32(pillAttackMinArmour) && stocks.shells >= Int32(pillAttackMinShells))
     }
 
     /// True when a live hostile pillbox covers a friendly base and the tank
@@ -295,7 +304,7 @@ extension BaseCollectorBrain {
         let canFire = onLand && !otherPillFires && reaches && lineIsOpen
         let firing: Bool
         if case .firing = attack.phase { firing = true } else { firing = false }
-        if !firing && gameState.tankarmor <= Int32(pillAttackMinArmour) - 10 {
+        if !firing && gameState.tankarmor <= Int32(pillAttackMinArmour) - 10 && !refuelsByDeath {
             // Hits on the way cost too much armour: refuel first.
             NSLog("[Brain] Armour too low to attack pillbox %d", pill.number)
             attack.phase = .approaching
@@ -334,7 +343,21 @@ extension BaseCollectorBrain {
             // Deeper in the range, the tank drives out (see endPillSortie), so
             // it never keeps more than pillCeaseMaxArmour for the way out.
             let ceaseArmour = pillCeaseArmourLevel(atDistance: dist)
-            if gameState.tankarmor <= ceaseArmour || gameState.tankshells <= Int32(kLowShellsThreshold) {
+            let outOfShells = gameState.tankshells <= Int32(kLowShellsThreshold)
+            if refuelsByDeath {
+                // A tank that a death refuels keeps firing: it has no trip to a
+                // base to save its armour for. Without shells it stays in the
+                // fire of the pillbox until the pillbox kills it. When the
+                // pillbox does not hit it, another pillbox must.
+                if outOfShells {
+                    let since = attack.deathWaitSince ?? gameState.tick
+                    attack.deathWaitSince = since
+                    if gameState.tick - max(since, lastHitTick) > deathWaitTicks {
+                        abandonPillAttack(pill, reason: "no shells, and it does not hit the tank")
+                        attack.deathWaitSince = nil
+                    }
+                }
+            } else if gameState.tankarmor <= ceaseArmour || outOfShells {
                 endPillSortie(&attack, pill: pill, dist: dist,
                               reason: gameState.tankarmor <= ceaseArmour ? "armour" : "shells",
                               gameState: gameState, tankTile: tankTile)
@@ -359,7 +382,7 @@ extension BaseCollectorBrain {
             // depend on how fast the pillbox fires.
             let canStepBack = !otherPillFires && lineIsOpen && !reaches && dist <= pillFiringDistance + pillStepBackDistance
             let stepBackArmour = pillReapproachArmour(atDistance: dist, interval: pillHeat.fireInterval(of: pill.number))
-            if canStepBack && gameState.tankarmor > stepBackArmour {
+            if canStepBack && (refuelsByDeath || gameState.tankarmor > stepBackArmour) {
                 applySteeringToCmd(steering.steerToward(target: pill.pos.vec2f, gameState: gameState), cmd: cmd)
                 return
             }
@@ -671,7 +694,8 @@ extension BaseCollectorBrain {
     /// attack now. With `includeLive` false, only dead pillboxes count. A
     /// dead pillbox is the best target, because the tank only
     /// has to drive over it. A live pillbox needs a safe friendly base, where
-    /// the tank refuels between attacks, and it must be cool enough. Each
+    /// the tank refuels between attacks, unless a death refuels the tank
+    /// (`refuelsByDeath`), and it must be cool enough. Each
     /// other pillbox that covers a pillbox makes it much harder, so it counts
     /// as 40 more tiles. A pillbox that the tank can shoot only through cover
     /// or from behind walls costs more, and a pillbox with no way to shoot it
@@ -696,7 +720,7 @@ extension BaseCollectorBrain {
             // A tank that spawns in a boat in the range of a hot pillbox dies.
             let spawnsNear = interval < PillHeatTracker.calmInterval
                 && spawnPoints.contains(where: { $0.floatDistance(to: pill.pos) <= spawnSafetyDistance })
-            guard includeLive && (hasRefuelBase || relaxed) && readyToFight, !spawnsNear else { return false }
+            guard includeLive && (hasRefuelBase || relaxed || refuelsByDeath) && readyToFight, !spawnsNear else { return false }
             return interval >= minInterval
                 || (interval >= pillFinishMinInterval && pill.armorLevel <= expectedSortieHits(interval: interval))
         }

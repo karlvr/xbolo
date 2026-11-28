@@ -37,6 +37,8 @@ The brain has two layers:
 | `ProgressTracker.swift` | Finds a stuck tank from its position, the tick and `tankobstructed`. |
 | `TileTraffic.swift` | Counts how often the tank drives onto each tile on foot, to find the places for roads. |
 | `ThreatWatch.swift` | Keeps the steps of the last enemy tank within 30 tiles and the last loss of a friendly base. |
+| `ExplorationMemory.swift` | Keeps the tick at which the tank last had each place of a grid of 8 tiles in view, and the chunks of the map that the tank could not reach, with a memory of 3 minutes. |
+| `RespawnModel.swift` | Learns from the stocks at each spawn whether a death refuels the tank (a new tank has 20 shells or more), keeps the starts where the tank spawned, and gives the cost of a death: 300 ticks and the drive from the likely start. The likely start follows the weights of the game: no weight within 8.5 tiles of a pillbox of another player, and more weight near a neutral or friendly base. |
 | `EnemyWatch.swift` | Estimates the armour of each enemy tank from the hits of the tank's shells: a new tank has 40 armour, each hit takes 5, and a tank that was out of sight for 6 seconds counts as new. |
 | `ChaseWatch.swift` | Measures how often each enemy tank hits the tank while it chases. It finds the source of each hit on the tank from the shell that ends its flight at the tank and the fall of the armour by 5: an enemy tank in gun range on the line of the shell, a hostile pillbox in its range, or no visible source. For each enemy tank it keeps the hits for each second of chase, from a prior rate with a small weight. A chase is the time in which an enemy tank hunts the tank and the tank does not fight back. |
 | `FightOrFlight.swift` | Weighs a retreat against a fight for a tank with an enemy tank near: the armour at which the tank retreats now, and the advice to carry on, retreat or fight. |
@@ -52,7 +54,8 @@ state machine, its goals and refuelling, and these files add the rest:
 
 | File | Purpose |
 |---|---|
-| `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. |
+| `BaseCollectorBrain+Exploration.swift` | Explores where the most unknown map is near. After a round on foot and a round with a boat that find nothing more, it stops. In a game with opponents, it then visits a place that the tank has not seen for 5 minutes, as its lowest priority. |
+| `BaseCollectorBrain+Respawn.swift` | Decides when a death costs less than a trip to a base (`refuelsByDeath`), and puts carried pillboxes down on the map when it has no friendly base. |
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. It chooses the pillbox that covers a friendly base first, and picks the cheapest pillbox for which the tank has a way to a firing spot. |
 | `BaseCollectorBrain+Fights.swift` | Fights enemy tanks. |
 | `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
@@ -72,7 +75,7 @@ Its states are:
 | `attackingBase` | Shoot a hostile base until its estimated armour is below 10, then drive onto it. When the base stops the tank, shoot again. |
 | `retreatingToRefuel` | Go to the safe friendly base with the lowest refuel cost when the armour is low, or when the shells run out during an attack on a base. The cost counts the drive, the time that the base needs, what it cannot give, and the enemy tanks near the drive or the base. The path keeps away from enemy tanks. The brain changes the base on the way when the stocks that it sees are different. When an enemy tank hunts the tank and the base is more than 12 tiles away, the tank hides in deep forest within 7 tiles (`BaseCollectorBrain+Hiding.swift`), for at most 10 seconds. |
 | `refueling` | Stay on a friendly base until the stocks are full, and, for 3 seconds after a hit, fire at an enemy tank in range without a move off the base. When the base has nothing more to give, go on if the tank has armour 15 above the retreat armour and 10 shells, else go to a better base, else stay. |
-| `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain knows no target. |
+| `exploring` | Go to the place that shows the most unknown tiles for its distance, when the brain has no target. When the reachable map has been seen, go to the place that the tank saw longest ago (at least 5 minutes), and choose the goal again each second. |
 | `escaping` | Leave the range of hostile pillboxes, or the fire line of a friendly pillbox. |
 | `attackingPill` | Shoot a pillbox to armour 0 in short sorties, and then drive over it to pick it up. |
 | `fightingTank` | Shoot an enemy tank within 6.5 tiles: aim where the shell meets the tank, and keep 3.5 to 5.5 tiles away. |
@@ -178,15 +181,22 @@ The order of goals is:
    attack, because that pillbox is an easier target.
 9. With 5 shells or fewer, refuel before anything else: every target but a
    neutral base needs shells.
-10. Explore while there are bases or pillboxes that the player has not seen.
+10. Explore while there are bases or pillboxes that the player has not
+    seen, until a round on foot and a round with a boat find nothing more
+    to reach. The brain remembers the places that it could not reach for 3
+    minutes. It looks again when the tank gets a boat.
 11. Take a live pillbox, neutral or hostile, that covers a friendly base
     (`guardPillTarget`). The tank needs 35 armour and 20 shells, and no enemy
     tank may have come within 30 tiles for 2 minutes. When no way leads to
     a firing spot for that pillbox, the pillbox that covers its firing
     tiles comes first. The tank needs no safe base for this: the covered
     base is not safe until the pillbox falls.
-12. Attack the other live pillboxes, and park. A pillbox attack that needs
-    walls or a blocker pillbox gets the trees first.
+12. Attack the other live pillboxes. A pillbox attack that needs walls or a
+    blocker pillbox gets the trees first.
+13. In a game with opponents, visit a place that the tank has not seen for
+    5 minutes, when the map has been explored and the tank has the armour
+    for it.
+14. Park.
 
 A retreat and an escape come before all of these.
 
@@ -275,6 +285,40 @@ pillbox fires about twice as fast as a tank, so one block does not give a
 one-pass take of a full pillbox, but it adds about 4 hits to the sortie.
 The brain plans a block only for a firing spot on its own side of the
 pillbox.
+
+### Death as a refuel
+
+A dead tank comes back after 300 ticks (6 seconds) at one of the starts of
+the map, with 40 armour. In an open game it also has 40 shells, 40 mines and
+40 trees. In a tournament game it has 2 shells for each neutral base and no
+mines or trees, and in a strict game it has none of them (`client.c`,
+`spawn`). The tank drops the pillboxes that it carries, with 0 armour, and any
+tank can pick them up. The game does not use a start within 8.5 tiles of a
+pillbox of another player, and it likes a start near a neutral or friendly
+base.
+
+A player does not read the game type. The brain learns from the shells of the
+tank at each spawn, the first spawn of the game too: with 20 shells or more, a
+death refuels the tank (`RespawnModel`). The brain then compares, for a
+tank that carries no pillbox, a trip to the nearest safe friendly base with a
+death. The trip costs the drive there, the refuel and the drive back. The
+death costs 300 ticks and the drive from the likely start back to the place
+of the tank. When the death costs 150 ticks less, or when the tank has no safe
+base, `refuelsByDeath` is true. Then:
+
+- The tank does not retreat at its retreat armour.
+- A pillbox attack needs no safe friendly base, and the tank always counts as
+  ready for it (35 armour and 20 shells are not needed).
+- A sortie does not end because the armour is low, and the tank drives back in
+  when a hit pushes it out of reach. A tank without shells stays in the fire
+  of the pillbox until the pillbox kills it, and takes another pillbox after 5
+  seconds without a hit.
+
+A tank that carries a pillbox keeps the careful rules, because it would drop
+the pillbox. On a map with no friendly base, the builder puts a carried
+pillbox down 1 to 2 tiles from the tank, when no hostile pillbox is in range
+and the pillbox does not close the way out. At most 2 pillboxes stand within 4
+tiles of the tank.
 
 ### Boats
 

@@ -78,6 +78,11 @@ extension BaseCollectorBrain {
                   enemyDistance, "\(state)", gameState.tanktrees)
             builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)
             send(.BUILDERPILL, to: spot, cmd: cmd)
+        } else if let spot = fieldPillSpot(gameState: gameState, tankTile: tankTile) {
+            NSLog("[Brain] Builder: pillbox at (%d, %d), the map has no friendly base, %d trees", spot.x, spot.y,
+                  gameState.tanktrees)
+            builderJob = .pill(spot: spot, pillCount: gameState.tankpillcount)
+            send(.BUILDERPILL, to: spot, cmd: cmd)
         } else if let base = world.base(at: tankTile), base.ownership == .friendly {
             useBuilderOnBase(base, cmd: cmd, gameState: gameState, tankTile: tankTile)
         } else if buildsForts, gameState.tanktrees > 0, state != .angeringPill, let damaged = world.pills.first(where: { pill in

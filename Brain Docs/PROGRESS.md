@@ -686,6 +686,83 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   times; against the hunter that engages at 11 tiles 27%, 11.9 and 10.8 against
   44%, 13.8 and 11.9. The entry before retreated at 14.9 to 15.3 armour from
   every robot. A real person was not tested.
+- **The explore loop.** A game lists a base or a pillbox that the player
+  has not seen until the player sees it, so a target that the tank cannot
+  reach kept the brain in a loop. The tank chose a place that no path led to
+  ("Path FAILED"), noted its chunk, chose the next place, and so on through
+  all the chunks. Then it cleared the notes, waited 1 minute and started
+  again. In a real game of 47 minutes against a person, one robot spent 47%
+  of the time in `exploring` and logged "Nothing more to explore" 6 times.
+  Now `ExplorationMemory` keeps the chunks that the tank could not reach for
+  3 minutes, and the brain does not clear them. A round on foot that finds
+  nothing is followed by one round with a boat. After that round the brain
+  stops its search for unseen targets (`reachableMapSeen`), until the tank
+  gets a boat (not at a spawn). In a game with opponents, the brain then
+  visits the place that the tank saw longest ago, at least 5 minutes, as its
+  last goal before it parks. It chooses its goal again each second during such
+  a visit, so any other goal that is useful comes first. A base that an enemy
+  tank came near, as the place to wait on, held fewer bases (3.58 against 3.91
+  in 16 games of 30 minutes with 3 players), so the idle tank still waits on
+  the base with the lowest refuel cost. Measured on a map with a base that no
+  path reaches (an island 45 tiles away, 30 minutes alone): the brain wrote
+  "Nothing more to explore" 28 times and spent 8.5% of the time in `exploring`
+  before; now it writes 2 lines and spends 1.1%. In 16 games of 30 minutes
+  with 3 players on Everard Island (the same brain in each seat), the first
+  player spent 5.1% of the time in `exploring` and 5.4% in `scanning`, against
+  5.7% and 8.6% for HEAD c023792, and held 3.91 bases against 3.91, with 11.0
+  against 11.1 deaths. On Training Barrage alone, the time in `exploring` went
+  from 10.6% to 7.4%. A real person was not tested, so the 47% is not
+  reproduced in the simulator.
+- **A death refuels the tank.** A dead tank comes back after 300 ticks at one
+  of the starts of the map. A new tank has 40 armour in each game type. It has
+  40 shells, 40 mines and 40 trees in an open game, and 2 shells for each
+  neutral base, no mines and no trees in a tournament game (`client.c`,
+  `spawn`). A robot may not read the game type, so `RespawnModel` learns from
+  the shells that the tank has at each spawn, the first one included: 20 shells
+  or more mean that a death refuels. For a tank that carries no pillbox the
+  brain compares a trip to the nearest friendly base (the drive, the refuel and
+  the drive back) with a death (300 ticks and the drive from the likely start,
+  which the model weighs as the game does). The death counts when 1.5 times its
+  cost plus 150 ticks is less than the trip, or when the map has no friendly
+  base. Then the tank does not retreat, a pillbox attack needs no base, and a
+  sortie goes on at any armour. A tank without shells waits in the fire of the
+  pillbox, and takes another pillbox after 5 seconds without a hit. A tank
+  that carries a pillbox keeps the careful rules. On a map with no friendly
+  base, the builder puts a carried pillbox down next to the tank.
+  The causes on Training Barrage (12 neutral pillboxes, 4 pillboxes of the
+  player, no base): (1) `pickTargetPill` needed a safe friendly base, so the
+  tank took none of the 12 pillboxes and parked; (2) with a base rule removed,
+  the tank could attack once, and then it needed 35 armour and 20 shells,
+  which only a base gives, so it parked for the rest of the game; (3) a
+  captured pillbox stayed in the tank, because the builder put pillboxes down
+  only at a base, and a tank that carries a pillbox may not attack;
+  (4) a tank without shells stood still for the rest of the game in front of a
+  pillbox that did not hit it, for example because the wall of an earlier
+  attack stood between them; (5) a sortie that stops at 15 to 30 armour has no
+  base to go to, and the pillbox cools while the tank waits. Measured by
+  `benchmark.py` (4 seeds, neutral pillboxes held at 10, 20 and 30 minutes):
+  37, 48 and 48 of 48 against 0, 0 and 0, with 51 deaths against 0. The first
+  capture comes at about 3 minutes. The other parts: Everard Island alone, 60
+  minutes, 24 seeds, the same as HEAD c023792 in tournament games (4.7 minutes
+  to hold all bases, 96 deaths) and in open games (4.5 minutes, 103 deaths);
+  `Takes`: the captures come after 0.8, 1.2 and 1.1 minutes against 2.2, 1.5
+  and 2.0, with 1 death in each (before 0), and `take-two` takes a second
+  pillbox after 5.6 minutes (before none); 43 of 43 scenarios pass
+  with 38 deaths (HEAD c023792: 42 of 43 and 40; `everard-duel` seed 4 has 6
+  deaths there), and 24 of 24 islands with 14 deaths. Duels of 256 games on the
+  seeds 101 to 228 and 229 to 356, bases held over the game, difference per
+  game ± the standard error, and the deaths of the new robot against the old
+  one: tournament +0.06 ± 0.14 (708 against 704) and +0.04 ± 0.13 (710 against
+  693); open +0.10 ± 0.12 (883 against 867) and +0.02 ± 0.12 (970 against
+  934). Four-player games, 64 seeds: tournament -0.04 ± 0.07 (267 against 264
+  deaths), open +0.09 ± 0.05 (440 against 409). A first version that took
+  the death as a refuel at once (no factor, and only the nearest base that no
+  pillbox covers) broke 3 scenarios and 2 islands with up to 24 deaths: on
+  `island-16` the tank heated a pillbox next to its start with sorties that
+  ended in death, and it died at each respawn in its boat. It also died in
+  `guarded-base`, where a friendly base was under the fire of one pillbox. Not
+  tested: a game against a person, and a tournament game on Training Barrage
+  (the tank spawns there without shells, and no base gives any).
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.
@@ -850,7 +927,13 @@ rule for explored chunks.
   happens, and the robots then take no more pillboxes than before. A sortie
   from a base that the pillbox covers would need no long way back.
 - **A tank without bases.** In a tournament game such a tank spawns without
-  shells and has nowhere to refuel.
+  shells (once the neutral bases are gone) and has nowhere to refuel, so a
+  death does not help it. In an open game it now attacks pillboxes (see the
+  entry on death as a refuel).
+- **Visits to old places.** The visit to a place that the tank has not seen for
+  5 minutes is not measured on its own: in the games of 30 minutes the brain
+  rarely has nothing else to do. A real game against a person may show if
+  the 5 minutes, the minimum distance of 12 tiles and the check of armour fit.
 - **Tournament scenarios.** `boat-building` and `pill-open` have no forest,
   and `walled-base-closed` has no base to refuel on, so they cannot pass in
   a tournament game.

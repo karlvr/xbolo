@@ -120,16 +120,20 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     var unreachableTargets: [TilePos: Int] = [:]  // pos -> tick when it was blacklisted
 
     // Exploration state
-    /// The chunks where the tank could not reach a place to explore.
-    var failedExploreChunks = Set<ChunkPos>()
+    /// When the tank saw each part of the map, and the chunks where it could
+    /// not reach a place to explore.
+    var explorationMemory = ExplorationMemory()
     var exploreTarget: TilePos?
+    /// True when the explore target is a place that the tank has not seen for
+    /// a long time, and not a place with unknown tiles.
+    var exploreIsRevisit = false
     var exploreFailCount = 0
-    /// The tick at which the brain had explored every chunk, or nil while
-    /// there is more to explore.
-    var explorationExhaustedTick: Int?
-    /// The tick count after which the brain explores again after it explored
-    /// every chunk (about one minute).
-    let reexploreInterval = 3000
+    /// True when a round of exploration with a boat found no place left to
+    /// reach. Then the brain stops its search for the unseen bases and
+    /// pillboxes, until the tank can reach more of the map.
+    var reachableMapSeen = false
+    /// The step count of the last spawn of the tank.
+    var lastSpawnTick = 0
     /// The tile that the brain drives to while it escapes pillbox range.
     var escapeTarget: TilePos?
     /// The pillbox attack in progress, if any.
@@ -208,7 +212,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     let replanInterval = 50  // Once per second
     let maxPathFailures = 3  // Give up on target after this many failures
     let unreachableCooldown = 500  // Re-try unreachable targets after ~10 seconds
-    let chunkSize = 16  // The size of the chunks of failedExploreChunks, in tiles
+    let chunkSize = 16  // The size of the chunks of the exploration memory, in tiles
     let maxExploreFailures = 3  // Give up on an explore target after this many failures
 
     public override required init() {
@@ -245,8 +249,15 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             return cmd
         }
         if !wasAlive {
-            // The tank spawned here, at the start or after a death.
-            spawnPoints.insert(tilePosFromVec2f(gameState.tankposition))
+            // The tank spawned here, at the start or after a death. Its
+            // stocks now are those of a new tank.
+            respawn.noteSpawn(at: tilePosFromVec2f(gameState.tankposition), shells: gameState.tankshells)
+            lastSpawnTick = tickCount
+            if respawn.lastSpawnShells != nil && respawnLogged != respawn.deathRefuels {
+                respawnLogged = respawn.deathRefuels
+                NSLog("[Brain] A new tank has %d shells, so a death %@ the tank", gameState.tankshells,
+                      respawn.deathRefuels ? "refuels" : "does not refuel")
+            }
         }
         if lastBuilderState != 0 && gameState.builderstate == 0 && wasAlive {
             NSLog("[Brain] Builder lost")
@@ -268,6 +279,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         // Update world model
         world.update(from: gameState)
         gameTick = gameState.tick
+        explorationMemory.noteView(from: tilePosFromVec2f(gameState.tankposition), at: tickCount)
         friendlyStocks.update(from: gameState)
         let passedBefore = hostileArmour.passedShells
         hostileArmour.update(from: gameState, firedAt: firedAtBase)
@@ -291,6 +303,11 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         let currentHasBoat = gameState.tankhasboat != 0
         if currentHasBoat != lastHadBoat {
             NSLog("[Brain] Boat status changed: %@", currentHasBoat ? "got boat" : "lost boat")
+            if currentHasBoat && tickCount - lastSpawnTick > 5 {
+                // A boat reaches places that the tank could not reach before.
+                explorationMemory.forgetFailures()
+                reachableMapSeen = false
+            }
             currentPath = nil
             replanCounter = replanInterval  // Force immediate replan
         }
@@ -341,7 +358,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 unreachableTargets[target.pos] = tickCount
             }
             if let target = exploreTarget {
-                failedExploreChunks.insert(chunkFor(target))
+                explorationMemory.noteFailure(of: chunkFor(target), at: tickCount)
                 exploreTarget = nil
             }
             progress.reset()
@@ -350,6 +367,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         lastTankTile = tankTile
+        updateRefuelsByDeath(tankTile: tankTile)
 
         // Check for critical situations that override current state. Under a
         // pillbox's fire, the attack ends the fight itself: a turn away costs
@@ -500,9 +518,22 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// which the brain found it. Nil means that the brain found no way.
     var attackWays: [Int: (tick: Int, way: PillAttackWay?)] = [:]
 
+    /// What the tank learned about its respawns: where it spawned, and
+    /// whether a new tank has the stocks to attack.
+    var respawn = RespawnModel()
+    /// The last value of `respawn.deathRefuels` that the brain wrote to the
+    /// log.
+    var respawnLogged = false
+    /// True when a death refuels the tank for less than a trip to a base, and
+    /// the tank carries no pillbox. Then the tank acts at low stocks
+    /// instead of a long drive to a base. The brain updates it on each step.
+    var refuelsByDeath = false
+    /// True when the last check found a death cheaper than a trip to a base,
+    /// without the rule for carried pillboxes.
+    var deathIsCheaper = false
     /// The tiles where the tank spawned. The game spawns the tank at the
     /// starts of the map, in a boat.
-    var spawnPoints: Set<TilePos> = []
+    var spawnPoints: Set<TilePos> { respawn.points }
 
     // MARK: - Debug Info
 
@@ -629,12 +660,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             // Without shells, exploration finds targets that the tank cannot
             // attack, so it refuels first.
             park(cmd: cmd, gameState: gameState, tankTile: tankTile)
-        } else if world.unseenTargets > 0
-                    && !(explorationExhaustedTick.map({ tickCount - $0 < reexploreInterval }) ?? false) {
+        } else if hasUnseenTargetsToFind {
             // Explore the map to find the bases and pillboxes that the player
             // has not seen, before the long fights with live pillboxes. After
             // a round on foot, other islands need a boat.
-            explorationExhaustedTick = nil
             if exploreByBoat, needsBoat(gameState: gameState, tankTile: tankTile, ignoringTrees: true),
                let site = world.boatBuildSite(near: tankTile, excluding: failedBoatSites),
                startBuildingBoatOrGetTrees(at: site, gameState: gameState, tankTile: tankTile) {
@@ -649,6 +678,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             startPillAttack(pill)
         } else if let pill = pickTargetPill(tankTile: tankTile, gameState: gameState, includeLive: true) {
             startPillAttack(pill)
+        } else if mayRevisit(tankTile: tankTile) {
+            // Nothing else is useful. Look at a part of the map that the tank
+            // has not seen for a long time.
+            transitionToExploring(tankTile: tankTile)
         } else {
             // Nothing to capture and nothing left to explore: park safely.
             park(cmd: cmd, gameState: gameState, tankTile: tankTile)
@@ -1149,26 +1182,56 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         }
 
         if exploreTarget == nil {
-            if let target = pickExploreTarget(tankTile: tankTile) {
+            if hasUnseenTargetsToFind, let target = pickExploreTarget(tankTile: tankTile) {
                 exploreTarget = target
+                exploreIsRevisit = false
                 exploreFailCount = 0
                 NSLog("[Brain] Explore target: (%d, %d)", target.x, target.y)
                 if !planPathToTarget(from: tankTile, to: target, breakWalls: true, allowBoats: exploreByBoat) {
                     // Can't reach this place — note its chunk and try another
-                    failedExploreChunks.insert(chunkFor(target))
+                    explorationMemory.noteFailure(of: chunkFor(target), at: tickCount)
                     exploreTarget = nil
                     return
                 }
+            } else if hasUnseenTargetsToFind {
+                // Every place is explored or unreachable. A round on foot is
+                // followed by a round with a boat, which may reach more. After
+                // that round, the tank stops looking for unseen targets.
+                if exploreByBoat {
+                    NSLog("[Brain] The reachable map has been seen — no more exploring for unseen targets")
+                    reachableMapSeen = true
+                } else {
+                    NSLog("[Brain] Nothing more to explore on foot — exploring with a boat")
+                    exploreByBoat = true
+                    explorationMemory.forgetFailures()
+                }
+                state = .scanning
+                return
+            } else if mayRevisit(tankTile: tankTile), let target = pickRevisitTarget(tankTile: tankTile) {
+                exploreTarget = target
+                exploreIsRevisit = true
+                exploreFailCount = 0
+                NSLog("[Brain] Revisiting (%d, %d), not seen for %d seconds", target.x, target.y,
+                      (explorationMemory.ticksSinceSeen(target, at: tickCount) ?? 0) / kTicksPerSec)
+                if !planPathToTarget(from: tankTile, to: target, breakWalls: true, allowBoats: exploreByBoat) {
+                    explorationMemory.noteFailure(of: chunkFor(target), at: tickCount)
+                    exploreTarget = nil
+                    exploreIsRevisit = false
+                    return
+                }
             } else {
-                // Everywhere is explored or unreachable. Wait a while before
-                // the brain explores again.
-                NSLog("[Brain] Nothing more to explore — resetting exploration")
-                failedExploreChunks.removeAll()
-                explorationExhaustedTick = tickCount
-                exploreByBoat = true
                 state = .scanning
                 return
             }
+        }
+
+        // A visit to a place that the tank has not seen for a long time has
+        // the lowest priority: the brain chooses its goal again each second.
+        if exploreIsRevisit && replanCounter >= replanInterval {
+            exploreTarget = nil
+            exploreIsRevisit = false
+            state = .scanning
+            return
         }
 
         // Replan periodically
@@ -1196,9 +1259,10 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
                 // Mark this chunk as explored (even though we couldn't reach it)
                 // so we don't keep trying
                 if let target = exploreTarget {
-                    failedExploreChunks.insert(chunkFor(target))
+                    explorationMemory.noteFailure(of: chunkFor(target), at: tickCount)
                 }
                 exploreTarget = nil
+                exploreIsRevisit = false
                 exploreFailCount = 0
             }
         }
@@ -1225,8 +1289,9 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
         treeTrip = nil
         boatNeededUntil = 0
         exploreFailCount = 0
-        // Keep failedExploreChunks: a place that the tank could not reach
+        // Keep the exploration memory: a place that the tank could not reach
         // stays so after a respawn.
+        exploreIsRevisit = false
     }
 
     // MARK: - Decision Making
@@ -1234,7 +1299,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// Returns true when the tank needs to refuel and a friendly base exists
     /// to refuel on. Without such a base, the brain goes on and avoids danger.
     func shouldRetreat(gameState: GSRobotGameState) -> Bool {
-        return Float(gameState.tankarmor) <= fightOrFlight.retreatArmour
+        return Float(gameState.tankarmor) <= fightOrFlight.retreatArmour && !refuelsByDeath
             && world.nearestSafeFriendlyBase(to: tilePosFromVec2f(gameState.tankposition)) != nil
     }
 
