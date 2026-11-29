@@ -219,6 +219,8 @@ it.
   CMA-ES, and `train-fighter.py` trains the network of the network fight
   controller with an evolution strategy against a pool of opponents. Both
   need a robot built with `build-tuning.sh`.
+- The trace records the builder while it is out of the tank: its status
+  (`bs`) and its position (`bx`, `by`).
 
 ### Robot players
 
@@ -783,6 +785,29 @@ pillboxes, and it knows which bases and pillboxes it has not seen.
   more bases in full games (see the rejected changes). In the arena, a
   network that always brakes in a fight won 48 of 48 games against those
   tuned values, so one opponent in the arena rewards one trick.
+- **The builder stays with the tank.** While the builder is out, the tank
+  waits when the builder is more than 4 tiles away, when it cannot walk to
+  the tank, and before the tank goes on water. The tank fetches a builder
+  that cannot walk to it for 2 seconds, and a fetch may take twice the usual
+  time of its path. The tank does not wait in a fight, an escape, a sortie
+  under fire, a retreat from an enemy tank, in the range of a hostile
+  pillbox, or for a builder in such a range, and it waits 30 seconds at
+  most. In a game against a person, the builder stood at the coast for 12
+  minutes: the brain sent it for trees as the tank set off by boat, and each
+  fetch by sea stopped after 30 seconds. In 128 tournament duels, the
+  outings of the builder over 60 seconds fell from 34 to 1 (a builder that
+  came down by parachute in the range of two neutral pillboxes), and the
+  time more than 8 tiles from the tank from 81 to 8 minutes. Duels of 256
+  games, bases held over the game, difference per game ± the standard error,
+  and the deaths of the new robot against the old one: tournament
+  +0.05 ± 0.13 (751 against 747), open -0.02 ± 0.12 (953 against 931). A
+  first version gave +0.12 ± 0.16 in 128 pillbox duels on `everard-pills`.
+  Everard Island alone: all bases after 4.9 minutes in tournament games
+  (before 4.7) and 4.5 in open games (4.5), and 9.0 and 10.0 pillboxes at
+  30 minutes (8.0 and 9.5). Training Barrage: 38, 48 and 48 pillboxes at 10,
+  20 and 30 minutes (37, 48 and 48). 42 of 43 scenarios pass:
+  `everard-pills` seed 4 has 6 deaths, over its limit of 5, all in pillbox
+  sieges with the builder in the tank.
 - **Structure.** The brain is in seven files: the state machine, and one
   file each for exploration, pillboxes, fights, the builder, walls and
   boats.

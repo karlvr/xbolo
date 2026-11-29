@@ -153,8 +153,21 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
     /// The step count at which the builder last left the tank, or nil while
     /// it is in the tank or dead.
     var builderOutSince: Int?
-    /// The step count at which the tank started to fetch the builder.
-    var fetchStartTick = 0
+    /// The step count at which the tank gives up the current fetch of the
+    /// builder.
+    var fetchDeadline = 0
+    /// The step count from which the builder, out of the tank, cannot walk
+    /// to the tank, or nil while it can.
+    var builderBlockedSince: Int?
+    /// The step count until which the tank does not wait for its builder,
+    /// after a failed fetch.
+    var builderWaitPausedUntil = 0
+    /// The position of the builder when it last moved, and the step count
+    /// of that move.
+    var builderStill = (position: Vec2f(x: 0, y: 0), tick: 0)
+    /// The step count from which the tank waits for its builder, or nil
+    /// while it does not wait.
+    var builderWaitSince: Int?
     /// The position of the builder on this step, when it is out of the tank.
     var lastBuilderPosition = Vec2f(x: 0, y: 0)
     /// The river tile on which the builder builds a boat, and the land tile
@@ -440,6 +453,7 @@ public class BaseCollectorBrain: NSObject, GSRobotProtocol {
             fireAtEnemyInLine(cmd: cmd, gameState: gameState)
         }
 
+        waitForBuilder(cmd: cmd, gameState: gameState, tankTile: tankTile)
         useBuilder(cmd: cmd, gameState: gameState, tankTile: tankTile)
 
         // With no goal, stop: the tank keeps its speed until it brakes, and

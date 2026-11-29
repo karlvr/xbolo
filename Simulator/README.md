@@ -268,7 +268,10 @@ Simulator/train-fighter.py --sim /tmp/xbolo-tuning/Build/Products/Release/xbolo-
   (`h`), speed (`v`), turn rate (`w`), stocks, boat, obstruction, life and the
   keys of the robot (`A`ccelerate, `B`rake, `L`eft, `R`ight, gun `U`p and
   `D`own, `F`ire, `M`ine). When the robot gives debug information, each line
-  also has its state (`s`) and goal tile (`tx`, `ty`).
+  also has its state (`s`) and goal tile (`tx`, `ty`). While the builder is
+  out of the tank, each line also has its status (`bs`: 1 goes to its tile,
+  2 works, 3 waits, 4 walks back, 5 parachutes) and its position (`bx`,
+  `by`).
 - `events.jsonl`: the join, the state of each base and pill at the start and at
   each change, messages, deaths, spawns and each new path of the robot. A
   `pillstate` event records each change of a pillbox's armour and fire

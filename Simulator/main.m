@@ -730,6 +730,14 @@ static void SimRecordTick(SimMetrics *m, GSRobotCommandState *cmd, NSDictionary<
              client.armour, client.shells, client.mines, client.trees,
              client.players[me].boat ? 1 : 0, client.obstructed ? 1 : 0, alive ? 1 : 0, keys,
              state.UTF8String, targetX, targetY);
+    // The builder while it is out of the tank: its status as in bolo.h
+    // (1 goes to its tile, 2 works, 3 waits, 4 returns, 5 parachutes) and its
+    // position.
+    if (client.players[me].builderstatus != kBuilderReady) {
+        size_t n = strlen(line);
+        snprintf(line + n - 1, sizeof(line) - n + 1, ",\"bs\":%d,\"bx\":%.2f,\"by\":%.2f}",
+                 client.players[me].builderstatus, client.players[me].builder.x, client.players[me].builder.y);
+    }
     if (gEndOnDeath) {
         // The nearest other tank that lives: its position, angle and speed.
         int nearest = -1;

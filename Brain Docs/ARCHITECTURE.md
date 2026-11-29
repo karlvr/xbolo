@@ -62,7 +62,7 @@ state machine, its goals and refuelling, and these files add the rest:
 | `BaseCollectorBrain+Respawn.swift` | Decides when a death costs less than a trip to a base (`refuelsByDeath`), and puts carried pillboxes down on the map when it has no friendly base. |
 | `BaseCollectorBrain+Pillboxes.swift` | Attacks pillboxes in sorties and picks them up. It chooses the pillbox that covers a friendly base first, and picks the cheapest pillbox for which the tank has a way to a firing spot. |
 | `BaseCollectorBrain+Fights.swift` | Decides when a fight starts and ends, and gives the tank to the fight controller (`FightController`) while it lasts. It also fires back from a base. |
-| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees, builds roads and fetches a builder that cannot walk back. |
+| `BaseCollectorBrain+Builder.swift` | Puts pillboxes down, repairs them, gets trees and builds roads. While the builder is out, the tank waits for it when it is more than 4 tiles away, cannot walk to the tank, or before the tank goes on water, and fetches a builder that cannot walk back. It leaves the builder only in a fight, an escape, a sortie under fire, a retreat from an enemy tank, or in the range of a hostile pillbox. |
 | `BaseCollectorBrain+Trees.swift` | Goes to forest for the trees that a goal needs, and works out the tree budget. |
 | `BaseCollectorBrain+Forts.swift` | Chooses the fort, takes pillboxes to it, and makes friendly pillboxes fire fast when an enemy tank comes near. |
 | `BaseCollectorBrain+Walls.swift` | Shoots walls on the path to rubble. |
@@ -85,7 +85,7 @@ Its states are:
 | `fightingTank` | Shoot an enemy tank within 6.5 tiles. The brain ends the fight, and the fight controller controls the tank: it aims where the shell meets the tank, keeps a distance, fires and dodges shells. `FightParameters` holds the distances of the classical controller. |
 | `buildingBoat` | Drive next to a river that reaches the sea, and build a boat on it. |
 | `angeringPill` | Shoot a friendly pillbox about 3 times when an enemy tank is in its range, so that it fires fast at the enemy. |
-| `fetchingBuilder` | Drive to the builder when it has been out of the tank for 30 seconds, because a river or a wall can stop its way back. |
+| `fetchingBuilder` | Drive to the builder when it cannot walk to the tank for 2 seconds (a river, a wall or a corner stops it, or the tank is on water), or when it has been out for 30 seconds while the tank has no goal. The fetch may take twice the usual time of its path. After a failed fetch, the tank does not wait for the builder for a minute. |
 | `gettingTrees` | Drive to the nearest safe forest tile, stop next to it, and send the builder for trees until the tank has the trees that a goal needs. The state ends after 40 seconds. |
 
 A fight starts in any state when an enemy tank with a clear shot comes near

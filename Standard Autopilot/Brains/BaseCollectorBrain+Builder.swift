@@ -92,7 +92,7 @@ extension BaseCollectorBrain {
         }) {
             NSLog("[Brain] Builder: repair pillbox at (%d, %d) on the way", damaged.pos.x, damaged.pos.y)
             send(.BUILDERPILL, to: damaged.pos, cmd: cmd)
-        } else if gameState.tanktrees < treeBudget, gameState.tankhasboat == 0, isDrivingState,
+        } else if gameState.tanktrees < treeBudget, isDrivingState, !goesOnWater(gameState: gameState, tankTile: tankTile),
                   let forest = world.nearestForest(to: tankTile, within: Int(passingTreeReach.rounded(.up))),
                   distance(forest.vec2f, gameState.tankposition) <= passingTreeReach,
                   !failedRoads.contains(forest), builderIsSafe(at: forest) {
@@ -177,50 +177,148 @@ extension BaseCollectorBrain {
     }
 
     /// The steps after which the brain fetches a builder that is out of the
-    /// tank. A trip for trees or a road takes a few seconds, and a builder
-    /// that the tank left behind often finds its way back.
+    /// tank while the tank has no goal.
     var builderStuckTicks: Int { 1500 }
-    /// The steps after which the brain gives up fetching the builder.
+    /// The least number of steps after which the brain gives up fetching the
+    /// builder.
     var fetchTimeout: Int { 1500 }
+    /// The steps that a fetch may take for each waypoint of its path: twice
+    /// the time that a tank needs for a tile on average.
+    var fetchTicksPerWaypoint: Int { 42 }
+    /// The distance in tiles from the builder beyond which the tank waits for
+    /// it. The builder walks as fast as a tank on road, so it keeps up with a
+    /// tank on grass, but not with a tank on road or round an obstacle.
+    var builderLeash: Float { 4 }
+    /// The steps for which the builder may be unable to walk to the tank
+    /// before the tank drives to the builder.
+    var builderBlockedTicks: Int { 100 }
+    /// The steps after a failed fetch in which the tank does not wait for its
+    /// builder, so that a builder that the tank cannot reach does not keep
+    /// the tank still.
+    var builderWaitPause: Int { 3000 }
+    /// The steps for which the tank waits for its builder at most. A builder
+    /// that does not come in this time and that the tank does not fetch is
+    /// stuck where the tank cannot reach it.
+    var builderMaxWait: Int { 1500 }
 
-    /// Starts to fetch the builder when it has been out of the tank for
-    /// `builderStuckTicks` steps and is not next to the tank. The builder
-    /// walks back to the tank in a straight line, so a river or a wall can
+    /// True when the tank stays with its builder: the builder is out of the
+    /// tank, the tank and the builder are out of the range of hostile
+    /// pillboxes, and the tank does not fight, escape, attack under pillbox
+    /// fire, anger a pillbox, retreat from an enemy tank, or retreat while the
+    /// builder cannot walk to it. The builder walks to the tank only over
+    /// land, in a straight line, so a tank that drives away over water or
+    /// round a wall leaves it behind. The tank does not fetch a builder in
+    /// the range of a hostile pillbox, so it does not wait for one either.
+    func keepsBuilder(_ gameState: GSRobotGameState) -> Bool {
+        guard gameState.builderstate == 2, tickCount >= builderWaitPausedUntil,
+              world.pillsThreatening(tilePosFromVec2f(gameState.tankposition)).isEmpty,
+              world.pillsThreatening(tilePosFromVec2f(gameState.builderposition)).isEmpty else { return false }
+        switch state {
+        case .fightingTank, .escaping, .angeringPill:
+            return false
+        case .attackingPill:
+            return !(pillAttack?.underFire ?? false)
+        case .retreatingToRefuel:
+            // A retreat waits only for a builder that can walk to the tank.
+            // The tank fetches the others after the refuel.
+            return fightOrFlight.threat == nil && builderBlockedSince == nil
+        case .scanning, .navigatingToBase, .attackingBase, .refueling, .exploring, .buildingBoat, .fetchingBuilder,
+             .gettingTrees:
+            return true
+        }
+    }
+
+    /// Returns true when the tank is on water or in a boat, or when one of the
+    /// next two tiles of its path is water. The builder cannot walk on water.
+    func goesOnWater(gameState: GSRobotGameState, tankTile: TilePos) -> Bool {
+        if gameState.tankhasboat != 0 || world.isWaterTile(at: tankTile) { return true }
+        guard let waypoints = currentPath?.waypoints, !waypoints.isEmpty else { return false }
+        let here = waypoints.firstIndex(of: tankTile)
+            ?? waypoints.indices.min { waypoints[$0].distance(to: tankTile) < waypoints[$1].distance(to: tankTile) }!
+        return waypoints[(here + 1)..<min(here + 3, waypoints.count)].contains { world.isWaterTile(at: $0) }
+    }
+
+    /// Brakes while `keepsBuilder` holds and the builder is more than
+    /// `builderLeash` tiles away, cannot walk to the tank, or would stay
+    /// behind on land when the tank goes on water. A fetch drives to the
+    /// builder instead. After `builderMaxWait` steps of waiting, the tank
+    /// does not wait for `builderWaitPause` steps.
+    func waitForBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
+        guard state != .fetchingBuilder, keepsBuilder(gameState) else {
+            builderWaitSince = nil
+            return
+        }
+        let far = distance(gameState.builderposition, gameState.tankposition) > builderLeash
+        guard far || builderBlockedSince != nil || goesOnWater(gameState: gameState, tankTile: tankTile) else {
+            builderWaitSince = nil
+            return
+        }
+        let since = builderWaitSince ?? tickCount
+        builderWaitSince = since
+        if tickCount - since > builderMaxWait {
+            NSLog("[Brain] The builder does not come — going on without it")
+            builderWaitPausedUntil = tickCount + builderWaitPause
+            builderWaitSince = nil
+            return
+        }
+        cmd.accelerate = false
+        cmd.decelerate = true
+    }
+
+    /// Starts to fetch the builder when it is not next to the tank, the tank
+    /// does not need to retreat, and the builder either cannot walk to the
+    /// tank for `builderBlockedTicks` steps while `keepsBuilder` holds, or has
+    /// been out for `builderStuckTicks` steps while the tank has no goal. The
+    /// builder walks to the tank in a straight line, so a river or a wall can
     /// stop it, and it enters the tank freely only within 0.75 tiles.
     func considerFetchingBuilder(gameState: GSRobotGameState, tankTile: TilePos) {
         guard gameState.builderstate == 2 else {
             builderOutSince = nil
+            builderBlockedSince = nil
             return
         }
         let since = builderOutSince ?? tickCount
         builderOutSince = since
-        // A race for a base comes first.
-        switch state {
-        case .scanning, .exploring:
-            break
-        default:
-            return
-        }
-        guard tickCount - since >= builderStuckTicks, !shouldRetreat(gameState: gameState),
-              distance(gameState.builderposition, gameState.tankposition) > 1.5,
-              world.pillsThreatening(tilePosFromVec2f(gameState.builderposition)).isEmpty else { return }
         let builderTile = tilePosFromVec2f(gameState.builderposition)
-        guard planPathToTarget(from: tankTile, to: builderTile) else {
-            // Try again later.
+        // The walk starts on the tile of the tank, so a tank on water counts
+        // as out of reach. A builder that stands still away from its tile
+        // cannot walk on either: a corner can stop it where the line is clear.
+        if distance(gameState.builderposition, builderStill.position) > 0.05 {
+            builderStill = (gameState.builderposition, tickCount)
+        }
+        let target = TilePos(x: Int(gameState.buildertargetx), y: Int(gameState.buildertargety))
+        let stuck = builderTile != target && tickCount - builderStill.tick >= builderBlockedTicks
+        if world.builderCanWalk(from: gameState.tankposition, to: builderTile) && !stuck {
+            builderBlockedSince = nil
+        } else if builderBlockedSince == nil {
+            builderBlockedSince = tickCount
+        }
+        // Within 0.75 tiles of the tank, the builder walks in freely.
+        let builderDistance = distance(gameState.builderposition, gameState.tankposition)
+        guard state != .fetchingBuilder, builderDistance > 0.75, world.pillsThreatening(builderTile).isEmpty else { return }
+        let blocked = keepsBuilder(gameState) && builderBlockedSince.map { tickCount - $0 >= builderBlockedTicks } == true
+            && !shouldRetreat(gameState: gameState)
+        let idle = (state == .scanning || state == .exploring) && tickCount - since >= builderStuckTicks
+            && builderDistance > 1.5 && !shouldRetreat(gameState: gameState)
+        guard blocked || idle else { return }
+        guard planPathToTarget(from: tankTile, to: builderTile), let path = currentPath else {
+            // Try again later, and do not wait for the builder meanwhile.
             builderOutSince = tickCount
+            builderWaitPausedUntil = tickCount + builderWaitPause
             return
         }
         NSLog("[Brain] Fetching the builder at (%d, %d)", builderTile.x, builderTile.y)
-        fetchStartTick = tickCount
+        fetchDeadline = tickCount + max(fetchTimeout, path.waypoints.count * fetchTicksPerWaypoint)
         state = .fetchingBuilder
     }
 
     /// Drives to the builder until it is back in the tank.
     func handleFetchingBuilder(cmd: GSRobotCommandState, gameState: GSRobotGameState, tankTile: TilePos) {
         let builder = gameState.builderposition
-        if gameState.builderstate != 2 || tickCount - fetchStartTick > fetchTimeout {
+        if gameState.builderstate != 2 || tickCount > fetchDeadline {
             if gameState.builderstate == 2 {
                 NSLog("[Brain] Cannot fetch the builder")
+                builderWaitPausedUntil = tickCount + builderWaitPause
             }
             builderOutSince = gameState.builderstate == 2 ? tickCount : nil
             currentPath = nil
@@ -240,6 +338,7 @@ extension BaseCollectorBrain {
         if replanCounter >= replanInterval || currentPath == nil {
             if !planPathToTarget(from: tankTile, to: builderTile) {
                 builderOutSince = tickCount
+                builderWaitPausedUntil = tickCount + builderWaitPause
                 state = .scanning
                 return
             }
