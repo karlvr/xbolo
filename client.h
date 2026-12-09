@@ -288,6 +288,11 @@ struct CLSetAlliance {
   uint16_t alliance;
 } __attribute__((__packed__));
 
+struct CLSetName {
+  uint8_t type;
+  char name[MAXNAME];
+} __attribute__((__packed__));
+
 struct CLUpdateShell {
   uint8_t owner;
   uint16_t shellx;
@@ -372,6 +377,14 @@ void buildercommand(int type, GSPoint p);
  */
 int requestalliance(uint16_t withplayers);
 int leavealliance(uint16_t withplayers);
+
+/**
+ Asks the server to change the name of the player of this client during a game.
+ The server tells every player the resulting name, and the name stays the same when
+ another player in the game already has it or when the name is empty.
+ Call this with the client lock held. It does nothing when there is no player.
+ */
+int requestname(const char *name);
 
 /** alliance tests
  *

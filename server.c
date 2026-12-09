@@ -72,6 +72,7 @@ static int recvclsuperboom(int player);
 static int recvclrefuel(int player);
 static int recvclhittank(int player);
 static int recvclsetalliance(int player);
+static int recvclsetname(int player);
 
 static int sendsrsendmesg(int player, int to, uint16_t mask, const char *text);
 static int sendsrplayerjoin(int player);
@@ -103,6 +104,7 @@ static int sendsrsmallboom(int player, int x, int y);
 static int sendsrsuperboom(int player, int x, int y);
 static int sendsrhittank(int player, uint32_t dir);
 static int sendsrsetalliance(int player, uint16_t alliance, int server_originated);
+static int sendsrsetname(int player);
 static int sendsrtimelimit(uint16_t timeremaining);
 static int sendsrbasecontrol(uint16_t timeleft);
 static int sendsrpause(int counter);
@@ -1091,6 +1093,10 @@ TRY
 
     case CLSETALLIANCE:
       if (recvclsetalliance(player)) LOGFAIL(errno)
+      break;
+
+    case CLSETNAME:
+      if (recvclsetname(player)) LOGFAIL(errno)
       break;
 
     case kHangupClientMessage:
@@ -3264,6 +3270,68 @@ TRY
 
   /* clear buffer of read data */
   if (readbuf(&server.players[player].recvbuf, NULL, sizeof(struct CLSetAlliance)) == -1) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int recvclsetname(int player) {
+  struct CLSetName *clsetname;
+  char received[MAXNAME + 1];
+  char name[MAXNAME];
+  int i;
+
+  assert(player >= 0);
+  assert(player < MAX_PLAYERS);
+
+TRY
+  if (server.players[player].recvbuf.nbytes < sizeof(struct CLSetName)) FAIL(EAGAIN)
+  clsetname = (struct CLSetName *)server.players[player].recvbuf.ptr;
+
+  /* the name from the network has no guarantee of a terminator */
+  memcpy(received, clsetname->name, MAXNAME);
+  received[MAXNAME] = '\0';
+  utf8cpy(name, received, sizeof(name));
+
+  /* A name must not be empty. The name of another player must not repeat, because a
+     returning player is found by name. The reply then tells the player the old name. */
+  if (name[0] != '\0') {
+    for (i = 0; i < MAX_PLAYERS; i++) {
+      if (i != player && server.players[i].used && strncmp(server.players[i].name, name, MAXNAME) == 0) {
+        break;
+      }
+    }
+
+    if (i == MAX_PLAYERS) {
+      bzero(server.players[player].name, MAXNAME);
+      strncpy(server.players[player].name, name, MAXNAME - 1);
+    }
+  }
+
+  if (sendsrsetname(player)) LOGFAIL(errno)
+
+  /* clear buffer of read data */
+  if (readbuf(&server.players[player].recvbuf, NULL, sizeof(struct CLSetName)) == -1) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int sendsrsetname(int player) {
+  struct SRSetName srsetname;
+
+  assert(player >= 0);
+  assert(player < MAX_PLAYERS);
+
+TRY
+  srsetname.type = SRSETNAME;
+  srsetname.player = player;
+  bzero(srsetname.name, MAXNAME);
+  strncpy(srsetname.name, server.players[player].name, MAXNAME - 1);
+
+  if (sendtoall(&srsetname, sizeof(srsetname))) LOGFAIL(errno)
 
 CLEANUP
 ERRHANDLER(0, -1)

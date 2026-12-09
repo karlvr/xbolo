@@ -24,7 +24,7 @@
 #include <errno.h>
 
 #define CURRENT_MAP_VERSION (1)
-#define NET_GAME_VERSION    (1)
+#define NET_GAME_VERSION    (2)
 #define MAX_PLAYERS         (16)
 #define MAX_PILLS           (16)
 #define MAX_BASES           (16)
@@ -243,6 +243,7 @@ enum {
   CLREFUEL,
   CLHITTANK,
   CLSETALLIANCE,
+  CLSETNAME,
 } ;
 
 /* join messages */
@@ -293,6 +294,7 @@ enum {
   SRTIMELIMIT,
   SRBASECONTROL,
   SRPAUSE,
+  SRSETNAME,
 } ;
 
 /* join status */

@@ -316,6 +316,12 @@ struct SRSetAlliance {
   uint16_t alliance;
 } __attribute__((__packed__));
 
+struct SRSetName {
+  uint8_t type;
+  uint8_t player;
+  char name[MAXNAME];
+} __attribute__((__packed__));
+
 struct SRTimeLimit {
   uint8_t type;
   uint16_t timeremaining;

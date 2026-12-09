@@ -98,6 +98,7 @@ static int recvsrsmallboom(void);
 static int recvsrsuperboom(void);
 static int recvsrhittank(void);
 static int recvsrsetalliance(void);
+static int recvsrsetname(void);
 static int recvsrtimelimit(void);
 static int recvsrbasecontrol(void);
 static int recvclient(void);
@@ -931,6 +932,10 @@ TRY
 
     case SRSETALLIANCE:
       if (recvsrsetalliance()) FAIL(errno)
+      break;
+
+    case SRSETNAME:
+      if (recvsrsetname()) FAIL(errno)
       break;
 
     case SRTIMELIMIT:
@@ -2010,6 +2015,54 @@ TRY
   if (readbuf(&client.recvbuf, NULL, sizeof(struct SRDropBoat)) == -1) LOGFAIL(errno)
 
 CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int recvsrsetname() {
+  struct SRSetName *srsetname;
+  char name[MAXNAME];
+  char *text = NULL;
+
+TRY
+  if (client.recvbuf.nbytes < sizeof(struct SRSetName)) FAIL(EAGAIN)
+  srsetname = (struct SRSetName *)client.recvbuf.ptr;
+
+  if (srsetname->player >= MAX_PLAYERS) LOGFAIL(EINVAL)
+
+  /* the name from the network has no guarantee of a terminator */
+  bzero(name, MAXNAME);
+  strncpy(name, srsetname->name, MAXNAME - 1);
+
+  /* the server also sends the name that has not changed, when it refuses a name */
+  if (strncmp(client.players[srsetname->player].name, name, MAXNAME) != 0) {
+    if (client.printmessage && client.players[srsetname->player].name[0] != '\0') {
+      if (asprintf(&text, "%s is now %s", client.players[srsetname->player].name, name) == -1) LOGFAIL(errno)
+      client.printmessage(MSGGAME, text);
+      free(text);
+      text = NULL;
+    }
+
+    bzero(client.players[srsetname->player].name, MAXNAME);
+    strncpy(client.players[srsetname->player].name, name, MAXNAME - 1);
+
+    if (srsetname->player == client.player) {
+      bzero(client.name, sizeof(client.name));
+      utf8cpy(client.name, name, sizeof(client.name));
+    }
+
+    if (client.setplayerstatus) {
+      client.setplayerstatus(srsetname->player);
+    }
+  }
+
+  if (readbuf(&client.recvbuf, NULL, sizeof(struct SRSetName)) == -1) LOGFAIL(errno)
+
+CLEANUP
+  if (text) {
+    free(text);
+  }
+
 ERRHANDLER(0, -1)
 END
 }
@@ -6530,6 +6583,26 @@ int deathstaticticks() {
   }
 
   return client.respawncounter - DEATHSTATICTICKS + 1;
+}
+
+int requestname(const char *name) {
+  struct CLSetName clsetname;
+
+  assert(name != NULL);
+
+TRY
+  /* client.player is -1 when there is no player to name */
+  if (client.player == -1) SUCCESS
+
+  clsetname.type = CLSETNAME;
+  bzero(clsetname.name, MAXNAME);
+  utf8cpy(clsetname.name, name, sizeof(clsetname.name));
+  if (writebuf(&client.sendbuf, &clsetname, sizeof(clsetname)) == -1) LOGFAIL(errno)
+  if (sendbuf(&client.sendbuf, client.cntlsock) == -1) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
 }
 
 int requestalliance(uint16_t withplayers) {

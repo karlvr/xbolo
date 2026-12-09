@@ -1196,7 +1196,24 @@ private func setKey(_ dict: NSMutableDictionary, _ win: NSWindow, _ field: GSKey
     // prefPane action removed — SwiftUI TabView handles pane selection
 
     @objc func prefPlayerName(_ sender: Any?) {
-        self.playerName = preferencesModel.playerName
+        let name = preferencesModel.playerName
+        let changed = name != playerNameString
+        self.playerName = name
+        if changed {
+            sendPlayerNameToGame(name)
+        }
+    }
+
+    /// Asks the server of the running game to give the player the name, which tells the other
+    /// players. It does nothing when no game runs. A send that fails does not matter, because
+    /// the name still applies to the next game.
+    private func sendPlayerNameToGame(_ name: String) {
+        guard client_running != 0, !name.isEmpty else { return }
+        boloGuard(lockclient(), "lockclient")
+        if requestname(name) != 0 {
+            NSLog("Could not send the new player name: errno=%d", errno)
+        }
+        boloGuard(unlockclient(), "unlockclient")
     }
 
     @objc func revertKeyConfig(_ sender: Any?) {
