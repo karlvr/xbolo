@@ -394,6 +394,15 @@ int startserverthreadwithtracker(
     const char mapname[], void (*callback)(int status)
   );
 int stopserver(void);
+/** simulator hook
+ *
+ * Builds a wall on the tile (x, y) as a builder would, and sends the change to
+ * all players, when the tile can take a wall: grass, road, swamp, crater or
+ * rubble. Returns 1 when it built the wall, 0 when the tile cannot take one,
+ * and -1 on an error. Use this only in tests. Lock the server first.
+ */
+int simbuildwall(int x, int y);
+
 int lockserver(void);
 int unlockserver(void);
 

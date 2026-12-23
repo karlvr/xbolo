@@ -3537,6 +3537,34 @@ ERRHANDLER(0, -1)
 END
 }
 
+int simbuildwall(int x, int y) {
+  if (x < 0 || y < 0 || x >= WIDTH || y >= WIDTH) {
+    return 0;
+  }
+
+  switch (server.terrain[y][x]) {
+  case kSwampTerrain0:
+  case kSwampTerrain1:
+  case kSwampTerrain2:
+  case kSwampTerrain3:
+  case kCraterTerrain:
+  case kRoadTerrain:
+  case kRubbleTerrain0:
+  case kRubbleTerrain1:
+  case kRubbleTerrain2:
+  case kRubbleTerrain3:
+  case kGrassTerrain0:
+  case kGrassTerrain1:
+  case kGrassTerrain2:
+  case kGrassTerrain3:
+    server.terrain[y][x] = kWallTerrain;
+    return sendsrbuild(x, y) ? -1 : 1;
+
+  default:
+    return 0;
+  }
+}
+
 int sendsrbuild(int x, int y) {
   struct SRBuild srbuild;
 

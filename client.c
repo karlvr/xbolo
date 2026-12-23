@@ -7524,6 +7524,10 @@ ERRHANDLER(0, -1)
 END
 }
 
+int simkillbuilder(void) {
+  return killbuilder();
+}
+
 int killbuilder() {
   int start;
 

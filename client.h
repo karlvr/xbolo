@@ -428,6 +428,14 @@ int clienttick(void);
  */
 int clientrecvpending(void);
 
+/** simulator hook
+ *
+ * Kills the builder of the local player as a shell would: it drops a carried
+ * pillbox, and a new builder comes back by parachute to the tile of the tank.
+ * Use this only in tests. Lock the client first.
+ */
+int simkillbuilder(void);
+
 /* used to lock struct Client client for reading */
 int lockclient(void);
 int unlockclient(void);
