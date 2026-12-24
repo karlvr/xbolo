@@ -516,6 +516,14 @@ static BOOL GSRobotIsAllied(int owner)
     gameState.playernames = names;
     gameState.playernumber = client.player;
     gameState.hiddenmines = client.hiddenmines ? YES : NO;
+    int requests = 0;
+    for(int i = 0; i < MAX_PLAYERS; i++)
+    {
+        if(i != client.player && client.players[i].connected
+           && requestedalliance(i, client.player) && !testalliance(i, client.player))
+            requests |= 1 << i;
+    }
+    gameState.alliancerequests = requests;
     
     int totalLength = (WIDTH * WIDTH * sizeof(*gameState.visibletiles) +
                        WIDTH * WIDTH * sizeof(*gameState.visiblenow) +

@@ -306,6 +306,11 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 //! True when the game hides mines that a player has not seen.
 @property BOOL hiddenmines;
 
+//! A bit for each player who has asked to ally with this player and is not
+//! an ally yet: bit N for player N. To accept, put the player's name in
+//! \c playersToAllyWith. New in interface version 4.
+@property int alliancerequests;
+
 @end
 
 #if INTERNAL_GSROBOT_INCLUDE
@@ -355,7 +360,7 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 
 @end
 
-#define GS_ROBOT_CURRENT_INTERFACE_VERSION 3
+#define GS_ROBOT_CURRENT_INTERFACE_VERSION 4
 
 NS_SWIFT_NAME(GSRobotProtocol)
 @protocol GSRobot <NSObject>
