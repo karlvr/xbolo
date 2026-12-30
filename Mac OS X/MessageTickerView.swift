@@ -89,7 +89,12 @@ struct MessageBar: View {
     private func endMessage() {
         model.isComposingMessage = false
         fieldIsFocused = false
-        controller.focusMap()
+        // SwiftUI removes the focus from the field after this function returns,
+        // and that also takes the keyboard from the map. So the map must get
+        // the keyboard after SwiftUI is done.
+        DispatchQueue.main.async {
+            controller.focusMap()
+        }
     }
 }
 
