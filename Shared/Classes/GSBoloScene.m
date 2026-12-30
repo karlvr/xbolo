@@ -11,6 +11,7 @@
 #import "bolo.h"
 #import "images.h"
 #import "client.h"
+#import "GSAutoScroll.h"
 #import "GSStaticNoise.h"
 
 static SKTextureAtlas *_tilesAtlas;
@@ -93,56 +94,13 @@ CGSize CGSizeMul(CGSize s, CGFloat m) {
   return CGSizeMake(s.width * m, s.height * m);
 }
 
-/** The view and the tank, in game pixels, that decide an automatic scroll. */
-typedef struct {
-  CGPoint camera;   /* center of the view */
-  CGSize halfView;  /* half of the visible size */
-  CGPoint tank;
-  CGVector heading; /* unit vector */
-  CGFloat range;    /* distance from the tank to the gunsight */
-} GSLookAhead;
+/** An enemy tank with more visibility than this is in plain view: it has a name
+ * label, and the view scrolls to show it. */
+static const float kPlainViewVisibility = 0.90;
 
-/* The distances to keep between the edge of the view and the tank or the
- * gunsight, and the extra distance that the tank moves before the next scroll.
- * A small view uses a fraction of its size instead. */
-static const CGFloat kTankMargin = 4 * 16;
-static const CGFloat kGunsightMargin = 16;
-static const CGFloat kScrollSlack = 16;
-
-/** Returns true when the point is nearer than the margin to an edge of the
- * view, or is outside the view. */
-static BOOL nearViewEdge(GSLookAhead view, CGPoint point, CGSize margin) {
-  return fabs(point.x - view.camera.x) > view.halfView.width - margin.width ||
-    fabs(point.y - view.camera.y) > view.halfView.height - margin.height;
-}
-
-static CGSize edgeMargin(CGSize halfView, CGFloat margin, CGFloat fraction) {
-  return CGSizeMake(MIN(margin, halfView.width * fraction), MIN(margin, halfView.height * fraction));
-}
-
-/** Returns the gunsight distance to look ahead. It is not longer than the view
- * can show. */
-static CGFloat visibleRange(GSLookAhead view) {
-  const CGSize margin = edgeMargin(view.halfView, kGunsightMargin, 0.25);
-  return MIN(view.range, MIN(view.halfView.width - margin.width, view.halfView.height - margin.height));
-}
-
-/** Returns true when the tank or the gunsight is near an edge of the view. */
-static BOOL needsLookAheadScroll(GSLookAhead view) {
-  const CGFloat range = visibleRange(view);
-  const CGPoint gunsight = CGPointMake(view.tank.x + view.heading.dx * range, view.tank.y + view.heading.dy * range);
-  return nearViewEdge(view, view.tank, edgeMargin(view.halfView, kTankMargin, 0.5)) ||
-    nearViewEdge(view, gunsight, edgeMargin(view.halfView, kGunsightMargin, 0.25));
-}
-
-/** Returns the camera position that puts the tank behind the center, so that
- * most of the view is ahead of the tank. At this position
- * needsLookAheadScroll() returns false. */
-static CGPoint lookAheadCamera(GSLookAhead view) {
-  const CGSize margin = edgeMargin(view.halfView, kTankMargin, 0.5);
-  const CGFloat x = view.halfView.width - margin.width - MIN(kScrollSlack, view.halfView.width * 0.25);
-  const CGFloat y = view.halfView.height - margin.height - MIN(kScrollSlack, view.halfView.height * 0.25);
-  return CGPointMake(round(view.tank.x + view.heading.dx * x), round(view.tank.y + view.heading.dy * y));
+/** Returns the position in the scene of the center of a map square. */
+static CGPoint squareCenter(int x, int y) {
+  return CGPointMake((x + 0.5) * 16, (FWIDTH - (y + 0.5)) * 16);
 }
 
 @implementation GSBoloScene
@@ -326,66 +284,99 @@ static CGPoint lookAheadCamera(GSLookAhead view) {
   }
 
   if (_autoScroll) {
-    [self followTank];
+    /* In the point of view mode the camera is always on the tank */
+    if (!_povMode) {
+      [self followTank];
+    }
   } else if (!CGPointEqualToPoint(_scroll, CGPointZero)) {
     [self moveCamera:[self constrainCamera:_scroll] animated:NO];
   } else if (!_pillboxViewMode) {
     CGPoint constrainedCamera = [self constrainCamera:_scroll];
     if (!CGPointEqualToPoint(_camera.position, constrainedCamera)) {
-      /* Tank has driven out of constrained range */
+      /* The tank has driven to the edge of the view */
       [self moveCamera:constrainedCamera animated:NO];
       [self activateAutoScroll];
     }
   }
 }
 
-/** Scrolls so that the player can see ahead of the tank. A tank that does not
- * move scrolls the view only when it is outside the view, so that the view
- * stays still while the player turns to aim. */
+- (GSTankView)tankView {
+  const Vec2f gunsight = add2f(client.players[client.player].tank, mul2f(dir2vec(client.players[client.player].dir), client.range));
+  return (GSTankView){
+    .camera = _camera.position,
+    .halfView = CGSizeMake(self.size.width * _camera.xScale * 0.5, self.size.height * _camera.yScale * 0.5),
+    .tank = _player.position,
+    .gunsight = CGPointMake(gunsight.x * 16, (FWIDTH - gunsight.y) * 16),
+    .speed = client.players[client.player].speed * 16,
+  };
+}
+
+/** Scrolls so that the player can see the gunsight, and the enemy tanks,
+ * pillboxes and bases near the tank. */
 - (void)followTank {
   if (client.players[client.player].dead) {
     return;
   }
 
-  const Vec2f direction = dir2vec(client.players[client.player].dir);
-  const GSLookAhead view = {
-    .camera = _camera.position,
-    .halfView = CGSizeMake(self.size.width * _camera.xScale * 0.5, self.size.height * _camera.yScale * 0.5),
-    .tank = _player.position,
-    /* The y axis of the scene points up and that of the game points down */
-    .heading = CGVectorMake(direction.x, -direction.y),
-    .range = client.range * 16,
-  };
+  const GSTankView view = [self tankView];
   if (view.halfView.width <= 0 || view.halfView.height <= 0) {
     return;
   }
 
-  const BOOL moving = client.players[client.player].speed > 0;
-  if (moving ? needsLookAheadScroll(view) : nearViewEdge(view, view.tank, CGSizeZero)) {
-    [self moveCamera:lookAheadCamera(view) animated:YES];
+  GSInterest interests[MAX_PLAYERS + MAX_PILLS + MAX_BASES];
+  const size_t count = [self getInterests:interests];
+  [self moveCamera:autoScrollCamera(view, interests, count) animated:YES];
+}
+
+/** Puts the objects that the player wants to see in the array, and returns the
+ * number of them. Includes only what the player can see now, because a scroll
+ * must not show the position of a hidden enemy. The array must have space for
+ * all the players, pillboxes and bases. */
+- (size_t)getInterests:(GSInterest *)interests {
+  size_t count = 0;
+
+  for (int i = 0; i < MAX_PLAYERS; i++) {
+    if (i != client.player && client.players[i].connected && !client.players[i].dead &&
+        !testalliance(client.player, i) && calcvis(client.players[i].tank) > kPlainViewVisibility) {
+      const Vec2f tank = client.players[i].tank;
+      interests[count++] = (GSInterest){ GSInterestTank, CGPointMake(tank.x * 16, (FWIDTH - tank.y) * 16) };
+    }
   }
+
+  for (int i = 0; i < client.npills; i++) {
+    const struct Pill pill = client.pills[i];
+    if (pill.armour == ONBOARD || client.fog[pill.y][pill.x] == 0) {
+      continue;
+    }
+    /* A friendly pillbox is of interest only when it needs a repair */
+    const BOOL friendly = pill.owner == client.player || testalliance(client.player, pill.owner);
+    if (!friendly || pill.armour == 0) {
+      interests[count++] = (GSInterest){ GSInterestStructure, squareCenter(pill.x, pill.y) };
+    }
+  }
+
+  for (int i = 0; i < client.nbases; i++) {
+    const struct Base base = client.bases[i];
+    if (client.fog[base.y][base.x] != 0) {
+      interests[count++] = (GSInterest){ GSInterestStructure, squareCenter(base.x, base.y) };
+    }
+  }
+
+  return count;
 }
 
 /** Comes from client.c where we move tanks and update the fog of war using increasevis decreasevis */
 #define SCROLL_CONSTRAINT 14
 
+/** Returns the camera position after a move by the delta. The camera stays in
+ * the area that the tank can see, and the tank stays in the view. */
 - (CGPoint)constrainCamera:(CGPoint)delta {
-  CGPoint camera = CGPointAdd(_camera.position, delta);
+  const CGPoint camera = CGPointAdd(_camera.position, delta);
   const CGPoint player = _player.position;
   const CGFloat limit = SCROLL_CONSTRAINT * 16;
-  if (camera.x < player.x - limit) {
-    camera.x = player.x - limit;
-  }
-  if (camera.x > player.x + limit) {
-    camera.x = player.x + limit;
-  }
-  if (camera.y < player.y - limit) {
-    camera.y = player.y - limit;
-  }
-  if (camera.y > player.y + limit) {
-    camera.y = player.y + limit;
-  }
-  return camera;
+  const CGPoint nearTank = CGPointMake(MIN(MAX(camera.x, player.x - limit), player.x + limit),
+                                       MIN(MAX(camera.y, player.y - limit), player.y + limit));
+  return cameraShowingTank([self tankView], nearTank);
 }
 
 /** Returns the points of the view for each game pixel, at the current size
@@ -546,7 +537,7 @@ static CGPoint lookAheadCamera(GSLookAhead view) {
         [self drawSprite:sprite image:(client.players[i].boat ? ETKB00IMAGE : ETNK00IMAGE) + (((int)(client.players[i].dir/(kPif/8.0) + 0.5))%16) at:client.players[i].tank fraction:vis];
       }
 
-      if (vis > 0.90) {
+      if (vis > kPlainViewVisibility) {
         SKLabelNode *label = [self nextLabel:_otherPlayerLabels nextLabel:&nextLabel fontName:@"Helvetica" fontSize:9 fontColor:[SKColor whiteColor] zPosition:ZPositionOtherTankLabel];
         NSString *text = [NSString stringWithCString:client.players[i].name encoding:NSUTF8StringEncoding];
         [self drawLabel:label text:text at:client.players[i].tank offset:CGPointMake(0, 12)];
