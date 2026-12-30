@@ -24,7 +24,7 @@
 #include <errno.h>
 
 #define CURRENT_MAP_VERSION (1)
-#define NET_GAME_VERSION    (2)
+#define NET_GAME_VERSION    (3)
 #define MAX_PLAYERS         (16)
 #define MAX_PILLS           (16)
 #define MAX_BASES           (16)
@@ -247,6 +247,7 @@ enum {
   CLHITTANK,
   CLSETALLIANCE,
   CLSETNAME,
+  CLKILLED,
 } ;
 
 /* join messages */
@@ -298,6 +299,7 @@ enum {
   SRBASECONTROL,
   SRPAUSE,
   SRSETNAME,
+  SRKILL,
 } ;
 
 /* join status */

@@ -97,6 +97,7 @@ static int recvsrbuilderack(void);
 static int recvsrsmallboom(void);
 static int recvsrsuperboom(void);
 static int recvsrhittank(void);
+static int recvsrkill(void);
 static int recvsrsetalliance(void);
 static int recvsrsetname(void);
 static int recvsrtimelimit(void);
@@ -122,7 +123,8 @@ static int sendcldamage(int x, int y, int boat);
 static int sendclsmallboom(int x, int y);
 static int sendclsuperboom(int x, int y);
 static int sendclrefuel(int base, int armour, int shells, int mines);
-static int sendclhittank(int player, float dir);
+static int sendclhittank(int player, float dir, int pill);
+static int sendclkilled(int killer);
 static int sendclupdate(void);
 
 /* builder speed routines */
@@ -978,6 +980,10 @@ TRY
 
     case SRHITTANK:
       if (recvsrhittank()) FAIL(errno)
+      break;
+
+    case SRKILL:
+      if (recvsrkill()) FAIL(errno)
       break;
 
     case SRSETALLIANCE:
@@ -3157,6 +3163,12 @@ TRY
 
   if (client.armour < 0) {
     client.armour = 0;
+
+    /* A second shell can arrive while the tank explodes. It is not a kill. */
+    if (!client.players[client.player].dead && srhittank->shooter < MAX_PLAYERS) {
+      if (sendclkilled(srhittank->shooter)) LOGFAIL(errno)
+    }
+
     killtank();
   }
 
@@ -3169,6 +3181,23 @@ TRY
   }
 
   if (readbuf(&client.recvbuf, NULL, sizeof(struct SRHitTank)) == -1) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int recvsrkill() {
+TRY
+  if (client.recvbuf.nbytes < sizeof(struct SRKill)) FAIL(EAGAIN)
+
+  client.kills++;
+
+  if (client.settankstatus) {
+    client.settankstatus();
+  }
+
+  if (readbuf(&client.recvbuf, NULL, sizeof(struct SRKill)) == -1) LOGFAIL(errno)
 
 CLEANUP
 ERRHANDLER(0, -1)
@@ -3825,7 +3854,7 @@ ERRHANDLER(0, -1)
 END
 }
 
-int sendclhittank(int player, float dir) {
+int sendclhittank(int player, float dir, int pill) {
   struct CLHitTank clhittank;
 
   assert(player >= 0);
@@ -3836,9 +3865,27 @@ int sendclhittank(int player, float dir) {
 TRY
   clhittank.type = CLHITTANK;
   clhittank.player = player;
+  clhittank.pill = pill ? 1 : 0;
   clhittank.dir = htonl(*((uint32_t *)&dir));
 
   if (writebuf(&client.sendbuf, &clhittank, sizeof(clhittank)) == -1) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int sendclkilled(int killer) {
+  struct CLKilled clkilled;
+
+  assert(killer >= 0);
+  assert(killer < MAX_PLAYERS);
+
+TRY
+  clkilled.type = CLKILLED;
+  clkilled.killer = killer;
+
+  if (writebuf(&client.sendbuf, &clkilled, sizeof(clkilled)) == -1) LOGFAIL(errno)
 
 CLEANUP
 ERRHANDLER(0, -1)
@@ -5845,7 +5892,7 @@ TRY
             }
           }
           else {
-            if (sendclhittank(player, shell->dir)) LOGFAIL(errno)
+            if (sendclhittank(player, shell->dir, shell->pill)) LOGFAIL(errno)
           }
 
           if (client.playsound) {

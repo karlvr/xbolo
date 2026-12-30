@@ -69,6 +69,7 @@ static int recvclsmallboom(int player);
 static int recvclsuperboom(int player);
 static int recvclrefuel(int player);
 static int recvclhittank(int player);
+static int recvclkilled(int player);
 static int recvclsetalliance(int player);
 static int recvclsetname(int player);
 
@@ -100,7 +101,8 @@ static int sendsrmineack(int player, int success);
 static int sendsrbuilderack(int player, int mines, int trees, int pill);
 static int sendsrsmallboom(int player, int x, int y);
 static int sendsrsuperboom(int player, int x, int y);
-static int sendsrhittank(int player, uint32_t dir);
+static int sendsrhittank(int player, int shooter, uint32_t dir);
+static int sendsrkill(int player, int victim);
 static int sendsrsetalliance(int player, uint16_t alliance, int server_originated);
 static int sendsrsetname(int player);
 static int sendsrtimelimit(uint16_t timeremaining);
@@ -1148,6 +1150,10 @@ TRY
 
     case CLHITTANK:
       if (recvclhittank(player)) LOGFAIL(errno)
+      break;
+
+    case CLKILLED:
+      if (recvclkilled(player)) LOGFAIL(errno)
       break;
 
     case CLSETALLIANCE:
@@ -3286,7 +3292,7 @@ TRY
   clhittank = (struct CLHitTank *)server.players[player].recvbuf.ptr;
 
   if (clhittank->player < MAX_PLAYERS) {
-    sendsrhittank(clhittank->player, clhittank->dir);
+    sendsrhittank(clhittank->player, clhittank->pill ? NEUTRAL : player, clhittank->dir);
   }
 
   /* clear buffer of read data */
@@ -3299,6 +3305,29 @@ END
 
 static int testserveralliance(int p1, int p2) {
   return server.players[p1].used && server.players[p2].used && (server.players[p1].alliance & (1 << p2)) && (server.players[p2].alliance & (1 << p1));
+}
+
+int recvclkilled(int player) {
+  struct CLKilled *clkilled;
+
+  assert(player >= 0);
+  assert(player < MAX_PLAYERS);
+
+TRY
+  if (server.players[player].recvbuf.nbytes < sizeof(struct CLKilled)) FAIL(EAGAIN)
+  clkilled = (struct CLKilled *)server.players[player].recvbuf.ptr;
+
+  /* a kill of an ally does not count */
+  if (clkilled->killer < MAX_PLAYERS && clkilled->killer != player && !testserveralliance(player, clkilled->killer)) {
+    if (sendsrkill(clkilled->killer, player)) LOGFAIL(errno)
+  }
+
+  /* clear buffer of read data */
+  if (readbuf(&server.players[player].recvbuf, NULL, sizeof(struct CLKilled)) == -1) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
 }
 
 int recvclsetalliance(int player) {
@@ -4043,7 +4072,24 @@ ERRHANDLER(0, -1)
 END
 }
 
-int sendsrhittank(int player, uint32_t dir) {
+int sendsrkill(int player, int victim) {
+  struct SRKill srkill;
+
+  assert(player >= 0);
+  assert(player < MAX_PLAYERS);
+
+TRY
+  srkill.type = SRKILL;
+  srkill.victim = victim;
+
+  if (sendtoone(&srkill, sizeof(srkill), player)) LOGFAIL(errno)
+
+CLEANUP
+ERRHANDLER(0, -1)
+END
+}
+
+int sendsrhittank(int player, int shooter, uint32_t dir) {
   struct SRHitTank srhittank;
 
   assert(player >= 0);
@@ -4052,6 +4098,7 @@ int sendsrhittank(int player, uint32_t dir) {
 TRY
   srhittank.type = SRHITTANK;
   srhittank.player = player;
+  srhittank.shooter = shooter;
   srhittank.dir = dir;
 
   if (sendtoone(&srhittank, sizeof(srhittank), player)) LOGFAIL(errno)

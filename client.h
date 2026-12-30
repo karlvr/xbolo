@@ -312,6 +312,7 @@ struct CLRefuel {
 struct CLHitTank {
   uint8_t type;
   uint8_t player;
+  uint8_t pill; /* 1 when a pillbox fired the shell */
   uint32_t dir;
 } __attribute__((__packed__));
 
@@ -323,6 +324,12 @@ struct CLSetAlliance {
 struct CLSetName {
   uint8_t type;
   char name[MAXNAME];
+} __attribute__((__packed__));
+
+/** The sender's tank died from a shell that the tank of `killer` fired. */
+struct CLKilled {
+  uint8_t type;
+  uint8_t killer;
 } __attribute__((__packed__));
 
 struct CLUpdateShell {

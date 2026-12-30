@@ -245,7 +245,9 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 //! True when the tank is alive. False while the tank explodes and waits to
 //! respawn.
 @property BOOL tankalive;
-//! The number of tanks that this player has destroyed in this game.
+//! The number of enemy tanks that this player's shells have destroyed in
+//! this game. Allies do not count, and neither do tanks that drowned or that
+//! a mine or a pillbox destroyed.
 @property int kills;
 //! The number of times that this player's tank was destroyed in this game.
 //! A robot can compare it with the previous value to find a respawn.

@@ -310,7 +310,14 @@ struct SRSuperBoom {
 struct SRHitTank {
   uint8_t type;
   uint8_t player;
+  uint8_t shooter; /* the player whose tank fired, or NEUTRAL for a pillbox */
   uint32_t dir;
+} __attribute__((__packed__));
+
+/** The tank of the player who receives this message destroyed the tank of `victim`. */
+struct SRKill {
+  uint8_t type;
+  uint8_t victim;
 } __attribute__((__packed__));
 
 struct SRSetAlliance {
