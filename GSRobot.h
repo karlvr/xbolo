@@ -119,6 +119,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// while the watcher thread runs the robot.
 - (nullable NSDictionary<NSString*, id> *)lastDebugInfo;
 
+/// Adds a line to the `messages` of the robot's next game state: a chat line of
+/// another player, or an announcement of the game. Use this from any thread.
 - (void)receivedMessage: (NSString *)message;
 
 @end

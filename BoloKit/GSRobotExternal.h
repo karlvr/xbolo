@@ -203,7 +203,9 @@ typedef NS_ENUM(int, GSRobotMessageRecipients) {
 @property int builderscount;
 @property struct Builder *builders;
 
-//! array of NSString, may be nil if no messages
+//! The lines that the player can read since the previous state, or nil when there
+//! are none: the chat lines of other players, and the announcements of the game,
+//! such as "<name> just lost their builder".
 @property (copy, nullable) NSArray<NSString*> *messages;
 @property (strong) NSMutableData *gamestateData;
 

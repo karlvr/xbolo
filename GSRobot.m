@@ -763,7 +763,10 @@ static GSRobotMessageRecipients GSRobotRecipientsForMessageType(int type)
 
 - (void)receivedMessage: (NSString *)message
 {
+    // The watcher thread takes the messages under the same lock.
+    [_condLock lock];
     [_messages addObject: message];
+    [_condLock unlock];
 }
 
 - (void)_watcherThread

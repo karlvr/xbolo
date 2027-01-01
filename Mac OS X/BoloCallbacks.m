@@ -182,8 +182,10 @@ void printmessage(int type, const char *text) {
 
         if (type == MSGEVERYONE || type == MSGALLIES || type == MSGNEARBY) {
             playsound(kMsgReceivedSound);
-            [controller sendMessageToRobot:string];
         }
+        // The robot gets each line that the player can read, the announcements
+        // of the game included.
+        [controller sendMessageToRobot:string];
     }
 }
 

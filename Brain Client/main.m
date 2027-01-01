@@ -284,6 +284,10 @@ static void BrainPrintMessage(int type, const char *text)
 {
     printf("%s\n", text);
     fflush(stdout);
+    // The robot gets each announcement of the game and each chat line of
+    // another player.
+    size_t nameLength = strnlen(client.name, MAXNAME);
+    if (strncmp(text, client.name, nameLength) != 0 || text[nameLength] != ':') [gRobot receivedMessage: @(text)];
     if (!gRecording.events) return;
     fprintf(gRecording.events, "{\"tick\":%d,\"event\":\"message\",\"type\":%d,\"text\":", gRecording.tick, type);
     BrainWriteJSONString(gRecording.events, text);

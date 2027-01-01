@@ -338,8 +338,9 @@ static void SimPrintMessage(int type, const char *text)
         SimWriteJSONString(gEvents, text);
         fputs("}\n", gEvents);
     }
-    // As in the app, the robot does not get its own chat lines here.
-    if (gRobot && (type == MSGEVERYONE || type == MSGALLIES || type == MSGNEARBY)) {
+    // As in the app, the robot does not get its own chat lines here. It gets
+    // each announcement of the game.
+    if (gRobot) {
         size_t nameLength = strnlen(client.name, MAXNAME);
         BOOL own = strncmp(text, client.name, nameLength) == 0 && text[nameLength] == ':';
         if (!own) [gRobot receivedMessage: @(text)];
